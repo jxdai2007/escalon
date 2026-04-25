@@ -130,7 +130,8 @@ async def run_bakeoff_endpoint(bakeoff_id: str, background_tasks: BackgroundTask
         raise HTTPException(400, f"bakeoff in status {bakeoff.status} cannot run")
 
     accepted_tasks = [t for t in bakeoff.tasks if t.accepted]
-    pipeline_models = {"executor": "_", "judge": "anthropic/claude-haiku-4.5", "mutator": "_"}
+    # judge is routed via gamma.eval.client.LLMClient — use openrouter/ prefix so calls go through OpenRouter (cheap_models, single API key) rather than native Anthropic which would require ANTHROPIC_API_KEY.
+    pipeline_models = {"executor": "_", "judge": "openrouter/anthropic/claude-haiku-4.5", "mutator": "_"}
     evaluator = build_evaluator(bakeoff.evaluator, models=pipeline_models)
     executor = OpenRouterExecutor()
 

@@ -1,10 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from gamma.api.models import Rubric
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class BakeoffTask(BaseModel):
@@ -34,7 +38,7 @@ class BakeoffResult(BaseModel):
 
 class Bakeoff(BaseModel):
     id: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utcnow)
     completed_at: datetime | None = None
     repo_url: str | None = None
     repo_path: str | None = None

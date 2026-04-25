@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Awaitable, Callable, Protocol
 
 from gamma.agents.base import Trace, TraceStep
@@ -11,15 +11,23 @@ from gamma.bakeoff.storage import BakeoffStorage
 from gamma.eval.base import Evaluator
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 class Executor(Protocol):
     async def run(self, model: str, prompt: str) -> str: ...
 
 
 def _build_trace(model: str, task_input: str, output: str) -> Trace:
-    """Build a gamma Trace from a bake-off cell so rubric/council evaluators can score it."""
+    """Build a gamma Trace from a bake-off cell so rubric/council evaluators can score it.
+
+    Uses input={"task": ...} so RubricEvaluator's task_description extraction (which reads
+    `trace.input.get("task", "")`) works. Bake-off "prompt" is the rubric "task".
+    """
     return Trace(
         agent_id=model,
-        input={"prompt": task_input},
+        input={"task": task_input},
         steps=[TraceStep(
             block_id="exec",
             block_name="executor",
@@ -72,7 +80,7 @@ async def run_bakeoff(
                     latency_ms=latency_ms,
                     output=output,
                     eval_metadata=eval_result.metadata,
-                    completed_at=datetime.utcnow(),
+                    completed_at=_utcnow(),
                 )
                 storage.insert_result(result)
                 completed += 1
@@ -95,7 +103,7 @@ async def run_bakeoff(
         bakeoff_id,
         status="complete",
         progress={"completed": completed, "total": total, "errored": errored},
-        completed_at=datetime.utcnow(),
+        completed_at=_utcnow(),
     )
     if on_progress:
         await on_progress({"event": "bakeoff_complete", "completed": completed, "errored": errored})

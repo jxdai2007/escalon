@@ -24,7 +24,7 @@ export function BakeoffWizard() {
   }
 
   async function onCommitTasks() {
-    setStep(3);
+    setStep(4);
   }
 
   async function onRun() {
@@ -36,10 +36,9 @@ export function BakeoffWizard() {
     <div className="bakeoff-wizard" style={{ maxWidth: 720, margin: "0 auto" }}>
       <h2>Bake-off</h2>
       <ol style={{ display: "flex", gap: 16 }}>
-        <li style={{ fontWeight: step === 1 ? "bold" : "normal" }}>1. Repo + models</li>
+        <li style={{ fontWeight: step === 1 ? "bold" : "normal" }}>1. Repo + models + evaluator</li>
         <li style={{ fontWeight: step === 2 ? "bold" : "normal" }}>2. Review tasks</li>
-        <li style={{ fontWeight: step === 3 ? "bold" : "normal" }}>3. Evaluator</li>
-        <li style={{ fontWeight: step === 4 ? "bold" : "normal" }}>4. Confirm</li>
+        <li style={{ fontWeight: step === 4 ? "bold" : "normal" }}>3. Confirm</li>
       </ol>
 
       {step === 1 && (
@@ -55,7 +54,13 @@ export function BakeoffWizard() {
               <option key={m.id} value={m.id}>{m.id}</option>
             ))}
           </select>
-          <button onClick={onSubmitStep1} disabled={!repoUrl || models.length === 0}>
+          <label style={{ marginTop: 12 }}>Evaluator</label>
+          <select value={evaluator} onChange={(e) => setEvaluator(e.target.value)} style={{ width: "100%" }}>
+            <option value="rubric">Rubric (single LLM judge — cheaper, ~$0.005/cell)</option>
+            <option value="council">Council (10–30 cheap LLMs — lower variance, ~$0.05/cell)</option>
+          </select>
+          <button onClick={onSubmitStep1} disabled={!repoUrl || models.length === 0}
+                  style={{ marginTop: 12 }}>
             Propose tasks
           </button>
         </div>
@@ -75,17 +80,6 @@ export function BakeoffWizard() {
             </>
           )}
           {bakeoff.status === "error" && <p style={{ color: "red" }}>Error: {bakeoff.error}</p>}
-        </div>
-      )}
-
-      {step === 3 && (
-        <div>
-          <label>Evaluator</label>
-          <select value={evaluator} onChange={(e) => setEvaluator(e.target.value)}>
-            <option value="rubric">Rubric (single LLM judge)</option>
-            <option value="council">Council (30 cheap LLMs)</option>
-          </select>
-          <button onClick={() => setStep(4)}>Next</button>
         </div>
       )}
 

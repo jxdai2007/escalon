@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from gamma.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
@@ -179,7 +179,7 @@ class BakeoffStorage:
                 r.cost_usd, r.latency_ms,
                 r.output[:8192],
                 json.dumps(r.eval_metadata),
-                (r.completed_at or datetime.utcnow()).isoformat(),
+                (r.completed_at or datetime.now(timezone.utc)).isoformat(),
             ),
         )
         self._conn.commit()

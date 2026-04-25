@@ -243,6 +243,12 @@ class RubricEvaluator:
         task_description = (
             trace.input.get("task", "") if isinstance(trace.input, dict) else str(trace.input)
         )
+        if ideal_output:
+            task_description = (
+                f"{task_description}\n\nReference ideal output:\n{ideal_output}"
+                if task_description
+                else f"Task ideal output:\n{ideal_output}"
+            )
         steps = [s.output for s in trace.steps] if trace.steps else [trace.final_output]
 
         traj_eval = await self.evaluate_trajectory(task_description, rubric, steps)
