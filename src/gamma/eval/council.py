@@ -249,3 +249,74 @@ def aggregate_council(results: list[SeatResult], *, n_intended: int) -> dict[str
             for r in results
         ],
     }
+
+
+# === CouncilEvaluator (T14) ===
+
+import time
+from gamma.eval.base import EvaluatorResult
+
+
+class CouncilEvaluator:
+    name = "council"
+
+    def __init__(self, config: CouncilConfig, openrouter_client=None):
+        self.config = config
+        # Lazy-construct OpenRouterClient only if not provided to avoid requiring
+        # OPENROUTER_API_KEY at import / test time.
+        self._client = openrouter_client
+
+    @property
+    def client(self):
+        if self._client is None:
+            from gamma.eval.openrouter_client import OpenRouterClient
+            self._client = OpenRouterClient()
+        return self._client
+
+    async def score(self, trace, rubric, ideal_output: str | None = None) -> EvaluatorResult:
+        seats = assign_seats(self.config)
+
+        async def _score(*, seat, trace_input, trace_output, rubric, ideal_output):
+            return await score_seat(
+                seat=seat,
+                client=self.client,
+                trace_input=trace_input,
+                trace_output=trace_output,
+                rubric=rubric,
+                ideal_output=ideal_output,
+            )
+
+        start = time.perf_counter()
+        try:
+            results = await run_council(
+                seats=seats,
+                score_fn=_score,
+                config=self.config,
+                trace_input=getattr(trace, "input", ""),
+                trace_output=getattr(trace, "output", ""),
+                rubric=rubric,
+                ideal_output=ideal_output,
+            )
+        except QuorumFailed as e:
+            latency_ms = int((time.perf_counter() - start) * 1000)
+            return EvaluatorResult(
+                score=0.0,
+                per_criterion={},
+                metadata={"council": {"quorum_failed": True, "reason": str(e)}, "name": self.name},
+                cost_usd=0.0,
+                latency_ms=latency_ms,
+            )
+
+        latency_ms = int((time.perf_counter() - start) * 1000)
+        agg = aggregate_council(results, n_intended=len(seats))
+
+        cost_usd = 0.0  # rough placeholder; refine in Plan B
+        per_criterion = {c.name: agg["mean"] for c in rubric.criteria}
+
+        return EvaluatorResult(
+            score=agg["mean"],
+            per_criterion=per_criterion,
+            metadata={"name": self.name, "council": agg},
+            cost_usd=cost_usd,
+            latency_ms=latency_ms,
+        )
