@@ -475,6 +475,129 @@ async def resume_loop(loop_id: str) -> dict:
     return {"ok": True, "paused": False}
 
 
+class RubricApproveBody(BaseModel):
+    """Optional override — if rubric is omitted, engine uses the proposal stored in
+    its emitted rubric_evolution_pending event. Frontend typically echoes the
+    proposed_rubric back (possibly with user edits) via this field."""
+
+    rubric: dict | None = None
+    rationale: str | None = None
+
+
+@router.post("/{loop_id}/rubric/approve")
+async def approve_radical_rubric(loop_id: str, body: RubricApproveBody) -> dict:
+    """Approve a pending radical rubric proposal.
+
+    Writes pending_directive(kind="rubric_decision", payload={approved: True, rubric})
+    then resumes the engine. The engine pops the directive on next iteration top
+    and swaps cfg.rubric, persists rubric_version, resets plateau counter.
+
+    If body.rubric is omitted, attempts to read the previously-stored
+    rubric_proposal directive payload to use the engine-proposed rubric verbatim.
+    """
+    import json as _json
+    from datetime import UTC, datetime as _dt, timedelta as _td
+
+    from ..loop.pause_registry import resume as _resume
+    from ..loop.storage import set_loop_paused, set_pending_directive
+
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+
+        rubric = body.rubric
+        if rubric is None:
+            # Read currently-pending proposal
+            pending = conn.execute(
+                "SELECT kind, payload_json FROM pending_directives WHERE loop_id=?",
+                (loop_id,),
+            ).fetchone()
+            if pending is None or pending["kind"] != "rubric_proposal":
+                raise HTTPException(
+                    status_code=400,
+                    detail="no pending rubric proposal — pass rubric in body",
+                )
+            payload = _json.loads(pending["payload_json"])
+            rubric = payload.get("proposed_rubric")
+            if not isinstance(rubric, dict) or not rubric.get("criteria"):
+                raise HTTPException(
+                    status_code=400, detail="stored proposal has no rubric",
+                )
+
+        decision_payload = {
+            "approved": True,
+            "rubric": rubric,
+            "rationale": body.rationale or "",
+        }
+        expires = (_dt.now(UTC) + _td(hours=24)).isoformat()
+        set_pending_directive(
+            conn, loop_id=loop_id, kind="rubric_decision",
+            payload_json=_json.dumps(decision_payload), expires_at=expires,
+        )
+        _resume(loop_id)
+        set_loop_paused(conn, loop_id=loop_id, paused=False)
+        next_seq = (
+            conn.execute(
+                "SELECT COALESCE(MAX(sequence_id), 0) + 1 FROM events WHERE loop_id=?",
+                (loop_id,),
+            ).fetchone()[0]
+        )
+        insert_event(
+            conn,
+            Event(loop_id=loop_id, sequence_id=next_seq, kind="loop_resumed",
+                  data={"by": "user", "reason": "rubric_approved"}),
+        )
+    finally:
+        conn.close()
+    return {"ok": True, "approved": True}
+
+
+@router.post("/{loop_id}/rubric/reject")
+async def reject_radical_rubric(loop_id: str) -> dict:
+    """Reject a pending radical rubric proposal.
+
+    Writes pending_directive(kind="rubric_decision", payload={approved: False})
+    then resumes. Engine pops it, emits rubric_evolution_rejected. Plateau
+    counter stays at threshold → next iter top → budget halts as plateau.
+    """
+    import json as _json
+    from datetime import UTC, datetime as _dt, timedelta as _td
+
+    from ..loop.pause_registry import resume as _resume
+    from ..loop.storage import set_loop_paused, set_pending_directive
+
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+
+        decision_payload = {"approved": False, "reason": "user_rejected"}
+        expires = (_dt.now(UTC) + _td(hours=24)).isoformat()
+        set_pending_directive(
+            conn, loop_id=loop_id, kind="rubric_decision",
+            payload_json=_json.dumps(decision_payload), expires_at=expires,
+        )
+        _resume(loop_id)
+        set_loop_paused(conn, loop_id=loop_id, paused=False)
+        next_seq = (
+            conn.execute(
+                "SELECT COALESCE(MAX(sequence_id), 0) + 1 FROM events WHERE loop_id=?",
+                (loop_id,),
+            ).fetchone()[0]
+        )
+        insert_event(
+            conn,
+            Event(loop_id=loop_id, sequence_id=next_seq, kind="loop_resumed",
+                  data={"by": "user", "reason": "rubric_rejected"}),
+        )
+    finally:
+        conn.close()
+    return {"ok": True, "approved": False}
+
+
 @router.post("/{loop_id}/directive")
 async def submit_directive(loop_id: str, d: DirectiveBody) -> dict:
     """Append user_directive event so the live stream + UI reflect it.

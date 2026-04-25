@@ -20,7 +20,7 @@ from .cost_meter import CostMeter
 from .errors import BuildError
 from .events import EventEmitter
 from .lineage import LineageNode, LineageTree
-from .pause_registry import get_pause_event
+from .pause_registry import get_pause_event, reset_for_loop
 from .spot_check import spot_check_ok
 from .state import LoopState, measure_noise_floor
 
@@ -92,6 +92,166 @@ def _persist_rubric_evolution(
     return version_id
 
 
+async def _propose_radical_rubric_evolution(
+    *, conn, loop_id: str, cfg: LoopConfig, state: LoopState,
+    lineage: LineageTree, current_best: AgentVersion, emit: EventEmitter,
+) -> None:
+    """Generate radical rubric proposal, persist as pending_directive, auto-pause.
+
+    Idempotent — safe to call once per plateau. Caller marks
+    state.plateau_proposal_attempted = True. Frontend reads the proposal via
+    the emitted event and posts /rubric/approve or /rubric/reject.
+    """
+    from datetime import UTC, datetime as _dt, timedelta as _td
+    from ..api.models import Rubric, RubricCriterion
+    from ..eval.rubric_evolution import evolve_rubric_radical
+    from .pause_registry import pause as _pause
+    from .storage import set_loop_paused, set_pending_directive
+
+    prior = cfg.rubric
+    if isinstance(prior, dict) and prior.get("criteria"):
+        prev_r = Rubric(criteria=[
+            RubricCriterion(**c) if isinstance(c, dict) else c
+            for c in prior["criteria"]
+        ])
+    elif isinstance(prior, Rubric):
+        prev_r = prior
+    else:
+        prev_r = None
+
+    if prev_r is None:
+        # Nothing to evolve — bail silently
+        emit.emit("rubric_evolution_failed", {"reason": "no_prior_rubric"})
+        return
+
+    # Aggregate council rationales across recent failures (last few rejected variants)
+    rationales: list[str] = []
+    parent_node = lineage.nodes.get(current_best.id) if hasattr(lineage, "nodes") else None
+    if parent_node is not None:
+        for failure in lineage.failures_for(parent_node)[:10]:
+            r = failure.get("rationale") if isinstance(failure, dict) else None
+            if r:
+                rationales.append(str(r))
+
+    # Read values_text from loops table for context
+    values_text: str | None = None
+    try:
+        row = conn.execute(
+            "SELECT values_text FROM loops WHERE id=?", (loop_id,)
+        ).fetchone()
+        if row is not None:
+            values_text = row["values_text"] if hasattr(row, "keys") else row[0]
+    except Exception:  # noqa: BLE001
+        pass
+
+    proposed, rationale = await evolve_rubric_radical(
+        prev_rubric=prev_r, rationales=rationales, values_text=values_text,
+    )
+
+    proposal_payload = {
+        "current_rubric": {
+            "criteria": [
+                {"name": c.name, "description": c.description, "weight": c.weight}
+                for c in prev_r.criteria
+            ],
+        },
+        "proposed_rubric": {
+            "criteria": [
+                {"name": c.name, "description": c.description, "weight": c.weight}
+                for c in proposed.criteria
+            ],
+        },
+        "rationale": rationale,
+        "trigger": "plateau",
+    }
+
+    expires = (_dt.now(UTC) + _td(hours=24)).isoformat()
+    set_pending_directive(
+        conn, loop_id=loop_id, kind="rubric_proposal",
+        payload_json=_json.dumps(proposal_payload), expires_at=expires,
+    )
+    _pause(loop_id)
+    set_loop_paused(conn, loop_id=loop_id, paused=True)
+
+    emit.emit("rubric_evolution_pending", proposal_payload)
+    # Also emit loop_paused so SSE consumers know engine is gated
+    emit.emit("loop_paused", {"by": "engine", "reason": "rubric_proposal"})
+
+
+async def _apply_pending_rubric_decision(
+    *, conn, loop_id: str, cfg: LoopConfig, state: LoopState,
+    lineage: LineageTree, current_best: AgentVersion, emit: EventEmitter,
+) -> None:
+    """Pop pending_directive of kind=rubric_decision; apply approve/reject.
+
+    Approve: swap cfg.rubric, persist new rubric_version, reset plateau counter,
+             emit rubric_evolved with trigger=radical.
+    Reject: emit rubric_evolution_rejected — counter unchanged so budget halts
+            as plateau on the next iteration.
+    Other directive kinds are ignored (stay popped — tracking system left to
+    callers that own those kinds).
+    """
+    from .storage import pop_pending_directive
+    from ..api.models import Rubric, RubricCriterion
+
+    row = conn.execute(
+        "SELECT kind FROM pending_directives WHERE loop_id=?", (loop_id,)
+    ).fetchone()
+    if row is None:
+        return
+    kind = row[0] if not hasattr(row, "keys") else row["kind"]
+    if kind != "rubric_decision":
+        return  # leave it for whoever owns that kind
+
+    directive = pop_pending_directive(conn, loop_id=loop_id)
+    if directive is None:
+        return
+    payload = _json.loads(directive["payload_json"])
+    if not isinstance(payload, dict):
+        return
+
+    if not payload.get("approved"):
+        emit.emit("rubric_evolution_rejected", {
+            "reason": payload.get("reason") or "user_rejected",
+        })
+        return
+
+    rubric_dict = payload.get("rubric")
+    if not isinstance(rubric_dict, dict) or not rubric_dict.get("criteria"):
+        emit.emit("rubric_evolution_failed", {"reason": "approve_missing_rubric"})
+        return
+
+    new_rubric = Rubric(criteria=[
+        RubricCriterion(**c) for c in rubric_dict["criteria"]
+    ])
+    parent_layer = lineage.nodes[current_best.id].layer if current_best.id in lineage.nodes else 0
+    try:
+        version_id = _persist_rubric_evolution(
+            conn, loop_id=loop_id, new_rubric=new_rubric,
+            parent_version_id=state.current_rubric_version_id,
+            layer_introduced=parent_layer, generated_from="radical_user_approved",
+            council_drift_summary=None,
+        )
+        state.current_rubric_version_id = version_id
+        cfg.rubric = {
+            "criteria": [
+                {"name": c.name, "description": c.description, "weight": c.weight}
+                for c in new_rubric.criteria
+            ],
+        }
+        # Plateau reset so engine continues
+        state.plateau_counter = 0
+        emit.emit("rubric_evolved", {
+            "version_id": version_id,
+            "trigger": "radical",
+            "rationale": payload.get("rationale", ""),
+        })
+    except Exception as e:  # noqa: BLE001
+        emit.emit("rubric_evolution_failed", {
+            "reason": f"persist_failed: {type(e).__name__}: {e}",
+        })
+
+
 async def run_loop(
     cfg: LoopConfig,
     *,
@@ -110,6 +270,10 @@ async def run_loop(
         _loop_row_preexisting = False
     else:
         _loop_row_preexisting = True
+    # Refresh the pause event for THIS loop's event loop. asyncio.Event is
+    # loop-bound — without this, a stale event from a prior pytest-asyncio loop
+    # would cause wait() to block forever. Default state is set (= running).
+    reset_for_loop(loop_id)
     state = LoopState(loop_id=loop_id)
     if cost_meter is not None:
         state.cost_meter = cost_meter         # use caller-provided meter
@@ -207,6 +371,35 @@ async def run_loop(
         # this is a no-op fast path. POST /pause clears the event → blocks here
         # until POST /resume sets it again. Cancellable via task.cancel().
         await get_pause_event(loop_id).wait()
+
+        # Phase 8: drain any pending rubric_decision the user wrote while paused.
+        if conn is not None:
+            await _apply_pending_rubric_decision(
+                conn=conn, loop_id=loop_id, cfg=cfg, state=state,
+                lineage=lineage, current_best=current_best, emit=emit,
+            )
+
+        # Phase 8: plateau-with-radical-proposal gate. Fires once per loop, before
+        # budget halts as plateau. Opt-in via GAMMA_RADICAL_RUBRIC_EVOLUTION=1 —
+        # the proposer makes a live LLM call (no httpx timeout), so default-off
+        # keeps unit tests and offline runs from hanging. Production wires it on.
+        import os as _os
+        _radical_enabled = (
+            _os.environ.get("GAMMA_RADICAL_RUBRIC_EVOLUTION") == "1"
+        )
+        if (
+            _radical_enabled
+            and conn is not None
+            and cfg.budget.plateau_patience is not None
+            and state.plateau_counter >= cfg.budget.plateau_patience
+            and not state.plateau_proposal_attempted
+        ):
+            await _propose_radical_rubric_evolution(
+                conn=conn, loop_id=loop_id, cfg=cfg, state=state,
+                lineage=lineage, current_best=current_best, emit=emit,
+            )
+            state.plateau_proposal_attempted = True
+            continue  # back to wait() — blocks until user decides + resumes
 
         exhausted, reason = cfg.budget.exhausted(state)
         if exhausted:
@@ -431,5 +624,28 @@ async def run_loop(
                 "criteria_scores": {},
             })
             state.plateau_counter += 1
+
+        # Phase 6 / D1: reflection between iterations
+        try:
+            from .reflect import synthesize_reflection
+            _accepted = (current_best.id == variant.id)
+            _recent = [
+                n.strategy for n in list(lineage.nodes.values())[-5:]
+                if getattr(n, "strategy", None)
+            ]
+            _note = synthesize_reflection(
+                iter_n=state.iter_n,
+                diagnosis_root_cause=diagnosis.root_cause,
+                last_pick={"strategy": pick.strategy, "target": pick.target,
+                           "rationale": pick.rationale},
+                last_delta=float(delta),
+                accepted=_accepted,
+                plateau_counter=state.plateau_counter,
+                recent_strategies=_recent,
+            )
+            emit.emit("reflection_emitted", _note.to_dict())
+        except Exception:  # noqa: BLE001
+            # Reflection is purely narrative — never break the loop
+            pass
 
     return _finalize("user")

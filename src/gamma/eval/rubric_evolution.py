@@ -132,6 +132,129 @@ def _parse_evolved_rubric(raw: str) -> Rubric | None:
     return Rubric(criteria=criteria)
 
 
+_RADICAL_SYSTEM = (
+    "You are an evaluation expert performing a RADICAL rubric overhaul. The agent "
+    "has plateaued — current rubric is not capturing what users actually want. "
+    "Propose a substantially different rubric: rename criteria, add missing ones, "
+    "drop redundant ones, reweight aggressively. Use council rationales + plateau "
+    "evidence to justify the new shape. Return STRICT JSON — no preamble, no fences."
+)
+
+_RADICAL_PROMPT_TEMPLATE = """PRIOR RUBRIC (which has plateaued):
+{prior_block}
+
+PLATEAU EVIDENCE — recent failure rationales from council:
+{rationales_block}
+
+VALUES + STYLE PROFILE (what the user actually wants):
+{values_block}
+
+Produce STRICT JSON. You MAY rename/add/drop criteria. Aim for 3-6 total. Weights
+MUST sum to 1.0 (we'll normalize). Each description should be 1-2 actionable sentences:
+
+{{
+  "criteria": [
+    {{"name": "<snake_case>", "description": "<1-2 sentences>", "weight": <float>}},
+    ...
+  ],
+  "rationale": "<1-2 sentence justification of the overhaul>"
+}}"""
+
+
+def _build_radical_messages(
+    *,
+    prev_rubric: Rubric,
+    rationales: list[str],
+    values_text: str | None,
+) -> list[dict[str, str]]:
+    prior_lines = "\n".join(
+        f"- {c.name} (weight={c.weight:.2f}): {c.description}"
+        for c in prev_rubric.criteria
+    )
+    rendered = "\n".join(f"- {r}" for r in rationales[:20]) if rationales else "(no rationales available)"
+    values = values_text.strip() if values_text else "(none provided)"
+    user = _RADICAL_PROMPT_TEMPLATE.format(
+        prior_block=prior_lines,
+        rationales_block=rendered,
+        values_block=values,
+    )
+    return [
+        {"role": "system", "content": _RADICAL_SYSTEM},
+        {"role": "user", "content": user},
+    ]
+
+
+def _parse_radical_proposal(raw: str) -> tuple[Rubric | None, str]:
+    """Returns (proposed_rubric, rationale_text). Rubric is None on parse failure."""
+    fence = _CODE_FENCE_RE.search(raw)
+    text = fence.group(1) if fence else raw
+    obj_match = _JSON_OBJ_RE.search(text)
+    if not obj_match:
+        return None, ""
+    try:
+        data = json.loads(obj_match.group(0))
+    except json.JSONDecodeError:
+        return None, ""
+
+    rationale = str(data.get("rationale", "")).strip()
+    raw_criteria = data.get("criteria")
+    if not isinstance(raw_criteria, list) or not raw_criteria:
+        return None, rationale
+
+    criteria: list[RubricCriterion] = []
+    for c in raw_criteria:
+        if not isinstance(c, dict):
+            continue
+        name = str(c.get("name", "")).strip()
+        description = str(c.get("description", "")).strip()
+        try:
+            weight = float(c.get("weight", 0.0))
+        except (TypeError, ValueError):
+            weight = 0.0
+        if name and description and weight > 0:
+            criteria.append(RubricCriterion(name=name, description=description, weight=weight))
+    if not criteria:
+        return None, rationale
+
+    total = sum(c.weight for c in criteria) or 1.0
+    criteria = [
+        RubricCriterion(name=c.name, description=c.description,
+                        weight=round(c.weight / total, 6))
+        for c in criteria
+    ]
+    return Rubric(criteria=criteria), rationale
+
+
+async def evolve_rubric_radical(
+    *,
+    prev_rubric: Rubric,
+    rationales: list[str],
+    values_text: str | None = None,
+    client: Any = None,
+    model: str = RUBRIC_JUDGE_MODEL,
+) -> tuple[Rubric, str]:
+    """Propose a radically different rubric for plateau escape.
+
+    Returns (proposed_rubric, rationale). Falls back to prev_rubric on LLM/parse
+    failure with rationale="LLM unavailable or parse failed". Never raises.
+    """
+    if client is None:
+        client = LLMClient()
+
+    messages = _build_radical_messages(
+        prev_rubric=prev_rubric, rationales=rationales, values_text=values_text,
+    )
+    try:
+        raw = await client.complete(model, messages, max_tokens=2500, temperature=0.4)
+    except Exception:  # noqa: BLE001
+        return prev_rubric, "LLM unavailable"
+
+    proposed, rationale = _parse_radical_proposal(raw)
+    if proposed is None:
+        return prev_rubric, rationale or "parse_failed"
+    return proposed, rationale
+
+
 async def evolve_rubric_gentle(
     *,
     prev_rubric: Rubric,

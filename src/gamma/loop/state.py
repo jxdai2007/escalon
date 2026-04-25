@@ -25,6 +25,7 @@ class LoopState:
     baseline_sigma: float = 0.0
     cost_meter: CostMeter = field(default_factory=CostMeter)
     current_rubric_version_id: str | None = None
+    plateau_proposal_attempted: bool = False
 
     @property
     def total_cost(self) -> float:
