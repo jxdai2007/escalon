@@ -26,6 +26,11 @@ EVENT_KINDS: frozenset[str] = frozenset({
     "loop_resumed",
     "rubric_evolved",
     "rubric_evolution_failed",
+    # Phase 9 / D2 — declared here for the frontend rail; emitted by P9.
+    "discovery_started",
+    "discovery_finding",
+    "discovery_completed",
+    "strategy_proposed",
 })
 
 
