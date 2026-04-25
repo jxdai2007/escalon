@@ -55,3 +55,71 @@ def test_init_schema_idempotent(conn):
     """Running init_schema twice must not raise."""
     init_schema(conn)
     init_schema(conn)
+
+
+def test_init_schema_migrates_partial_v1_db(tmp_path):
+    """init_schema must add missing v2 columns to a pre-existing v1 DB."""
+    import sqlite3 as _sql
+    from gamma.loop.storage import init_schema as _init
+
+    db = tmp_path / "v1.db"
+    c = _sql.connect(db, isolation_level=None)
+    c.row_factory = _sql.Row
+    # Simulate a v1 DB with original loops + lineage_nodes shape (no v2 columns)
+    c.executescript("""
+        CREATE TABLE loops (
+            id TEXT PRIMARY KEY,
+            agent_id TEXT NOT NULL,
+            mode TEXT NOT NULL,
+            budget_json TEXT NOT NULL,
+            continues_from_loop_id TEXT REFERENCES loops(id),
+            started_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            halt_reason TEXT,
+            halted_at TEXT
+        );
+        CREATE TABLE lineage_nodes (
+            id TEXT PRIMARY KEY,
+            loop_id TEXT NOT NULL REFERENCES loops(id),
+            parent_id TEXT REFERENCES lineage_nodes(id),
+            version_json TEXT NOT NULL,
+            score REAL NOT NULL,
+            delta_from_parent REAL NOT NULL,
+            strategy TEXT,
+            target TEXT,
+            rationale TEXT,
+            source TEXT,
+            failure_reason TEXT,
+            accepted INTEGER NOT NULL,
+            layer INTEGER NOT NULL,
+            diff_json TEXT NOT NULL,
+            per_criterion_json TEXT NOT NULL,
+            ts TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+
+    _init(c)
+
+    # Verify v2 columns on loops were added
+    loops_cols = {row["name"] for row in c.execute("PRAGMA table_info(loops)")}
+    for col in (
+        "name", "task_description", "agent_spec_json", "eval_batch_json",
+        "strategies_json", "rubric_json", "models_json",
+        "style_examples_json", "bad_examples_json", "values_text",
+        "calibration_set_json",
+    ):
+        assert col in loops_cols, f"v2 column {col!r} missing after migration"
+
+    # Verify v2 columns on lineage_nodes were added
+    ln_cols = {row["name"] for row in c.execute("PRAGMA table_info(lineage_nodes)")}
+    assert "rubric_version_id" in ln_cols
+    assert "council_metadata_json" in ln_cols
+    assert "eval_metadata_json" in ln_cols
+
+    # Verify new tables exist
+    tables = {row["name"] for row in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    )}
+    assert "rubric_versions" in tables
+    assert "pending_directives" in tables
+
+    c.close()
