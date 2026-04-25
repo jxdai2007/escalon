@@ -64,6 +64,13 @@ export default function NewLoopPage() {
   // Step 1: rubric + model picker (managed by Step1Agent, mirrored here for submit)
   const [step1Config, setStep1Config] = useState<Step1AgentValue | null>(null);
 
+  // v2 custom-path fields (sent only when not using a reference agent)
+  const [blockPrompt, setBlockPrompt] = useState("");
+  const [styleExamples, setStyleExamples] = useState<string>("");  // newline-separated
+  const [badExamples, setBadExamples] = useState<string>("");      // newline-separated
+  const [valuesText, setValuesText] = useState("");
+  const [manualRowsText, setManualRowsText] = useState("");        // newline-separated
+
   // Step 2: eval
   const [evalKind, setEvalKind] = useState<"dataset" | "manual">("dataset");
   const [datasetId, setDatasetId] = useState<string | null>(null);
@@ -106,10 +113,21 @@ export default function NewLoopPage() {
   const submit = () => {
     const source: AgentSource = referenceId
       ? { kind: "reference", agent_id: referenceId }
-      : { kind: "describe", description: taskDescription };
+      : {
+          kind: "describe",
+          description: taskDescription,
+          ...(blockPrompt.trim() ? { block_prompt: blockPrompt.trim() } : {}),
+        };
+    const parsedRows: { input: string }[] = manualRowsText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .map((line) => ({ input: line }));
     const evalSource: EvalSource = datasetId
       ? { kind: "dataset", dataset_id: datasetId }
-      : { kind: "manual", rows: [] };
+      : { kind: "manual", rows: parsedRows };
+    const styleArr = styleExamples.split("\n").map(s => s.trim()).filter(Boolean);
+    const badArr = badExamples.split("\n").map(s => s.trim()).filter(Boolean);
     const cfg: LoopConfig = {
       name: agentName,
       agent_archetype: agentArchetype,
@@ -118,6 +136,9 @@ export default function NewLoopPage() {
       eval_source: evalSource,
       strategies: strategiesPicked.map(strategyBackend),
       budget: { usd_cap: budget, max_iters: maxIters, parallel },
+      ...(styleArr.length ? { style_examples: styleArr } : {}),
+      ...(badArr.length ? { bad_examples: badArr } : {}),
+      ...(valuesText.trim() ? { values_text: valuesText.trim() } : {}),
       ...(step1Config?.rubric ? { rubric: step1Config.rubric } : {}),
       ...(step1Config?.models ? { models: step1Config.models } : {}),
     };
@@ -189,6 +210,50 @@ export default function NewLoopPage() {
                   />
                   <div className="field-help">used to match datasets and compose the AdaRubric.</div>
                 </div>
+                {!referenceId && (
+                  <>
+                    <div className="field">
+                      <div className="field-label">system prompt (optional — leave blank to auto-infer)</div>
+                      <textarea
+                        className="textarea"
+                        rows={4}
+                        placeholder="You are a [...] who [...]. Constraints: [...]. Output format: [...]."
+                        value={blockPrompt}
+                        onChange={(e) => setBlockPrompt(e.target.value)}
+                      />
+                      <div className="field-help">if blank, the pipeline will infer one from your description.</div>
+                    </div>
+                    <div className="field">
+                      <div className="field-label">examples you like (one per line — baked in as style anchors)</div>
+                      <textarea
+                        className="textarea"
+                        rows={4}
+                        placeholder={"e.g. an output you'd score 5/5"}
+                        value={styleExamples}
+                        onChange={(e) => setStyleExamples(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <div className="field-label">examples you DON'T like (one per line — optional, sharpens calibration)</div>
+                      <textarea
+                        className="textarea"
+                        rows={3}
+                        placeholder={"e.g. an output you'd score 1/5"}
+                        value={badExamples}
+                        onChange={(e) => setBadExamples(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <div className="field-label">what do you value most? (optional — feeds rubric generation)</div>
+                      <input
+                        className="input"
+                        placeholder="e.g. brevity, surprise, technical accuracy"
+                        value={valuesText}
+                        onChange={(e) => setValuesText(e.target.value)}
+                      />
+                    </div>
+                  </>
+                )}
                 <div className="field">
                   <div className="field-label">archetype <Pill variant="accent">auto-detected</Pill></div>
                   <div className="radio-grid">
@@ -234,6 +299,19 @@ export default function NewLoopPage() {
               </div>
 
               <div className="wizard-card-body">
+                {!referenceId && (
+                  <div className="field">
+                    <div className="field-label">input prompts (one per line — agent generates from these)</div>
+                    <textarea
+                      className="textarea"
+                      rows={6}
+                      placeholder={"topic: programmers and coffee\ntopic: dating apps\ntopic: deadline anxiety"}
+                      value={manualRowsText}
+                      onChange={(e) => setManualRowsText(e.target.value)}
+                    />
+                    <div className="field-help">used as the eval batch. min 3 rows recommended.</div>
+                  </div>
+                )}
                 <div className="field">
                   <div className="field-label">
                     matched datasets
@@ -298,7 +376,7 @@ export default function NewLoopPage() {
                 <button
                   className="btn-primary"
                   style={{width: "auto", padding: "8px 18px"}}
-                  disabled={strategiesPicked.length === 0 || !datasetId}
+                  disabled={strategiesPicked.length === 0 || (!datasetId && manualRowsText.trim().length === 0)}
                   onClick={() => setStep(3)}
                 >continue → budget</button>
               </div>
@@ -343,8 +421,12 @@ export default function NewLoopPage() {
                     <pre className="code-body">{JSON.stringify({
                       name: agentName,
                       archetype: agentArchetype,
-                      source: referenceId ? { reference_agent: referenceId } : { description: taskDescription },
-                      eval: { dataset_id: datasetId },
+                      source: referenceId
+                        ? { reference_agent: referenceId }
+                        : { description: taskDescription, block_prompt: blockPrompt || "(auto-inferred)" },
+                      eval: datasetId ? { dataset_id: datasetId } : { manual_rows: manualRowsText.split("\n").filter(Boolean).length },
+                      style_examples: styleExamples.split("\n").filter(Boolean).length,
+                      values: valuesText || "(none)",
                       strategies: strategiesPicked.map(strategyBackend),
                       budget: { usd: budget, iters: maxIters, parallel },
                     }, null, 2)}</pre>

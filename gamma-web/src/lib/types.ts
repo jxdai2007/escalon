@@ -138,12 +138,16 @@ export interface LoopConfig {
     judge: string;
     mutator: string;
   };
+  style_examples?: string[];
+  bad_examples?: string[];
+  values_text?: string;
+  calibration_set?: { input: string; output: string; scores: Record<string, number> }[];
 }
 
 export type AgentSource =
   | { kind: "reference"; agent_id: string }
   | { kind: "code"; code: string }
-  | { kind: "describe"; description: string };
+  | { kind: "describe"; description: string; block_prompt?: string; model?: string };
 
 export type EvalSource =
   | { kind: "dataset"; dataset_id: string }
