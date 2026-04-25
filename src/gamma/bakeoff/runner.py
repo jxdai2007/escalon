@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import asyncio
+import time
+from datetime import datetime
+from typing import Awaitable, Callable, Protocol
+
+from gamma.bakeoff.config import BakeoffTask, BakeoffResult
+from gamma.bakeoff.storage import BakeoffStorage
+from gamma.eval.base import Evaluator
+
+
+class Executor(Protocol):
+    async def run(self, model: str, prompt: str) -> str: ...
+
+
+async def run_bakeoff(
+    *,
+    bakeoff_id: str,
+    models: list[str],
+    tasks: list[BakeoffTask],
+    executor: Executor,
+    evaluator: Evaluator,
+    storage: BakeoffStorage,
+    concurrency: int = 16,
+    on_progress: Callable[[dict], Awaitable[None]] | None = None,
+    halt_check: Callable[[], bool] | None = None,
+) -> None:
+    storage.update_bakeoff_status(
+        bakeoff_id, status="running",
+        progress={"completed": 0, "total": len(models) * len(tasks), "errored": 0},
+    )
+
+    sem = asyncio.Semaphore(concurrency)
+    completed = 0
+    errored = 0
+    total = len(models) * len(tasks)
+
+    class Trace:
+        def __init__(self, inp, out):
+            self.input = inp
+            self.output = out
+
+    async def _run_cell(model: str, task: BakeoffTask) -> None:
+        nonlocal completed, errored
+        async with sem:
+            if halt_check and halt_check():
+                return
+            cell_start = time.perf_counter()
+            try:
+                output = await executor.run(model, task.input)
+                trace = Trace(task.input, output)
+                eval_result = await evaluator.score(trace, task.rubric, ideal_output=task.ideal_output)
+                latency_ms = int((time.perf_counter() - cell_start) * 1000)
+
+                result = BakeoffResult(
+                    bakeoff_id=bakeoff_id, task_id=task.id, model=model,
+                    score=eval_result.score,
+                    per_criterion=eval_result.per_criterion,
+                    cost_usd=eval_result.cost_usd,
+                    latency_ms=latency_ms,
+                    output=output,
+                    eval_metadata=eval_result.metadata,
+                    completed_at=datetime.utcnow(),
+                )
+                storage.insert_result(result)
+                completed += 1
+                if on_progress:
+                    await on_progress({"event": "cell_done", "task_id": task.id, "model": model, "score": eval_result.score})
+            except Exception as e:
+                errored += 1
+                if on_progress:
+                    await on_progress({"event": "cell_error", "task_id": task.id, "model": model, "error": str(e)[:200]})
+            finally:
+                storage.update_bakeoff_status(
+                    bakeoff_id, status="running",
+                    progress={"completed": completed, "total": total, "errored": errored},
+                )
+
+    coros = [_run_cell(m, t) for m in models for t in tasks if t.accepted]
+    await asyncio.gather(*coros)
+
+    storage.update_bakeoff_status(
+        bakeoff_id,
+        status="complete",
+        progress={"completed": completed, "total": total, "errored": errored},
+        completed_at=datetime.utcnow(),
+    )
+    if on_progress:
+        await on_progress({"event": "bakeoff_complete", "completed": completed, "errored": errored})
+
+
+# === OpenRouter executor (T6) — bundled here for cohesion ===
+
+from gamma.eval.openrouter_client import OpenRouterClient
+
+
+class OpenRouterExecutor:
+    def __init__(self, client: OpenRouterClient | None = None):
+        self._client = client
+
+    @property
+    def client(self) -> OpenRouterClient:
+        if self._client is None:
+            self._client = OpenRouterClient()
+        return self._client
+
+    async def run(self, model: str, prompt: str) -> str:
+        chat = await self.client.chat(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=2048, temperature=0.0,
+        )
+        return chat.content
