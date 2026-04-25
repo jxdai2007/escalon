@@ -29,6 +29,7 @@ EVENT_KINDS: frozenset[str] = frozenset({
     "rubric_evolution_pending",
     "rubric_evolution_rejected",
     "reflection_emitted",
+    "strategy_proposed",
 })
 
 

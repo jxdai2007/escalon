@@ -666,6 +666,98 @@ async def estimate_cost(cfg: LoopConfig) -> dict:
     }
 
 
+@router.get("/{loop_id}/proposals")
+async def list_proposals(loop_id: str, status: str | None = None) -> dict:
+    """List discovery-emitted strategy proposals for a loop. Spec §4.10."""
+    from ..loop.storage import load_strategy_proposals
+
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        rows = load_strategy_proposals(conn, loop_id=loop_id, status=status)
+    finally:
+        conn.close()
+    return {
+        "loop_id": loop_id,
+        "proposals": [
+            {
+                "proposal_id": r["id"],
+                "name": r["name"],
+                "description": r["description"],
+                "source_urls": r["source_urls"],
+                "authority_score": r["authority_score"],
+                "estimated_effort": r["estimated_effort"],
+                "pseudocode": r["pseudocode"],
+                "status": r["status"],
+                "created_at": r.get("created_at"),
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.post("/{loop_id}/proposals/{proposal_id}/approve")
+async def approve_proposal(loop_id: str, proposal_id: str) -> dict:
+    """User-approve a pending discovery proposal. Spec §4.10."""
+    from ..loop.storage import (
+        load_strategy_proposals, update_strategy_proposal_status,
+    )
+
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        rows = load_strategy_proposals(conn, loop_id=loop_id)
+        if not any(r["id"] == proposal_id for r in rows):
+            raise HTTPException(status_code=404, detail="proposal not found")
+        update_strategy_proposal_status(conn, proposal_id=proposal_id, status="user_approved")
+        next_seq = conn.execute(
+            "SELECT COALESCE(MAX(sequence_id), 0) + 1 FROM events WHERE loop_id=?",
+            (loop_id,),
+        ).fetchone()[0]
+        insert_event(
+            conn,
+            Event(loop_id=loop_id, sequence_id=next_seq, kind="strategy_proposed",
+                  data={"proposal_id": proposal_id, "status": "user_approved", "by": "user"}),
+        )
+    finally:
+        conn.close()
+    return {"ok": True, "status": "user_approved"}
+
+
+@router.post("/{loop_id}/proposals/{proposal_id}/reject")
+async def reject_proposal(loop_id: str, proposal_id: str) -> dict:
+    """User-reject a pending discovery proposal. Spec §4.10."""
+    from ..loop.storage import (
+        load_strategy_proposals, update_strategy_proposal_status,
+    )
+
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        rows = load_strategy_proposals(conn, loop_id=loop_id)
+        if not any(r["id"] == proposal_id for r in rows):
+            raise HTTPException(status_code=404, detail="proposal not found")
+        update_strategy_proposal_status(conn, proposal_id=proposal_id, status="rejected")
+        next_seq = conn.execute(
+            "SELECT COALESCE(MAX(sequence_id), 0) + 1 FROM events WHERE loop_id=?",
+            (loop_id,),
+        ).fetchone()[0]
+        insert_event(
+            conn,
+            Event(loop_id=loop_id, sequence_id=next_seq, kind="strategy_proposed",
+                  data={"proposal_id": proposal_id, "status": "rejected", "by": "user"}),
+        )
+    finally:
+        conn.close()
+    return {"ok": True, "status": "rejected"}
+
+
 def _archetype_for(meta_row: Any) -> str:
     """Resolve archetype for the loops list response.
 
