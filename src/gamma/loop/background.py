@@ -20,6 +20,66 @@ from .storage import init_schema
 _RUNNING_TASKS: dict[str, asyncio.Task] = {}
 
 
+def _resolve_spec_for_pipeline(conn, loop_id: str):
+    """Read AgentSpec + eval_batch from the loops row.
+
+    Returns (spec, eval_batch, task_description, custom_meta) where:
+      spec: AgentSpec — decoded from agent_spec_json if present; else built from
+        the legacy reference-agent fallback (humor / coder / rag).
+      eval_batch: list[dict] — from eval_batch_json if present; else from the
+        reference agent's default_eval_batch.
+      task_description: str — from loops.task_description if present; else from
+        the reference agent metadata.
+      custom_meta: dict — style_examples / bad_examples / values_text /
+        calibration_set decoded from JSON; empty dict for legacy loops.
+
+    Raises ValueError for unknown agent_id with no spec (Task 10 will replace
+    this branch with inline spec inference).
+    """
+    import json as _json
+    from .storage import load_loop_meta
+    from ..agents.generic_solo import spec_from_dict
+
+    meta = load_loop_meta(conn, loop_id=loop_id)
+    if meta is None:
+        raise ValueError(f"loop_id {loop_id!r} not found")
+
+    custom_meta = {
+        "style_examples": _json.loads(meta["style_examples_json"]) if meta.get("style_examples_json") else [],
+        "bad_examples":   _json.loads(meta["bad_examples_json"])   if meta.get("bad_examples_json")   else [],
+        "values_text":    meta.get("values_text") or "",
+        "calibration_set": _json.loads(meta["calibration_set_json"]) if meta.get("calibration_set_json") else [],
+    }
+
+    if meta.get("agent_spec_json"):
+        spec = spec_from_dict(_json.loads(meta["agent_spec_json"]))
+        eval_batch = (
+            _json.loads(meta["eval_batch_json"])
+            if meta.get("eval_batch_json")
+            else [{"input": "demo"}]
+        )
+        task_description = meta.get("task_description") or spec.task_description
+        # Ensure the runner is registered (importing the module is idempotent;
+        # the @register_runner decorator runs at import time).
+        if spec.agent_id == "solo_generic":
+            from ..agents import generic_solo  # noqa: F401
+        return spec, eval_batch, task_description, custom_meta
+
+    # Legacy reference-agent fallback
+    from ..api.reference_agents import REFERENCE_AGENTS
+    agent_id = meta["agent_id"]
+    ref = next((r for r in REFERENCE_AGENTS if r["agent_id"] == agent_id), None)
+    if ref is None:
+        raise ValueError(
+            f"loop {loop_id} has no agent_spec_json and agent_id {agent_id!r} "
+            f"is not a known reference agent"
+        )
+    task_description = ref["task_description"]
+    eval_batch = list(ref["default_eval_batch"])
+    spec = _build_default_spec_for(agent_id, task_description)
+    return spec, eval_batch, task_description, custom_meta
+
+
 def is_running(loop_id: str) -> bool:
     task = _RUNNING_TASKS.get(loop_id)
     return task is not None and not task.done()
@@ -50,12 +110,11 @@ async def _run_mock_pipeline(loop_id: str, db_path: str) -> None:
 
     budget = Budget(**json.loads(row["budget_json"]))
 
-    spec = AgentSpec(
-        agent_id=row["agent_id"],
-        archetype="solo",
-        task_description="demo",
-        blocks=[Block(id="b0", name="main", prompt="placeholder", model="haiku")],
-    )
+    try:
+        spec, eval_batch, task_description, _ = _resolve_spec_for_pipeline(conn, loop_id)
+    except ValueError:
+        conn.close()
+        return  # silently exit on unknown loop / unknown agent_id
 
     async def fake_eval(spec_in: AgentSpec, batch: list[dict]) -> tuple[list[Trace], float]:
         score = min(0.45 + 0.04 * len(spec_in.blocks[0].prompt), 0.9)
@@ -68,8 +127,9 @@ async def _run_mock_pipeline(loop_id: str, db_path: str) -> None:
         return Diagnosis(failure_modes=[], block_blame=[], root_cause="demo")
 
     async def fake_pick(**kwargs: Any) -> StrategyPick:
+        target_block = spec.blocks[0].id if spec.blocks else "block0"
         return StrategyPick(
-            strategy="prompt-rewrite", target="b0",
+            strategy="prompt-rewrite", target=target_block,
             expected_gain=0.05, rationale="demo iteration",
         )
 
@@ -79,8 +139,9 @@ async def _run_mock_pipeline(loop_id: str, db_path: str) -> None:
         failure_examples: list[Trace],
         rubric: Any,
     ) -> AgentVersion:
+        target = pick.target or agent.spec.blocks[0].id
         new_spec = agent.spec.with_block(
-            "b0", prompt=agent.spec.blocks[0].prompt + "+",
+            target, prompt=agent.spec.blocks[0].prompt + "+",
         )
         return AgentVersion(
             id=f"{agent.id}+",
@@ -89,7 +150,7 @@ async def _run_mock_pipeline(loop_id: str, db_path: str) -> None:
 
     cfg = LoopConfig(
         agent=AgentVersion(id=f"{loop_id}-root", spec=spec, score=0.0, layer=0),
-        eval_batch=[{"input": f"demo-{i}"} for i in range(5)],
+        eval_batch=eval_batch,
         rubric={"criteria": [{"name": "demo", "description": "d", "weight": 1.0}]},
         strategy_library=["prompt-rewrite"],
         mode=row["mode"],
@@ -154,7 +215,6 @@ async def _run_real_pipeline(loop_id: str, db_path: str) -> None:
         await _run_mock_pipeline(loop_id, db_path)
         return
 
-    from ..api.reference_agents import REFERENCE_AGENTS
     from .config import AgentVersion, Budget, LoopConfig
     from .cost_meter import CostMeter
     from .engine import run_loop
@@ -177,11 +237,7 @@ async def _run_real_pipeline(loop_id: str, db_path: str) -> None:
         budget = Budget(**json.loads(row["budget_json"]))
         agent_id = row["agent_id"]
 
-        ref = next((r for r in REFERENCE_AGENTS if r["agent_id"] == agent_id), None)
-        task_description = ref["task_description"] if ref else f"Demo task for {agent_id}"
-        eval_batch = list(ref["default_eval_batch"]) if ref else [{"input": "demo"}]
-
-        spec = _build_default_spec_for(agent_id, task_description)
+        spec, eval_batch, task_description, _custom_meta = _resolve_spec_for_pipeline(conn, loop_id)
 
         # Build arch_profile from spec so meta-selector has archetype context
         _archetype_map = {
