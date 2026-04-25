@@ -3,9 +3,11 @@ import { useReducer } from "react";
 import Step0Picker from "../components/wizard/Step0Picker";
 import Step1Describe from "../components/wizard/Step1Describe";
 import Step2Examples from "../components/wizard/Step2Examples";
+import Step3Calibrate from "../components/wizard/Step3Calibrate";
 import {
   initialWizardState,
   validateStep1,
+  validateStep3,
   wizardReducer,
 } from "../components/wizard/wizard-state";
 
@@ -52,7 +54,23 @@ export default function Start() {
           }}
         />
       )}
-      {s.step === 3 && <PlaceholderStep title="step 3 — calibrate (next task)" />}
+      {s.step === 3 && (() => {
+        const v = validateStep3(s);
+        return (
+          <Step3Calibrate
+            state={s}
+            onInferStart={() => dispatch({ type: "INFER_START" })}
+            onInferSuccess={(payload) => dispatch({ type: "INFER_SUCCESS", payload })}
+            onInferFailure={(reason) => dispatch({ type: "INFER_FAILURE", reason })}
+            onSetRubric={(rubric) => dispatch({ type: "SET_RUBRIC", rubric })}
+            onSetCalibration={(rows) => dispatch({ type: "SET_CALIBRATION", rows })}
+            onBack={() => dispatch({ type: "GOTO_STEP", step: 2 })}
+            onContinue={() => dispatch({ type: "GOTO_STEP", step: 4 })}
+            canContinue={v.ok}
+            validationReason={v.reason}
+          />
+        );
+      })()}
       {s.step === 4 && <PlaceholderStep title="step 4 — confirm (next task)" />}
     </main>
   );
