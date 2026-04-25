@@ -8,9 +8,18 @@ export interface PositionedNode extends LineageNode {
   y: number;
 }
 
-const LAYER_X = [80, 230, 380, 530, 680, 830, 980];
+export const LAYER_X_FIRST = 80;
+export const LAYER_X_STEP = 150;
+export const LAYER_X_TAIL_PAD = 80;
 const Y_TOP = 60;
 const Y_BOT = 480;
+export const LAYER_Y_TOP = Y_TOP;
+export const LAYER_Y_BOT = Y_BOT;
+export const LAYER_Y_TAIL_PAD = 60;
+
+export function layerX(layer: number): number {
+  return LAYER_X_FIRST + layer * LAYER_X_STEP;
+}
 
 export function layoutTree(nodes: LineageNode[]): PositionedNode[] {
   if (nodes.length === 0) return [];
@@ -32,7 +41,7 @@ export function layoutTree(nodes: LineageNode[]): PositionedNode[] {
       if (pa !== pb) return pa - pb;
       return a.id.localeCompare(b.id);
     });
-    const x = LAYER_X[Math.min(layer, LAYER_X.length - 1)];
+    const x = layerX(layer);
     const span = Y_BOT - Y_TOP;
     if (list.length === 1) {
       positions.set(list[0].id, { x, y: (Y_TOP + Y_BOT) / 2 });

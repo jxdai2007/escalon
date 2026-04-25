@@ -23,6 +23,7 @@ EVENT_KINDS: frozenset[str] = frozenset({
     "evaluator_degraded",
     "regression_detected",
     "loop_paused",
+    "loop_resumed",
     "rubric_evolved",
     "rubric_evolution_failed",
 })

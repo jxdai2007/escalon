@@ -36,6 +36,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
         ("loops", "bad_examples_json TEXT"),
         ("loops", "values_text TEXT"),
         ("loops", "calibration_set_json TEXT"),
+        ("loops", "paused INTEGER NOT NULL DEFAULT 0"),
     ]
     for table, coldef in _add_columns:
         try:
@@ -92,6 +93,26 @@ def set_loop_halted(
         "UPDATE loops SET halt_reason=?, halted_at=CURRENT_TIMESTAMP WHERE id=?",
         (halt_reason, loop_id),
     )
+
+
+def set_loop_paused(
+    conn: sqlite3.Connection, *, loop_id: str, paused: bool
+) -> None:
+    """Persist pause state to loops.paused (0 or 1)."""
+    conn.execute(
+        "UPDATE loops SET paused=? WHERE id=?",
+        (1 if paused else 0, loop_id),
+    )
+
+
+def is_loop_paused(conn: sqlite3.Connection, *, loop_id: str) -> bool:
+    """Read loops.paused as bool. Returns False if loop missing."""
+    row = conn.execute(
+        "SELECT paused FROM loops WHERE id=?", (loop_id,)
+    ).fetchone()
+    if row is None:
+        return False
+    return bool(row[0])
 
 
 def insert_event(conn: sqlite3.Connection, event: Event) -> None:

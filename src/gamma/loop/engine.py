@@ -20,6 +20,7 @@ from .cost_meter import CostMeter
 from .errors import BuildError
 from .events import EventEmitter
 from .lineage import LineageNode, LineageTree
+from .pause_registry import get_pause_event
 from .spot_check import spot_check_ok
 from .state import LoopState, measure_noise_floor
 
@@ -139,6 +140,8 @@ async def run_loop(
         if conn is not None:
             from .storage import set_loop_halted
             set_loop_halted(conn, loop_id=loop_id, halt_reason=reason)
+        from .pause_registry import clear as _clear_pause
+        _clear_pause(loop_id)
         return LoopResult(
             loop_id=loop_id, current_best=current_best,
             iterations=state.iter_n, total_cost_usd=state.total_cost,
@@ -200,6 +203,11 @@ async def run_loop(
     current_best = cfg.agent
 
     while not state.halt_requested:
+        # Phase 7: pause-await at iteration boundary. Default event is set so
+        # this is a no-op fast path. POST /pause clears the event → blocks here
+        # until POST /resume sets it again. Cancellable via task.cancel().
+        await get_pause_event(loop_id).wait()
+
         exhausted, reason = cfg.budget.exhausted(state)
         if exhausted:
             return _finalize(reason)

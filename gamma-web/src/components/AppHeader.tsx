@@ -6,18 +6,21 @@ interface AppHeaderProps {
 }
 export default function AppHeader({ crumbs = [], right = null }: AppHeaderProps) {
   return (
-    <header className="app-header">
-      <div className="crumbs">
+    <header className="app-header" aria-label="page header">
+      <nav className="crumbs" aria-label="breadcrumb">
         {crumbs.map((c, i) => (
           <span key={i} className="crumb-frag">
-            {i > 0 && <span className="sep">/</span>}
-            <span className={i === crumbs.length - 1 ? "current" : ""}>{c}</span>
+            {i > 0 && <span className="sep" aria-hidden="true">/</span>}
+            <span
+              className={i === crumbs.length - 1 ? "current" : ""}
+              aria-current={i === crumbs.length - 1 ? "page" : undefined}
+            >{c}</span>
           </span>
         ))}
-      </div>
+      </nav>
       <div className="right">
         {right}
-        <Kbd>⌘K</Kbd>
+        <Kbd title="open command palette · jump to any loop, agent, or page">⌘K</Kbd>
       </div>
     </header>
   );

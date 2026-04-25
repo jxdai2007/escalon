@@ -1,28 +1,63 @@
-// Visual primitives — ported from prototype shell.jsx.
+// Visual primitives.
 
+import { useEffect, useRef, useState } from "react";
 import type { LoopStatus } from "@/lib/types";
+
+interface AnimatedNumberProps {
+  value: number;
+  format?: (n: number) => string;
+  duration?: number;
+  className?: string;
+}
+// Roll-up tick for live numeric values. Eases from previous to new on change.
+// Honors prefers-reduced-motion.
+export function AnimatedNumber({
+  value,
+  format = (n: number) => n.toFixed(2),
+  duration = 600,
+  className,
+}: AnimatedNumberProps) {
+  const [display, setDisplay] = useState(value);
+  const fromRef = useRef(value);
+  const rafRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplay(value);
+      fromRef.current = value;
+      return;
+    }
+    const from = fromRef.current;
+    if (from === value) return;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 4); // ease-out-quart
+      const next = from + (value - from) * eased;
+      setDisplay(next);
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        fromRef.current = value;
+      }
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [value, duration]);
+
+  return <span className={className}>{format(display)}</span>;
+}
 
 interface CubeCProps { size?: number }
 export function CubeC({ size = 28 }: CubeCProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-      <defs>
-        <linearGradient id="cubec-top-app" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#9fb3f2"/>
-          <stop offset="100%" stopColor="#4b69d6"/>
-        </linearGradient>
-        <linearGradient id="cubec-left-app" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#1a2540"/>
-          <stop offset="100%" stopColor="#0a0e1a"/>
-        </linearGradient>
-        <linearGradient id="cubec-right-app" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#2a3d8a"/>
-          <stop offset="100%" stopColor="#162250"/>
-        </linearGradient>
-      </defs>
-      <path d="M16 3 L28 9 L16 15 L4 9 Z" fill="url(#cubec-top-app)"/>
-      <path d="M4 9 L16 15 L16 29 L4 23 Z" fill="url(#cubec-left-app)"/>
-      <path d="M28 9 L16 15 L16 29 L28 23 Z" fill="url(#cubec-right-app)"/>
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M16 3 L28 9 L16 15 L4 9 Z" fill="#6e88e8"/>
+      <path d="M4 9 L16 15 L16 29 L4 23 Z" fill="#0d1626"/>
+      <path d="M28 9 L16 15 L16 29 L28 23 Z" fill="#1a2540"/>
       <path d="M16 3 L28 9 L16 15 L4 9 Z" fill="none" stroke="#5ecfb1" strokeWidth="0.4" opacity="0.5"/>
       <text x="16" y="11" textAnchor="middle" fontFamily="IBM Plex Sans Condensed" fontSize="7" fill="#06112a" fontWeight="700">γ</text>
     </svg>
@@ -31,7 +66,7 @@ export function CubeC({ size = 28 }: CubeCProps) {
 
 interface StatusDotProps { status?: LoopStatus | string }
 export function StatusDot({ status = "halted" }: StatusDotProps) {
-  return <span className={`status-dot ${status}`}/>;
+  return <span className={`status-dot ${status}`} role="img" aria-label={`status: ${status}`}/>;
 }
 
 type PillVariant = "default" | "warn" | "muted" | "accent" | "mint";
@@ -52,8 +87,21 @@ export function Pill({ children, variant = "default", onClick }: PillProps) {
   );
 }
 
-export function Kbd({ children }: { children: React.ReactNode }) {
-  return <span className="kbd">{children}</span>;
+export function Kbd({ children, title }: { children: React.ReactNode; title?: string }) {
+  return <span className="kbd" title={title}>{children}</span>;
+}
+
+interface HelpHintProps { term: string; def: string }
+export function HelpHint({ term, def }: HelpHintProps) {
+  return (
+    <span
+      className="help-hint"
+      role="img"
+      aria-label={`${term}: ${def}`}
+      title={def}
+      tabIndex={0}
+    >?</span>
+  );
 }
 
 interface SparklineProps {
@@ -73,7 +121,7 @@ export function Sparkline({ values, w = 80, h = 22, stroke = "var(--color-accent
     .join(" ");
   const area = `0,${h} ${points} ${w},${h}`;
   return (
-    <svg width={w} height={h} className="sparkline">
+    <svg width={w} height={h} className="sparkline" aria-hidden="true">
       <polyline points={area} fill={stroke} fillOpacity="0.08" stroke="none"/>
       <polyline points={points} fill="none" stroke={stroke} strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round"/>
       <circle

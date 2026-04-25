@@ -412,12 +412,22 @@ class DirectiveBody(BaseModel):
 
 @router.post("/{loop_id}/pause")
 async def pause_loop(loop_id: str) -> dict:
-    """v0 stub: marks intent without actually pausing the background task."""
+    """Pause the engine at its next iteration boundary.
+
+    Clears the pause event so the engine's `await get_pause_event(loop_id).wait()`
+    blocks until /resume is called. Persists `paused=1` to loops for SSE replay
+    durability and emits `loop_paused` event.
+    """
+    from ..loop.pause_registry import pause as _pause
+    from ..loop.storage import set_loop_paused
+
     conn = _conn()
     try:
         row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="loop not found")
+        _pause(loop_id)
+        set_loop_paused(conn, loop_id=loop_id, paused=True)
         next_seq = (
             conn.execute(
                 "SELECT COALESCE(MAX(sequence_id), 0) + 1 FROM events WHERE loop_id=?",
@@ -430,20 +440,39 @@ async def pause_loop(loop_id: str) -> dict:
         )
     finally:
         conn.close()
-    return {"ok": True}
+    return {"ok": True, "paused": True}
 
 
 @router.post("/{loop_id}/resume")
 async def resume_loop(loop_id: str) -> dict:
-    """v0 stub: emits resume marker. Engine doesn't pause/resume yet."""
+    """Resume a paused engine.
+
+    Sets the pause event so the engine's wait() returns. Persists `paused=0` and
+    emits `loop_resumed` event. Idempotent — safe to call when not paused.
+    """
+    from ..loop.pause_registry import resume as _resume
+    from ..loop.storage import set_loop_paused
+
     conn = _conn()
     try:
         row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="loop not found")
+        _resume(loop_id)
+        set_loop_paused(conn, loop_id=loop_id, paused=False)
+        next_seq = (
+            conn.execute(
+                "SELECT COALESCE(MAX(sequence_id), 0) + 1 FROM events WHERE loop_id=?",
+                (loop_id,),
+            ).fetchone()[0]
+        )
+        insert_event(
+            conn,
+            Event(loop_id=loop_id, sequence_id=next_seq, kind="loop_resumed", data={"by": "user"}),
+        )
     finally:
         conn.close()
-    return {"ok": True}
+    return {"ok": True, "paused": False}
 
 
 @router.post("/{loop_id}/directive")

@@ -426,3 +426,24 @@ export const ARCHETYPE_GLYPH: Record<Archetype, string> = {
   "rag-heavy": "≡",
   hybrid: "✦",
 };
+
+// Term definitions for HelpHint tooltips. Keep terse and technical.
+export const GLOSSARY: Record<string, string> = {
+  archetype: "agent shape (solo / multi-agent / tool-heavy / rag-heavy / hybrid). determines which optimization strategies are eligible.",
+  layer: "depth in the search tree. layer 0 is the baseline; each layer applies one optimization step to nodes from the previous layer.",
+  iter: "number of accepted variants in this loop. each iter advances at least one node into the next layer.",
+  delta: "rubric score uplift over baseline. positive = improvement, negative = regression.",
+  baseline: "rubric score of the unmodified agent on the eval batch. measured once at the start of the loop.",
+  best: "highest-scoring variant in the lineage tree so far.",
+  blocks: "named segments of an agent (planner, coder, tester, captioner, react_agent). strategies target a single block or the link between two.",
+  directive: "user-issued instruction to try a specific strategy on a specific block, overriding the meta-selector.",
+  rubric: "task-specific scoring criteria, weighted. produced by AdaRubric and scored by the JAF judge panel.",
+  selector: "meta-selector. inspects archetype + diagnosis and picks 2 to 3 strategies most likely to win.",
+  veto: "meta-selector rejected this strategy because a forbidden_when condition holds (e.g. self-consistency on no_verifiable_signal tasks).",
+  strategy: "method class applied to a block (prompt-rewrite, critic-insert, self-consistency, self-refine, context-compress).",
+  panel: "JAF judge-as-fleet panel: 3 LLM judges from different families, scoring each variant on the rubric criteria.",
+  plateau: "no positive delta observed for N iters. loop status flips from running to plateau.",
+  trend: "score across layers, leftmost = baseline, rightmost = current best. green = uplift, rose = regression.",
+  ascent: "current state of the loop: running / plateau / halted / error.",
+  rationale: "free-text note that travels with the directive into the lineage. surfaces in node details.",
+};

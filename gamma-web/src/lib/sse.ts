@@ -2,17 +2,20 @@
 // Auto-reconnect with cursor (sequence_id) so we don't lose events.
 // Cleans up EventSource on unmount.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LoopEvent } from "./types";
+
+export type SseStatus = "connecting" | "open" | "reconnecting";
 
 export function useLoopEvents(
   loopId: string | null | undefined,
   onEvent: (ev: LoopEvent) => void,
   sinceSeq?: number,
-) {
+): { status: SseStatus } {
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   const seqRef = useRef<number>(sinceSeq ?? -1);
+  const [status, setStatus] = useState<SseStatus>("connecting");
 
   useEffect(() => {
     if (!loopId) return;
@@ -26,6 +29,9 @@ export function useLoopEvents(
           ? `/api/loops/${loopId}/events?since_seq=${seqRef.current}`
           : `/api/loops/${loopId}/events`;
       es = new EventSource(url);
+      es.onopen = () => {
+        if (!stopped) setStatus("open");
+      };
       es.onmessage = (msg) => {
         try {
           const parsed = JSON.parse(msg.data) as LoopEvent;
@@ -40,10 +46,14 @@ export function useLoopEvents(
       };
       es.onerror = () => {
         es?.close();
-        if (!stopped) setTimeout(open, 1500); // reconnect with cursor
+        if (!stopped) {
+          setStatus("reconnecting");
+          setTimeout(open, 1500);
+        }
       };
     };
 
+    setStatus("connecting");
     open();
 
     return () => {
@@ -51,4 +61,6 @@ export function useLoopEvents(
       es?.close();
     };
   }, [loopId]);
+
+  return { status };
 }

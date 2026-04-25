@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS loops (
     style_examples_json TEXT,
     bad_examples_json TEXT,
     values_text TEXT,
-    calibration_set_json TEXT
+    calibration_set_json TEXT,
+    paused INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS lineage_nodes (
