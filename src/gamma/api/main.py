@@ -9,6 +9,7 @@ from .loops import router as loops_router
 from .openrouter import router as openrouter_router
 from .reference_agents import router as reference_agents_router
 from .routes import router
+from gamma.bakeoff.api import router as bakeoff_router
 
 load_dotenv()
 
@@ -20,6 +21,7 @@ def create_app() -> FastAPI:
     _app.include_router(loops_router)
     _app.include_router(openrouter_router)
     _app.include_router(reference_agents_router)
+    _app.include_router(bakeoff_router)
     return _app
 
 
