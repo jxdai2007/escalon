@@ -16,6 +16,14 @@ def init_schema(conn: sqlite3.Connection) -> None:
     """Initialize SQLite schema from schema.sql. Idempotent."""
     with _SCHEMA_PATH.open() as f:
         conn.executescript(f.read())
+    # Idempotent migration: add eval_metadata_json if missing (existing DBs)
+    try:
+        conn.execute(
+            "ALTER TABLE lineage_nodes ADD COLUMN eval_metadata_json TEXT NOT NULL DEFAULT '{}'"
+        )
+        conn.commit()
+    except sqlite3.OperationalError:
+        pass  # column already exists
 
 
 def insert_loop(
@@ -97,14 +105,15 @@ def insert_lineage_node(
     layer: int,
     diff_json: str,
     per_criterion_json: str,
+    eval_metadata_json: str = "{}",
 ) -> None:
     """Insert a lineage node record."""
     conn.execute(
         """INSERT INTO lineage_nodes
            (id, loop_id, parent_id, version_json, score, delta_from_parent,
             strategy, target, rationale, source, failure_reason, accepted,
-            layer, diff_json, per_criterion_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            layer, diff_json, per_criterion_json, eval_metadata_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             node_id,
             loop_id,
@@ -121,6 +130,7 @@ def insert_lineage_node(
             layer,
             diff_json,
             per_criterion_json,
+            eval_metadata_json,
         ),
     )
 

@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS lineage_nodes (
     layer INTEGER NOT NULL,
     diff_json TEXT NOT NULL,
     per_criterion_json TEXT NOT NULL,
+    eval_metadata_json TEXT NOT NULL DEFAULT '{}',
     ts TEXT DEFAULT CURRENT_TIMESTAMP
 );
 

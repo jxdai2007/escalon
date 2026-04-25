@@ -322,6 +322,7 @@ async def get_node(loop_id: str, node_id: str) -> dict:
             "layer": row["layer"],
             "diff_from_parent": json.loads(row["diff_json"]),
             "per_criterion_scores": json.loads(row["per_criterion_json"]),
+            "eval_metadata": json.loads(row["eval_metadata_json"] or "{}"),
             "worst_traces": worst_traces,
         }
     finally:

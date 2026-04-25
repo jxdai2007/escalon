@@ -26,6 +26,7 @@ class LineageNode(BaseModel):
     layer: int = 0
     diff_from_parent: dict = Field(default_factory=dict)
     per_criterion_scores: dict = Field(default_factory=dict)
+    eval_metadata: dict = Field(default_factory=dict)
     ts: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     model_config = {"arbitrary_types_allowed": True}
