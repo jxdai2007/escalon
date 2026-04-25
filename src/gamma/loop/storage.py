@@ -243,6 +243,18 @@ def insert_rubric_version(
     )
 
 
+def get_current_rubric_version_id(
+    conn: sqlite3.Connection, *, loop_id: str,
+) -> str | None:
+    """Return the most recent rubric version id for a loop, or None."""
+    row = conn.execute(
+        "SELECT id FROM rubric_versions WHERE loop_id=? "
+        "ORDER BY created_at DESC LIMIT 1",
+        (loop_id,),
+    ).fetchone()
+    return row["id"] if row else None
+
+
 def load_rubric_versions(conn: sqlite3.Connection, *, loop_id: str) -> list[dict[str, Any]]:
     """Load all rubric versions for a loop, ordered by creation time ascending."""
     rows = conn.execute(
