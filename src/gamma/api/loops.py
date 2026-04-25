@@ -258,6 +258,46 @@ async def get_loop_blocks(loop_id: str) -> dict:
         conn.close()
 
 
+@router.get("/{loop_id}/rubric/versions")
+async def get_rubric_versions(loop_id: str) -> dict:
+    """Return all rubric versions for a loop, oldest first.
+
+    Each version is immutable; mutations create new rows. The viewer's rubric
+    rail uses this to render the version dropdown + diff between adjacent
+    versions. Spec §4.11.
+    """
+    import json as _json
+
+    from ..loop.storage import load_rubric_versions
+
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT id FROM loops WHERE id=?", (loop_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        rows = load_rubric_versions(conn, loop_id=loop_id)
+    finally:
+        conn.close()
+
+    versions = []
+    for r in rows:
+        criteria = _json.loads(r.get("criteria_json") or "[]")
+        drift_raw = r.get("council_drift_summary_json")
+        drift = _json.loads(drift_raw) if drift_raw else None
+        versions.append({
+            "id": r["id"],
+            "parent_version_id": r.get("parent_version_id"),
+            "layer_introduced": r["layer_introduced"],
+            "criteria": criteria,
+            "generated_from": r["generated_from"],
+            "council_drift_summary": drift,
+            "created_at": r.get("created_at"),
+        })
+    return {"loop_id": loop_id, "versions": versions}
+
+
 @router.get("/{loop_id}/events")
 async def stream_events(
     loop_id: str,
