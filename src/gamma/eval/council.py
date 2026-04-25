@@ -139,14 +139,18 @@ def _parse_seat_response(content: str) -> tuple[float, str, dict[str, float] | N
             except (TypeError, ValueError):
                 pass
         # New per-criterion shape: {"clarity": 4, "brevity": 5, ..., "justification": "..."}
+        # Per-criterion values stay on the 1-5 scale (consumed by per-criterion drift
+        # detection + council histograms). The overall `score` is normalized to [0,1]
+        # so downstream consumers like _EVAL_EPSILON in real_pipeline keep working.
         per_criterion = {
             k: float(v)
             for k, v in obj.items()
             if k != "justification" and isinstance(v, (int, float))
         }
         if per_criterion:
-            overall = sum(per_criterion.values()) / len(per_criterion)
-            return overall, justification, per_criterion
+            mean_1_to_5 = sum(per_criterion.values()) / len(per_criterion)
+            overall_0_to_1 = max(0.0, min(1.0, mean_1_to_5 / 5.0))
+            return overall_0_to_1, justification, per_criterion
         return None
 
     try:
