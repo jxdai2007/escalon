@@ -111,6 +111,9 @@ export default function Sidebar() {
       <div className="sidebar-section">
         <div className="label">workspace</div>
         <ul className="sidebar-list">
+          <NavItem to="/start" end label="new loop" title="wizard to create a new optimization loop" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" strokeLinecap="round"/></svg>
+          }/>
           <NavItem to="/loops" end label="loops" title="optimization loops · live runs and lineage trees" icon={
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1.5" y="1.5" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/><rect x="7" y="1.5" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/><rect x="1.5" y="7" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/><rect x="7" y="7" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/></svg>
           }/>
