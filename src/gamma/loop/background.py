@@ -38,7 +38,6 @@ def _resolve_spec_for_pipeline(conn, loop_id: str):
     """
     import json as _json
     from .storage import load_loop_meta
-    from ..agents.generic_solo import spec_from_dict
 
     meta = load_loop_meta(conn, loop_id=loop_id)
     if meta is None:
@@ -52,6 +51,7 @@ def _resolve_spec_for_pipeline(conn, loop_id: str):
     }
 
     if meta.get("agent_spec_json"):
+        from ..agents.generic_solo import spec_from_dict
         spec = spec_from_dict(_json.loads(meta["agent_spec_json"]))
         eval_batch = (
             _json.loads(meta["eval_batch_json"])
@@ -112,9 +112,13 @@ async def _run_mock_pipeline(loop_id: str, db_path: str) -> None:
 
     try:
         spec, eval_batch, task_description, _ = _resolve_spec_for_pipeline(conn, loop_id)
-    except ValueError:
+    except ValueError as e:
+        import logging as _logging
+        _logging.getLogger(__name__).warning(
+            "mock pipeline: cannot resolve spec for loop_id=%s — %s", loop_id, e,
+        )
         conn.close()
-        return  # silently exit on unknown loop / unknown agent_id
+        return
 
     async def fake_eval(spec_in: AgentSpec, batch: list[dict]) -> tuple[list[Trace], float]:
         score = min(0.45 + 0.04 * len(spec_in.blocks[0].prompt), 0.9)

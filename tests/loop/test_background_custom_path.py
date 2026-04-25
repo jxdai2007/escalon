@@ -87,12 +87,16 @@ async def test_legacy_reference_humor_still_runs(db_path):
 
 @pytest.mark.asyncio
 async def test_unknown_custom_agent_without_spec_raises(db_path):
-    """A solo_generic loop with no spec and no inference fallback (Task 10) raises.
+    """A solo_generic loop with no spec causes the resolver to raise.
 
-    This test will need to be updated in Task 10 to assert the inference fallback
-    runs instead. For now, raising is the correct behavior.
+    Task 10 will replace the raise with inline inference and update this test.
+    The mock pipeline itself catches the ValueError and exits cleanly with a
+    log warning — verified separately below.
     """
+    from gamma.loop.background import _resolve_spec_for_pipeline
+
     conn = sqlite3.connect(db_path, isolation_level=None)
+    conn.row_factory = sqlite3.Row
     insert_loop(
         conn, loop_id="L3", agent_id="solo_generic",
         mode="one_shot", budget_json='{"max_iterations": 1}',
@@ -100,9 +104,12 @@ async def test_unknown_custom_agent_without_spec_raises(db_path):
         task_description="write haikus",
         agent_spec_json=None,  # no spec; inference is Task 10
     )
+
+    # Direct resolver call should raise.
+    with pytest.raises(ValueError, match="not a known reference agent"):
+        _resolve_spec_for_pipeline(conn, "L3")
     conn.close()
 
-    # The mock pipeline catches errors silently and ends the loop; we just verify
-    # it doesn't crash the test runner. Task 10 will assert inference runs.
+    # The mock pipeline catches the same ValueError and exits cleanly without
+    # crashing the test runner.
     await _run_mock_pipeline("L3", db_path)
-    # No assertion on lineage — could be 0 nodes if inference fallback isn't wired yet
