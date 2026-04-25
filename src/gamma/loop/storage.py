@@ -247,7 +247,14 @@ def set_pending_directive(
 def pop_pending_directive(
     conn: sqlite3.Connection, *, loop_id: str,
 ) -> dict[str, Any] | None:
-    """Atomically read and delete the pending directive for a loop. Returns None if absent."""
+    """Read-then-delete the pending directive for a loop. Returns None if absent.
+
+    Not transactional: the SELECT and DELETE are separate autocommit operations
+    (the project uses ``isolation_level=None``). Safe under the current single-
+    writer-per-loop assumption (only the engine task for that loop calls this).
+    Wrap in ``BEGIN``/``COMMIT`` if multiple connections might race on the same
+    loop_id.
+    """
     row = conn.execute(
         "SELECT loop_id, kind, payload_json, expires_at, created_at "
         "FROM pending_directives WHERE loop_id=?",
