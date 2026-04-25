@@ -7,6 +7,7 @@ import type {
   IntakeInferRequest,
   IntakeInferResponse,
   LineageNode,
+  LoopBlock,
   LoopConfig,
   LoopEvent,
   LoopListEntry,
@@ -14,6 +15,8 @@ import type {
   LoopStatus,
   NodeDetail,
   ReferenceAgent,
+  RubricCriterion,
+  RubricVersion,
 } from "./types";
 
 export class ApiError extends Error {
@@ -152,5 +155,42 @@ export const api = {
     infer(req: IntakeInferRequest) {
       return http<IntakeInferResponse>("POST", `/api/intake/infer`, buildInferRequest(req));
     },
+  },
+
+  // ── viewer rails (P11) ─────────────────────────────────
+  getBlocks(loopId: string) {
+    return http<{ loop_id: string; blocks: LoopBlock[] }>(
+      "GET",
+      `/api/loops/${loopId}/blocks`,
+    );
+  },
+  getRubricVersions(loopId: string) {
+    return http<{ loop_id: string; versions: RubricVersion[] }>(
+      "GET",
+      `/api/loops/${loopId}/rubric/versions`,
+    );
+  },
+  approveRubric(loopId: string, body?: { rubric?: { criteria: RubricCriterion[] }; rationale?: string }) {
+    return http<{ ok: true; approved: true }>(
+      "POST",
+      `/api/loops/${loopId}/rubric/approve`,
+      body ?? {},
+    );
+  },
+  rejectRubric(loopId: string) {
+    return http<{ ok: true; approved: false }>(
+      "POST",
+      `/api/loops/${loopId}/rubric/reject`,
+    );
+  },
+  editRubric(
+    loopId: string,
+    body: { rubric: { criteria: RubricCriterion[] }; rationale?: string },
+  ) {
+    return http<{ ok: true; approved: true; new_version_id: string }>(
+      "POST",
+      `/api/loops/${loopId}/rubric/edit`,
+      body,
+    );
   },
 };
