@@ -232,6 +232,32 @@ async def get_result(loop_id: str) -> dict:
         conn.close()
 
 
+@router.get("/{loop_id}/blocks")
+async def get_loop_blocks(loop_id: str) -> dict:
+    """Return the list of block ids declared in the loop's AgentSpec.
+
+    Used by the viewer to render dynamic target chips (replacing the legacy
+    hardcoded planner/coder/tester list). Spec §4.11.
+    """
+    import json as _json
+
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT agent_spec_json FROM loops WHERE id=?", (loop_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        spec = _json.loads(row["agent_spec_json"] or "{}")
+        blocks = spec.get("blocks") or []
+        return {
+            "loop_id": loop_id,
+            "blocks": [{"id": b["id"]} for b in blocks if b.get("id")],
+        }
+    finally:
+        conn.close()
+
+
 @router.get("/{loop_id}/events")
 async def stream_events(
     loop_id: str,
