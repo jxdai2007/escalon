@@ -143,3 +143,109 @@ async def score_seat(
         tokens_in=chat.tokens_in,
         tokens_out=chat.tokens_out,
     )
+
+
+# === Runner & Aggregation (T12 + T13) ===
+
+import asyncio
+import statistics
+from typing import Awaitable, Callable, Any
+
+
+class QuorumFailed(Exception):
+    pass
+
+
+async def run_council(
+    *,
+    seats: list[Seat],
+    score_fn: Callable[..., Awaitable["SeatResult | None"]],
+    config: CouncilConfig,
+    trace_input: str,
+    trace_output: str,
+    rubric,
+    ideal_output: str | None,
+) -> list[SeatResult]:
+    sem = asyncio.Semaphore(config.concurrency)
+
+    async def _one(seat: Seat) -> "SeatResult | None":
+        async with sem:
+            try:
+                return await score_fn(
+                    seat=seat,
+                    trace_input=trace_input,
+                    trace_output=trace_output,
+                    rubric=rubric,
+                    ideal_output=ideal_output,
+                )
+            except Exception:
+                return None
+
+    raw = await asyncio.gather(*[_one(s) for s in seats])
+    results = [r for r in raw if r is not None]
+
+    ratio = len(results) / max(len(seats), 1)
+    if ratio < config.quorum_threshold:
+        raise QuorumFailed(
+            f"only {len(results)}/{len(seats)} seats returned ({ratio:.0%}); "
+            f"quorum threshold {config.quorum_threshold:.0%}"
+        )
+    return results
+
+
+def aggregate_council(results: list[SeatResult], *, n_intended: int) -> dict[str, Any]:
+    if not results:
+        return {
+            "n_returned": 0, "n_intended": n_intended,
+            "mean": 0.0, "median": 0.0, "std": 0.0,
+            "p10": 0.0, "p90": 0.0, "consensus": False,
+            "outliers": [], "per_model_means": {}, "per_persona_means": {},
+            "seats": [],
+        }
+
+    scores = [r.score for r in results]
+    mean = statistics.fmean(scores)
+    median = statistics.median(scores)
+    std = statistics.pstdev(scores) if len(scores) > 1 else 0.0
+    sorted_scores = sorted(scores)
+    p10 = sorted_scores[int(0.10 * (len(sorted_scores) - 1))]
+    p90 = sorted_scores[int(0.90 * (len(sorted_scores) - 1))]
+
+    per_model: dict[str, list[float]] = {}
+    per_persona: dict[str, list[float]] = {}
+    for r in results:
+        per_model.setdefault(r.seat.model, []).append(r.score)
+        per_persona.setdefault(r.seat.persona, []).append(r.score)
+
+    per_model_means = {k: statistics.fmean(v) for k, v in per_model.items()}
+    per_persona_means = {k: statistics.fmean(v) for k, v in per_persona.items()}
+
+    sorted_by_dist = sorted(results, key=lambda r: abs(r.score - median), reverse=True)
+    outliers = [
+        {
+            "model": r.seat.model,
+            "persona": r.seat.persona,
+            "score": r.score,
+            "justification": r.justification,
+            "delta_from_median": r.score - median,
+        }
+        for r in sorted_by_dist[:3]
+    ]
+
+    return {
+        "n_returned": len(results),
+        "n_intended": n_intended,
+        "mean": mean,
+        "median": median,
+        "std": std,
+        "p10": p10,
+        "p90": p90,
+        "consensus": std < 0.15,
+        "outliers": outliers,
+        "per_model_means": per_model_means,
+        "per_persona_means": per_persona_means,
+        "seats": [
+            {"model": r.seat.model, "persona": r.seat.persona, "score": r.score, "justification": r.justification}
+            for r in results
+        ],
+    }
