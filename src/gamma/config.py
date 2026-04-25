@@ -23,6 +23,9 @@ JUDGE_PANEL_MODELS: tuple[str, str, str] = (
     "openrouter/deepseek/deepseek-chat",        # Third disjoint family
 )
 
+# D2 discovery translator — translates findings to StrategyProposals. DESIGN §4.10.
+DISCOVERY_TRANSLATOR_MODEL = "openrouter/anthropic/claude-sonnet-4-5"
+
 # SBC failure-mode classifier — needs strong judge. DESIGN §5.5 Layer A.
 SBC_CLASSIFIER_MODEL = "openrouter/anthropic/claude-sonnet-4-5"
 
