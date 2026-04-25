@@ -155,3 +155,33 @@ class PipelineModels(BaseModel):
     executor: str = "openrouter/anthropic/claude-sonnet-4-5"
     judge: str = "openrouter/anthropic/claude-sonnet-4-5"
     mutator: str = "openrouter/anthropic/claude-sonnet-4-5"
+
+
+class AuthorityScore(BaseModel):
+    """D2 authority — Spec §4.10."""
+    score: float = Field(..., ge=0.0, le=1.0)
+    components: dict[str, float] = Field(default_factory=dict)
+    components_meta: dict[str, str | int | bool | None] = Field(default_factory=dict)
+
+
+class DiscoveryFinding(BaseModel):
+    """One finding from a D2 search. Spec §4.10."""
+    finding_id: str
+    query: str
+    title: str
+    source_url: str
+    excerpt: str = ""
+    authority: AuthorityScore
+    raw_kind: str  # "web" | "paper" | "code"
+
+
+class StrategyProposal(BaseModel):
+    """A D2-translated proposed strategy. Spec §4.10."""
+    proposal_id: str
+    name: str  # short snake_case
+    description: str
+    source_urls: list[str]
+    authority_score: float
+    estimated_effort: Literal["atomic", "composed", "novel-code"]
+    pseudocode: str
+    status: Literal["pending", "auto_injected", "user_approved", "rejected"] = "pending"
