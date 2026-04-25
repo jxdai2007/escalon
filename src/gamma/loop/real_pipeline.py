@@ -50,6 +50,7 @@ def build_real_pipeline(
     rubric_obj: Any,
     cost_meter: CostMeter,
     cfg: Any = None,
+    custom_meta: dict | None = None,
 ) -> dict:
     """Build 4 pluggable fns for run_loop wired to real eval stack."""
     from ..eval.client import LLMClient
@@ -58,7 +59,7 @@ def build_real_pipeline(
     # Resolve pipeline model identifiers from config (T4 will wire these into each component).
     _pipeline_models = _resolve_pipeline_models(cfg) if cfg is not None else None
 
-    evaluator_spec = getattr(cfg, "evaluator", "rubric") if cfg is not None else "rubric"
+    evaluator_spec = getattr(cfg, "evaluator", None) if cfg is not None else None
     evaluator = build_evaluator(
         evaluator_spec,
         models=_pipeline_models if _pipeline_models is not None else {"executor": "", "judge": "", "mutator": ""},
@@ -77,6 +78,7 @@ def build_real_pipeline(
     async def real_eval_fn(spec: AgentSpec, batch: list[dict]) -> tuple[list[Trace], float]:
         runner = get_runner(spec.agent_id)
         traces: list[Trace] = []
+        cal = (custom_meta or {}).get("calibration_set") or []
         for row in batch:
             try:
                 trace = await runner(spec, row)
@@ -85,6 +87,8 @@ def build_real_pipeline(
                     agent_id=spec.agent_id, input=row, final_output="",
                     meta={"error": f"{type(e).__name__}: {e}"},
                 )
+            if cal:
+                trace.meta["calibration_set"] = cal
             traces.append(trace)
 
         rubric = await _get_rubric(spec.task_description)

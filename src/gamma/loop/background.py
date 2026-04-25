@@ -287,6 +287,7 @@ async def _run_real_pipeline(loop_id: str, db_path: str) -> None:
         cost_meter = CostMeter()
         pipeline = build_real_pipeline(
             agent_id=agent_id, rubric_obj=None, cost_meter=cost_meter,
+            custom_meta=_custom_meta,
         )
 
         cfg = LoopConfig(

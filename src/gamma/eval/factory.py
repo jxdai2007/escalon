@@ -5,6 +5,8 @@ from gamma.eval.rubric import RubricEvaluator
 
 
 def build_evaluator(spec, *, models: dict[str, str]) -> Evaluator:
+    if spec is None:
+        spec = "council"  # Phase 3c: default switched from 'rubric' to 'council'
     if isinstance(spec, str):
         return _build_named(spec, models=models)
     if isinstance(spec, dict):
