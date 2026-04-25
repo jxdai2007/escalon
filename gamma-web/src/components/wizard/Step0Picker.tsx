@@ -41,7 +41,7 @@ export default function Step0Picker({ selected, onPick, onContinue }: Props) {
               c.enabled ? "" : "disabled"
             }`}
             disabled={!c.enabled}
-            onClick={() => c.enabled && onPick(c.input, c.goal)}
+            onClick={() => onPick(c.input, c.goal)}
           >
             <div className="wizard-picker-label">{c.label}</div>
             {c.badge && <span className="wizard-picker-badge">{c.badge}</span>}
