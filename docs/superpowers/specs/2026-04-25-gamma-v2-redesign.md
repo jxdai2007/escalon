@@ -108,16 +108,90 @@ Diagram:
 
 **New unified entry at `/start`.** Two-axis picker on step 1 (input × goal). The existing `/loops/new` and `/bakeoff/new` routes stay as deep links for power users; `Start.tsx` is the front door.
 
-**Branch structure** (T1 cells):
+**Top-level wizard structure:** step 0 is the two-axis picker (input × goal). Once selected, branches into a goal-specific 4-step interview wizard.
 
-| Selected | Step 2 | Step 3 | Step 4 |
-|---|---|---|---|
-| (intent, optimize) | describe agent + style examples | input rows + advanced (model, temperature, max_tokens) | budget + start |
-| (intent, compare) | describe what tasks you want done | model picker (multi-select from openrouter catalog) + task confirmation | budget + start (bake-off) |
-| (codebase, compare) | repo url/path + max_tasks | model picker + LLM-proposed task review (existing flow, rewired) | budget + start (bake-off) |
-| (task list, compare) | paste task list (one per line) or pick from templates | model picker + per-task ideal_output (optional) | budget + start (bake-off) |
+**Branch — (intent, optimize), the must-ship interview** (T1.1):
 
-**Reference-agent buttons** at top of step 2: "preview from humor / coder / rag" prefills the description + sample rows. Clicking does not branch logic; it only fills fields.
+This is the canonical flow. Four steps, each elicits one specific kind of grounding signal. Skipping optional fields is allowed; the system warns when a recommended field is empty for a taste-sensitive task.
+
+**Step 1 — Describe the agent.**
+- Free-text textarea: *"describe the agent you want"* (required)
+- Free-text textarea: *"what do you value most? (e.g. 'wordplay over puns', 'brevity', 'darkness without cruelty')"* (V-A, optional but encouraged)
+- Reference-agent preview buttons (humor / coder / rag) — clicking prefills both fields with examples; does not branch runtime
+- "Continue →" button validates description is non-empty
+
+**Step 2 — Show what GOOD and BAD look like.**
+- Two side-by-side textareas:
+  - *"examples you like"* (paste 3+ outputs, one per blank line) — required for taste-sensitive; recommended for verifiable
+  - *"examples you don't like"* (paste 0–5 counter-examples) — optional, sharpens the calibration spread
+- Helper text: *"these become style anchors baked into the agent's prompt AND seeds for the rubric calibration in step 3."*
+- The "examples you like" become `style_examples_json` (4C bake-in); "don't like" become initial γ¹-tier calibration anchors
+
+**Step 3 — Calibrate the rubric.**
+- System runs Stage 1 rubric generation as the user lands on the step (uses description + values text + good/bad examples). Spinner: "generating rubric…"
+- Renders an editable rubric panel:
+  - Per-criterion: editable name, editable description, editable weight (sums shown live, normalized to 1.0 on save)
+  - "+ add criterion" / "− remove criterion" buttons
+- Below the rubric: a calibration table seeded with 5–10 items (the user's good/bad examples already auto-scored at γ⁵/γ¹, plus 3–5 LLM-generated intermediate-quality items for each major scoring level the user hasn't anchored)
+- Each calibration row: `(input, output, [editable per-criterion 1–5 score for each criterion in the rubric])` — L3-B per-criterion scoring
+- User can edit criteria, edit scores, add new (input, output) pairs, delete rows
+- "Re-derive rubric from my scores" button (V-C): given the user's calibration scores so far, re-run Stage 1 with calibration as evidence to refine criteria/weights. The user can iterate this loop until the rubric matches their intuition.
+- "Continue →" gated on: ≥3 calibration items, ≥3 criteria, weights sum to ~1.0
+
+**Step 4 — Input data + budget + confirm.**
+- Input rows entry: *"input prompts the agent generates from"* — paste/type 5–20 prompts, one per line; or "+ add row" with optional `expected` field per row (for tasks with ground truth)
+- Inferred Block prompt review (8B): editable textarea showing the system-prompt the spec-inference call produced. User can tweak.
+- Advanced (collapsed by default): model override, max_tokens, temperature, scoring radio (`hybrid` / `council only` / `rubric only`), parallelism (`K=3 default` / `K=1 cheap`), discovery toggle (`every Nth=3 layer default` / `plateau-only` / `off`)
+- Budget panel: cost cap, max iters, plateau patience
+- "Start loop ▸" submits
+
+**Branch — (intent, compare):** 4-step adapted for bake-off goal. Step 1 same. Step 2 elides style examples (no agent to anchor); instead asks "what does a good output look like for these tasks?" Step 3 same calibration UX but tasks are auto-proposed by LLM from description. Step 4 model picker instead of budget.
+
+**Branch — (codebase, compare):** existing flow, rewired. Step 1 = repo URL. Step 2 = LLM-proposed task review. Step 3 calibration optional (skip → use council-only judgment with default rubric). Step 4 model picker + budget.
+
+**Branch — (task list, compare):** Step 1 = paste tasks. Step 2 = optional ideal outputs per task. Step 3 calibration optional. Step 4 model picker + budget.
+
+### 4.2 Spec + rubric inference (`src/gamma/intake/spec_inference.py`, new)
+
+**Combined inference (single LLM call, structured output) covers both AgentSpec AND initial Rubric** so the wizard can land on Step 3 with criteria already proposed.
+
+**Input:** `(description, values_text, good_examples, bad_examples, archetype_hint)`.
+**Output:**
+
+```json
+{
+  "spec": {
+    "block_prompt": "...",
+    "model": "openrouter/anthropic/claude-sonnet-4-5",
+    "max_tokens": 80,
+    "temperature": 0.7,
+    "task_description": "..."
+  },
+  "rubric": {
+    "criteria": [
+      {"name": "wordplay", "description": "...", "weight": 0.3},
+      {"name": "darkness", "description": "...", "weight": 0.25},
+      ...
+    ]
+  },
+  "calibration_seed_intermediates": [
+    {"input": "...", "output": "..."},  // 3-5 LLM-generated items at varying quality
+    ...
+  ]
+}
+```
+
+The LLM is instructed to:
+- Bake good_examples into block_prompt as `EXAMPLES YOU LIKE (match this style):` section
+- Use values_text + good_examples + bad_examples as evidence for criteria selection (V-A + V-C combined)
+- Pick temperature/max_tokens/model from task heuristics (existing logic)
+- Generate intermediate-quality calibration items so step 3 has a spread, not just γ⁵/γ¹ at the extremes
+
+**Re-derive rubric from calibration** (V-C iteration in step 3): when user clicks the button, a second LLM call takes the calibration set as evidence and proposes refined criteria/weights. The system shows a diff modal (added/removed/edited criteria) for user approval before applying.
+
+**Failure handling:** if either LLM call fails or returns invalid JSON, fall through to a templated default rubric + warning toast. Never block creation.
+
+**Visible review (8B):** Step 4 always shows the final block_prompt as editable. The rubric is editable in Step 3.
 
 ### 4.2 Spec inference (`src/gamma/intake/spec_inference.py`, new)
 
@@ -160,6 +234,9 @@ The LLM is instructed to:
 | `rubric_json` | TEXT | user-overridden rubric (currently discarded) |
 | `models_json` | TEXT | per-role model overrides (currently discarded) |
 | `style_examples_json` | TEXT | user's "examples I like" |
+| `bad_examples_json` | TEXT | user's "examples I don't like" (γ¹ calibration seeds) |
+| `values_text` | TEXT | free-text "what do you value?" (V-A) |
+| `calibration_set_json` | TEXT | L3-B: list of `{input, output, scores: {criterion_name: 1-5}}` |
 
 **New tables:**
 
@@ -203,10 +280,28 @@ T2.1 (multi-block paste) extends this with a `run_generic_pipeline` that support
 
 **Default evaluator changes from `"rubric"` to `"hybrid"`** in `eval/factory.py`. Toggle path: wizard step 4 advanced section has a "scoring" radio: `hybrid (default)` / `council only` / `rubric only`.
 
-**Hybrid scoring (per trace):**
+**Hybrid scoring (per trace), with L3-B calibration anchoring:**
 
-1. **Council vote** (always-on by default, toggleable off): 30 seats × per-criterion JSON output. Each seat sees the trace + AdaRubric criteria descriptions, returns `{criterion_name: 1-5, ...}`. Concurrency 12. Cost ~$0.003/trace.
-2. **Rubric vote** (always-on by default, toggleable off): single Sonnet judge runs AdaRubric Stage 2 K×N grading. Same criteria, same trace. Cost ~$0.04/trace (K=1 for solo).
+When a calibration set exists (loop's `calibration_set_json` non-empty), every council seat AND the rubric judge see calibration items as in-context anchors before scoring the new trace. The anchors are formatted as:
+
+```
+Here are examples the user already scored, on these criteria:
+
+Example 1:
+  input: <input>
+  output: <output>
+  scores: wordplay=4, darkness=5, brevity=3
+
+Example 2:
+  ...
+
+Now score the new output relative to these anchors.
+```
+
+The calibration set is sampled (default: 5 most-extreme + 3 random intermediates, ≤8 anchors per call to keep prompt size bounded). When no calibration set exists, scoring falls back to anchorless judgment (current behavior).
+
+1. **Council vote** (always-on by default, toggleable off): 30 seats × per-criterion JSON output. Each seat sees the trace + AdaRubric criteria descriptions + calibration anchors, returns `{criterion_name: 1-5, ...}`. Concurrency 12. Cost ~$0.003/trace anchorless, ~$0.005/trace with calibration.
+2. **Rubric vote** (always-on by default, toggleable off): single Sonnet judge runs AdaRubric Stage 2 K×N grading. Same criteria, same trace, same anchors. Cost ~$0.04/trace anchorless, ~$0.05 with calibration.
 3. **Aggregate**:
    - `council_per_criterion[c] = mean(seat_score[c] for seat in seats)` (also median, p10, p90, std, per-model means, outliers — already computed by `aggregate_council`)
    - `rubric_per_criterion[c] = s̃_c` from AdaRubric Stage 2 (recency-decayed weighted mean)
@@ -493,22 +588,37 @@ POST   /api/bakeoffs                        (existing; relax repo_url XOR repo_p
 
 ```
 1. /start: pick (input=intent, goal=optimize)
-2. Step 2: describe = "I want an agent that writes funny dark humor jokes"
-           style_examples = [user pastes 3-4 jokes they like]
-           reference preview button "humor" pre-filled the description
-3. Step 3: input rows = ["topic: programmers and coffee", "topic: dating apps", ...]
-           advanced (collapsed): hybrid scoring on, parallel K=3, council toggle on
-4. Step 4: budget cap $20, max iters 30, plateau patience 3
-5. Submit → POST /api/loops with source.kind=describe + style_examples + manual rows
-6. Backend:
-   a. spec_inference: LLM generates Block(prompt, model=Sonnet, temp=0.85, max_tokens=120)
-   b. /confirm screen: user reviews block_prompt, tweaks one phrase, submits
-   c. Loop persists: agent_spec_json, eval_batch_json, style_examples_json
-   d. _run_real_pipeline:
-      - generate Rubric v0 from task_description (AdaRubric Stage 1)
-      - baseline: agent on 20 rows (parallel) → council + rubric per-criterion → drift check
-        (drift detected on "novelty" criterion — council voted 2.1, rubric voted 4.2 → evolve gentle)
-        → Rubric v1 (rewrites "novelty" description to be more specific about NY-cartoon-style)
+2. Step 1 — describe:
+     description = "I want an agent that writes funny dark humor jokes"
+     values_text = "wordplay over puns, darkness without cruelty, brevity"
+3. Step 2 — examples:
+     liked = [user pastes 3-4 jokes they like]
+     disliked = [user pastes 1-2 they hate]
+4. Step 3 — calibrate:
+     System runs combined inference → proposes Rubric v0
+       criteria: [wordplay (w=0.30), darkness (w=0.25), brevity (w=0.20), surprise (w=0.25)]
+     Calibration table seeded: 4 user-liked at γ⁵, 2 user-disliked at γ¹, 4 LLM-generated intermediates
+     User edits a criterion description ("brevity" → "tight, no wasted setup")
+     User scores intermediates per-criterion: e.g. {wordplay: 3, darkness: 4, brevity: 5, surprise: 2}
+     User clicks "re-derive rubric from my scores" → V-C iteration → criteria refined → user accepts diff
+5. Step 4 — input + budget:
+     input rows = ["programmers and coffee", "dating apps", "deadline anxiety", ...]
+     reviews inferred block_prompt; tweaks one phrase
+     advanced: hybrid scoring on, parallel K=3, discovery every 3rd layer
+     budget: $20 cap, 30 max iters, plateau patience 3
+6. Submit → POST /api/loops with source.kind=describe + style_examples + bad_examples + values_text + calibration_set + manual rows
+7. Backend:
+   a. Steps 1+2 already produced spec + Rubric v0 + calibration seeds (combined inference call)
+   b. Step 3 calibration set finalized + Rubric v0 finalized after user edits + V-C iteration
+   c. Step 4: user reviewed block_prompt, tweaked one phrase
+   d. Loop persists: agent_spec_json, eval_batch_json, style_examples_json, bad_examples_json,
+      values_text, calibration_set_json, rubric_versions[v0]
+   e. _run_real_pipeline:
+      - baseline: agent on 20 rows (parallel) → council + rubric per-criterion (calibration-anchored)
+      - drift check: council means {wordplay: 3.4, surprise: 3.1}; rubric means {wordplay: 4.1, surprise: 4.2}
+        Drift on "wordplay" (Δ=0.7) and "surprise" (Δ=1.1) → evolve gentle
+        → Rubric v1 (rewrites "surprise" description with council outliers' rationales citing
+          user's calibration item that scored 2 because punchline was telegraphed)
       - re-score baseline under v1 → emits rubric_evolved with diff
       - Layer 1: reflect → meta-select 3 picks → asyncio.gather build+score
         - pick 1: prompt-rewrite(target=block0)
@@ -530,8 +640,8 @@ POST   /api/bakeoffs                        (existing; relax repo_url XOR repo_p
         - viewer shows modal: approve/reject/edit
         - user clicks approve → directive submitted → engine resumes with new rubric → re-scores spine
       - Loop continues until budget exhausts → halt_reason=budget_cost
-7. /loops/:id viewer shows: lineage tree (branching at every layer), research notes rail, rubric version history, council histogram per cell.
-8. POST /api/loops/{id}/result → returns winner spec, full provenance, total cost.
+8. /loops/:id viewer shows: lineage tree (branching at every layer), research notes rail, rubric version history, council histogram per cell, calibration anchors used per scoring decision.
+9. POST /api/loops/{id}/result → returns winner spec, full provenance, total cost.
 ```
 
 ### Example B — T1.4 (task list + compare)
@@ -585,18 +695,19 @@ Reading list (`docs/reading_list.md`) gets updated with the 4 new entries.
 
 User policy: build incrementally, test, advance. Order:
 
-1. **Step 1 — backend custom path foundation** (storage migrations, generic_solo runner, spec_inference, custom path in `_run_real_pipeline`). Curl-testable.
-2. **Step 2 — hybrid evaluator** (council per-criterion JSON, drift detection, factory default). Curl-testable.
-3. **Step 3 — rubric evolution gentle** (T-layer-boundary trigger, rubric_versions table, `evolve_rubric_gentle`). Curl-testable.
-4. **Step 4 — parallel layers** (5B, batch parallelization in real_eval_fn, ComposedPick, K-pick selector). Curl-testable.
-5. **Step 5 — D1 reflection** (reflect.py, engine integration). Curl-testable.
-6. **Step 6 — real pause/resume** (asyncio.Event, pending_directives table, engine pause points).
-7. **Step 7 — rubric evolution radical** (T-plateau trigger, evolve_rubric_radical, directive flow).
-8. **Step 8 — D2 discovery** (tools.py with Brave/SS/GH, discover.py, authority scoring, proposal injection).
-9. **Step 9 — frontend Start.tsx + spec review** (T1.1 click-through working end-to-end).
-10. **Step 10 — frontend rails** (research notes, rubric panel, plateau modal, dynamic targets).
-11. **Step 11 — bake-off NL/task-list entry** (T1.4 + T1.2 + T1.3 wiring).
-12. **Step 12 — T2 cells** as time permits.
+1. **Step 1 — backend custom path foundation** (storage migrations including `calibration_set_json` / `bad_examples_json` / `values_text`, generic_solo runner, custom path in `_run_real_pipeline`). Curl-testable.
+2. **Step 2 — combined spec + rubric inference** (`intake/spec_inference.py` returning AgentSpec + Rubric + calibration intermediates in one LLM call). Curl-testable.
+3. **Step 3 — hybrid evaluator with calibration anchoring** (council per-criterion JSON, calibration anchors injected into seat prompts, drift detection, factory default). Curl-testable.
+4. **Step 4 — rubric evolution gentle** (T-layer-boundary trigger, rubric_versions table, `evolve_rubric_gentle`). Curl-testable.
+5. **Step 5 — parallel layers** (5B, batch parallelization in real_eval_fn, ComposedPick, K-pick selector). Curl-testable.
+6. **Step 6 — D1 reflection** (reflect.py, engine integration). Curl-testable.
+7. **Step 7 — real pause/resume** (asyncio.Event, pending_directives table, engine pause points).
+8. **Step 8 — rubric evolution radical** (T-plateau trigger, evolve_rubric_radical, directive flow).
+9. **Step 9 — D2 discovery** (tools.py with Brave/SS/GH, discover.py, authority scoring, proposal injection).
+10. **Step 10 — frontend Start.tsx 4-step interview** (Step 1 describe + values, Step 2 examples, Step 3 calibrate with editable rubric + L3-B scoring table + V-C re-derive button, Step 4 input rows + budget + 8B review). T1.1 click-through working end-to-end.
+11. **Step 11 — frontend rails** (research notes, rubric panel with version diff history, plateau modal, dynamic targets, calibration anchor inspector on each scored cell).
+12. **Step 12 — bake-off NL/task-list entry** (T1.4 + T1.2 + T1.3 wiring).
+13. **Step 13 — T2 cells** as time permits.
 
 Each step has a curl/pytest gate before moving to the next. User tests, advises, advance.
 
@@ -635,15 +746,14 @@ Each step has a curl/pytest gate before moving to the next. User tests, advises,
 
 A user can:
 
-1. Open `/start`.
-2. Pick (intent, optimize).
-3. Describe an agent in their own words; paste 3+ style examples; paste 5+ input rows.
-4. Click "preview" on a reference agent and see fields prefilled (no runtime branching).
-5. Confirm the inferred block prompt on the review screen.
-6. Set a budget and click start.
-7. Watch the loop progress live via SSE: baseline scored, council histogram visible, rubric-evolved diff inline, layer 1 with K=3 branching variants on the lineage tree, reflection notes in the rail, on plateau a modal pops with a radical rubric proposal, approve it, watch the loop resume and converge to a winner.
-8. View the result: winner spec (the actual optimized prompt), full lineage tree, every decision traceable to its inputs.
+1. Open `/start`. Pick (intent, optimize).
+2. **Step 1 — describe.** Type description; type free-text "what I value" (V-A). Optionally click a reference-preview button to prefill (no runtime branching).
+3. **Step 2 — examples.** Paste 3+ outputs they like, optionally 0–5 they don't like.
+4. **Step 3 — calibrate.** System auto-generates a rubric from steps 1–2. User edits criteria / weights. System auto-fills 5–10 calibration items (the user's good/bad examples + LLM-generated intermediates). User scores per-criterion (L3-B). User clicks "re-derive rubric from my scores" once or twice (V-C iteration) until the rubric matches their intuition.
+5. **Step 4 — input + budget.** Paste 5–20 input rows. Review and edit the inferred block prompt (8B). Set budget. Click start.
+6. **Run.** Watch live via SSE: baseline scored with calibration-anchored hybrid evaluator, council histogram visible per cell, rubric-evolved diff inline at layer boundaries, K=3 branching variants on the lineage tree, reflection notes in the rail, discovery findings with authority scores when triggered, on plateau a modal with a radical rubric proposal — approve it, watch the loop resume and converge.
+7. **Result.** Winner spec (the actual optimized prompt), full lineage tree with rubric-version stamps, every decision traceable to its inputs (calibration anchors → judge votes → criterion scores → selector pick → variant → outcome).
 
-No reference-to-runtime hardcoding anywhere. The pipeline ran on a user-described agent the system had never seen. Every paper cited above has a code path it actually drives, not just a `# see arxiv:...` comment.
+No reference-to-runtime hardcoding anywhere. The pipeline ran on a user-described agent the system had never seen, scored against criteria the user calibrated themselves. Every paper cited above has a code path it actually drives, not just a `# see arxiv:...` comment.
 
 When that flow works for an agent that's nothing like humor / coder / rag, T1.1 is done.
