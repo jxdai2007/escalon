@@ -1794,3 +1794,117 @@ input[type="range"]::-moz-range-thumb    { width: 18px; height: 18px; }
 .app-header .right { gap: 12px; }
 .empty-hint, .sim-empty { font-size: var(--fs-body); padding: 16px; }
 .hero-strip { padding: 56px 32px 44px; }
+
+/* ============================================================ */
+/* Wizard (Start.tsx) — P10                                     */
+/* ============================================================ */
+
+.wizard-shell {
+  max-width: 880px;
+  margin: 32px auto;
+  padding: 24px;
+  color: var(--color-text-primary);
+}
+
+.wizard-progress {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 32px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.wizard-dot {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+}
+
+.wizard-dot.active {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.wizard-step {
+  margin-top: 16px;
+}
+
+.wizard-h1 {
+  font-size: 28px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.wizard-sub {
+  color: var(--color-text-muted);
+  margin-bottom: 24px;
+}
+
+.wizard-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.wizard-picker-cell {
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.wizard-picker-cell:hover:not(.disabled) {
+  border-color: var(--color-accent);
+}
+
+.wizard-picker-cell.selected {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.wizard-picker-cell.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wizard-picker-label {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.wizard-picker-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--color-text-muted);
+  color: var(--color-bg);
+}
+
+.wizard-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.btn-primary {
+  padding: 8px 16px;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  border: none;
+  border-radius: 4px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

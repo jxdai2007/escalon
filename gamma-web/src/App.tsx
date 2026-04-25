@@ -11,6 +11,7 @@ import RubricsPage from "./routes/Rubrics";
 import RunsPage from "./routes/Runs";
 import { BakeoffNew } from "./routes/BakeoffNew";
 import { BakeoffViewer } from "./routes/BakeoffViewer";
+import Start from "./routes/Start";
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/loops" replace />} />
         <Route path="/loops" element={<LoopListPage />} />
+        <Route path="/start" element={<Start />} />
         <Route path="/loops/new" element={<NewLoopPage />} />
         <Route path="/loops/:id" element={<LoopViewerPage />} />
         <Route path="/sim" element={<RunSimPage />} />
