@@ -277,7 +277,8 @@ async def list_loops(
             status_sql = "WHERE halt_reason = 'plateau'"
 
         loop_rows = conn.execute(
-            f"SELECT id, agent_id, mode, started_at, halt_reason, halted_at "  # noqa: S608
+            f"SELECT id, agent_id, mode, started_at, halt_reason, halted_at, "  # noqa: S608
+            f"name, agent_spec_json "
             f"FROM loops {status_sql} "
             f"ORDER BY started_at DESC LIMIT ?",
             (limit,),
@@ -325,8 +326,8 @@ async def list_loops(
 
             out.append({
                 "id": lr["id"],
-                "name": None,
-                "agent_archetype": _archetype_for(lr["agent_id"]),
+                "name": lr["name"],
+                "agent_archetype": _archetype_for(lr),
                 "status": status_val,
                 "baseline_score": baseline,
                 "best_score": best,
@@ -513,9 +514,29 @@ async def estimate_cost(cfg: LoopConfig) -> dict:
     }
 
 
-def _archetype_for(agent_id: str) -> str:
+def _archetype_for(meta_row: Any) -> str:
+    """Resolve archetype for the loops list response.
+
+    For custom loops (agent_spec_json non-null), parse and read the archetype
+    field from the spec. For legacy reference loops, fall back to the hardcoded
+    id-map.
+    """
+    # meta_row is sqlite3.Row or dict — both support __getitem__
+    spec_json = None
+    try:
+        spec_json = meta_row["agent_spec_json"]
+    except (KeyError, IndexError):
+        spec_json = None
+    if spec_json:
+        try:
+            data = json.loads(spec_json)
+            archetype = data.get("archetype")
+            if archetype:
+                return archetype
+        except (ValueError, TypeError):
+            pass
     return {
         "humor": "solo",
         "coder": "multi-agent",
         "rag": "tool-heavy",
-    }.get(agent_id, "solo")
+    }.get(meta_row["agent_id"], "solo")
