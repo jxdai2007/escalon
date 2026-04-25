@@ -31,6 +31,7 @@ from ..api.models import ArchProfile, Diagnosis, Rubric, RubricCriterion, Strate
 from .config import AgentVersion
 from .cost_meter import CostMeter
 from .strategy_adapter import apply_strategy
+from ..eval.factory import build_evaluator
 
 _EVAL_EPSILON = 0.5  # score below this counts as a failure for JudgeFlow
 
@@ -56,6 +57,12 @@ def build_real_pipeline(
 
     # Resolve pipeline model identifiers from config (T4 will wire these into each component).
     _pipeline_models = _resolve_pipeline_models(cfg) if cfg is not None else None
+
+    evaluator_spec = getattr(cfg, "evaluator", "rubric") if cfg is not None else "rubric"
+    evaluator = build_evaluator(
+        evaluator_spec,
+        models=_pipeline_models if _pipeline_models is not None else {"executor": "", "judge": "", "mutator": ""},
+    )
 
     client = LLMClient(cost_meter=cost_meter)
     _rubric_cache: dict[str, Any] = {}
@@ -247,6 +254,7 @@ def build_real_pipeline(
         "diagnose_fn": real_diagnose_fn,
         "meta_select_fn": real_meta_select_fn,
         "apply_strategy_fn": real_apply_strategy_fn,
+        "evaluator": evaluator,
     }
 
 

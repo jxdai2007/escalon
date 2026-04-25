@@ -92,6 +92,7 @@ class LoopConfig(BaseModel):
     budget: Budget = Field(default_factory=Budget)
     accept_threshold: float = 0.01
     models: PipelineModels = Field(default_factory=PipelineModels)
+    evaluator: str | dict = "rubric"
 
     model_config = {"arbitrary_types_allowed": True}
 

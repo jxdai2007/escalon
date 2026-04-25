@@ -80,6 +80,7 @@ class LineageTree(BaseModel):
         delta: float,
         diff: dict | None = None,
         per_criterion: dict | None = None,
+        eval_metadata: dict | None = None,
     ) -> LineageNode:
         node = LineageNode(
             id=variant.id,
@@ -95,6 +96,7 @@ class LineageTree(BaseModel):
             layer=parent.layer,  # rejected stays on parent's layer
             diff_from_parent=diff or {},
             per_criterion_scores=per_criterion or {},
+            eval_metadata=eval_metadata or {},
         )
         self.nodes[variant.id] = node
         self._traces[variant.id] = list(traces)

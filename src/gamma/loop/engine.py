@@ -39,6 +39,7 @@ async def run_loop(
     conn: sqlite3.Connection | None = None,
     cost_meter: CostMeter | None = None,
     loop_id: str | None = None,
+    evaluator=None,
 ) -> LoopResult:
     if loop_id is None:
         loop_id = uuid4().hex
@@ -90,6 +91,34 @@ async def run_loop(
         )
 
     emit = emitter if emitter is not None else EventEmitter(loop_id=loop_id, on_emit=_persist_event)
+
+    async def _collect_eval_metadata(spec, traces: list) -> tuple[dict, dict]:
+        """Call evaluator.score() per trace to collect per_criterion + eval_metadata.
+
+        Returns (per_criterion_agg, eval_metadata_last).  No-ops if evaluator is None
+        or scoring fails — eval_fn results are authoritative; this is additive only.
+        """
+        if evaluator is None or not traces:
+            return {}, {}
+        per_item_results = []
+        rubric = getattr(cfg, "rubric", {})
+        for trace in traces:
+            try:
+                result = await evaluator.score(
+                    trace, rubric, ideal_output=trace.input.get("ideal_output") if isinstance(trace.input, dict) else None
+                )
+                per_item_results.append(result)
+            except Exception:  # noqa: BLE001
+                pass
+        if not per_item_results:
+            return {}, {}
+        keys = {k for r in per_item_results for k in r.per_criterion}
+        per_criterion = {
+            k: sum(r.per_criterion.get(k, 0.0) for r in per_item_results) / len(per_item_results)
+            for k in keys
+        }
+        eval_metadata = per_item_results[-1].metadata if per_item_results else {}
+        return per_criterion, eval_metadata
 
     # Noise floor: re-eval baseline 3× (Spec §6.1)
     async def eval_baseline_once() -> float:
@@ -157,14 +186,18 @@ async def run_loop(
         traces_v, score_v = await eval_fn(variant.spec, cfg.eval_batch)
         variant.score = score_v
         delta = score_v - current_best.score
+        per_criterion_v, eval_metadata_v = await _collect_eval_metadata(variant.spec, traces_v)
         emit.emit("variant_scored", {
-            "version_id": variant.id, "score": score_v, "delta": delta, "per_criterion": {},
+            "version_id": variant.id, "score": score_v, "delta": delta,
+            "per_criterion": per_criterion_v,
         })
 
         lineage.add(
             variant=variant, parent=parent_node, score=score_v, traces=traces_v,
             pick_strategy=pick.strategy, pick_target=pick.target,
             rationale=pick.rationale, source="auto", delta=delta,
+            per_criterion=per_criterion_v,
+            eval_metadata=eval_metadata_v,
         )
 
         if delta > cfg.accept_threshold:
