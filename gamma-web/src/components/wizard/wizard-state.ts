@@ -119,7 +119,7 @@ export type WizardAction =
   | { type: "INFER_FAILURE"; reason: string }
   | { type: "SET_RUBRIC"; rubric: WizardRubric }
   | { type: "SET_CALIBRATION"; rows: CalibrationRow[] }
-  | { type: "SET_SPEC_FIELD"; key: keyof WizardSpec; value: string | number }
+  | { [K in keyof WizardSpec]: { type: "SET_SPEC_FIELD"; key: K; value: WizardSpec[K] } }[keyof WizardSpec]
   | { type: "SET_INPUT_ROWS"; rows: ManualRow[] }
   | { type: "SET_ADVANCED"; advanced: Partial<WizardAdvanced> }
   | { type: "SET_BUDGET"; budget: Partial<WizardBudget> }
@@ -253,7 +253,10 @@ export function validateStep3(s: WizardState): ValidationResult {
     return { ok: false, reason: "rubric needs ≥3 criteria" };
   }
   const sum = r.criteria.reduce((acc, c) => acc + (c.weight || 0), 0);
-  if (Math.abs(sum - 1.0) > 0.05 && sum > 0) {
+  if (sum <= 0) {
+    return { ok: false, reason: "criterion weights must be > 0" };
+  }
+  if (Math.abs(sum - 1.0) > 0.05) {
     return { ok: false, reason: "criterion weights must sum to ~1.0" };
   }
   if (s.calibration.length < 3) {

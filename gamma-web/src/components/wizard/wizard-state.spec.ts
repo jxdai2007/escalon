@@ -63,7 +63,7 @@ test("validateStep3 requires ≥3 calibration rows AND ≥3 criteria AND weight 
   s.calibration = [];
   let v = validateStep3(s);
   assert.equal(v.ok, false);
-  assert.match(v.reason ?? "", /criter|calibration|weight/i);
+  assert.match(v.reason ?? "", /criteria/i);
 
   s.rubric.criteria.push({ name: "c", description: "", weight: 0.0 });
   s.rubric.criteria = normalizeWeights(s.rubric.criteria);
@@ -72,6 +72,25 @@ test("validateStep3 requires ≥3 calibration rows AND ≥3 criteria AND weight 
   }
   v = validateStep3(s);
   assert.equal(v.ok, true);
+});
+
+test("validateStep3 fails when all criterion weights are zero", () => {
+  const s = initialWizardState();
+  s.rubric = {
+    criteria: [
+      { name: "a", description: "", weight: 0 },
+      { name: "b", description: "", weight: 0 },
+      { name: "c", description: "", weight: 0 },
+    ],
+  };
+  s.calibration = [
+    { input: "i1", output: "o1", scores: { a: 3 } },
+    { input: "i2", output: "o2", scores: { a: 3 } },
+    { input: "i3", output: "o3", scores: { a: 3 } },
+  ];
+  const v = validateStep3(s);
+  assert.equal(v.ok, false);
+  assert.match(v.reason ?? "", /weight/i);
 });
 
 test("buildLoopConfigFromWizard produces a LoopConfig the backend accepts", () => {
