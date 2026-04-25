@@ -1,18 +1,24 @@
 import { useReducer } from "react";
+import { useNavigate } from "react-router-dom";
 
 import Step0Picker from "../components/wizard/Step0Picker";
 import Step1Describe from "../components/wizard/Step1Describe";
 import Step2Examples from "../components/wizard/Step2Examples";
 import Step3Calibrate from "../components/wizard/Step3Calibrate";
+import Step4Confirm from "../components/wizard/Step4Confirm";
 import {
+  buildLoopConfigFromWizard,
   initialWizardState,
   validateStep1,
   validateStep3,
+  validateStep4,
   wizardReducer,
 } from "../components/wizard/wizard-state";
+import { api } from "../lib/api";
 
 export default function Start() {
   const [s, dispatch] = useReducer(wizardReducer, undefined, initialWizardState);
+  const navigate = useNavigate();
 
   return (
     <main className="wizard-shell">
@@ -71,7 +77,39 @@ export default function Start() {
           />
         );
       })()}
-      {s.step === 4 && <PlaceholderStep title="step 4 — confirm (next task)" />}
+      {s.step === 4 && s.spec && s.rubric && (() => {
+        const v = validateStep4(s);
+        return (
+          <Step4Confirm
+            name={s.name}
+            rows={s.input_rows}
+            spec={s.spec}
+            advanced={s.advanced}
+            budget={s.budget}
+            submitting={s.submitting}
+            submitError={s.submitError}
+            canSubmit={v.ok}
+            onName={(value) => dispatch({ type: "SET_NAME", value })}
+            onRows={(rows) => dispatch({ type: "SET_INPUT_ROWS", rows })}
+            onSpecField={(key, value) => dispatch({ type: "SET_SPEC_FIELD", key, value } as never)}
+            onAdvanced={(advanced) => dispatch({ type: "SET_ADVANCED", advanced })}
+            onBudget={(budget) => dispatch({ type: "SET_BUDGET", budget })}
+            onBack={() => dispatch({ type: "GOTO_STEP", step: 3 })}
+            onSubmit={async () => {
+              dispatch({ type: "SUBMIT_START" });
+              try {
+                const cfg = buildLoopConfigFromWizard(s);
+                const { loop_id } = await api.createLoop(cfg);
+                await api.startLoop(loop_id);
+                navigate(`/loops/${loop_id}`);
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : String(err);
+                dispatch({ type: "SUBMIT_FAILURE", reason: msg });
+              }
+            }}
+          />
+        );
+      })()}
     </main>
   );
 }
