@@ -5,6 +5,7 @@ import time
 from datetime import datetime
 from typing import Awaitable, Callable, Protocol
 
+from gamma.agents.base import Trace, TraceStep
 from gamma.bakeoff.config import BakeoffTask, BakeoffResult
 from gamma.bakeoff.storage import BakeoffStorage
 from gamma.eval.base import Evaluator
@@ -12,6 +13,21 @@ from gamma.eval.base import Evaluator
 
 class Executor(Protocol):
     async def run(self, model: str, prompt: str) -> str: ...
+
+
+def _build_trace(model: str, task_input: str, output: str) -> Trace:
+    """Build a gamma Trace from a bake-off cell so rubric/council evaluators can score it."""
+    return Trace(
+        agent_id=model,
+        input={"prompt": task_input},
+        steps=[TraceStep(
+            block_id="exec",
+            block_name="executor",
+            input_summary=task_input[:200],
+            output=output,
+        )],
+        final_output=output,
+    )
 
 
 async def run_bakeoff(
@@ -36,11 +52,6 @@ async def run_bakeoff(
     errored = 0
     total = len(models) * len(tasks)
 
-    class Trace:
-        def __init__(self, inp, out):
-            self.input = inp
-            self.output = out
-
     async def _run_cell(model: str, task: BakeoffTask) -> None:
         nonlocal completed, errored
         async with sem:
@@ -49,7 +60,7 @@ async def run_bakeoff(
             cell_start = time.perf_counter()
             try:
                 output = await executor.run(model, task.input)
-                trace = Trace(task.input, output)
+                trace = _build_trace(model, task.input, output)
                 eval_result = await evaluator.score(trace, task.rubric, ideal_output=task.ideal_output)
                 latency_ms = int((time.perf_counter() - cell_start) * 1000)
 
