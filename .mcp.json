@@ -18,11 +18,11 @@
       },
       "autoStart": false
     },
-    "ruv-swarm": {
+    "ruflo": {
       "command": "npx",
       "args": [
         "-y",
-        "ruv-swarm",
+        "ruflo@latest",
         "mcp",
         "start"
       ],
