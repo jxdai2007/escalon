@@ -109,8 +109,5 @@ def test_describe_without_block_prompt_is_accepted(client):
     assert resp.status_code == 200, resp.text
 
 
-def test_internal_legacy_loopconfig_shape_still_works(client):
-    """Old tests pass {agent: {...}} shape; that path stays for back-compat."""
-    # This shape is preserved in _resolve_loop_inputs but rarely exercised externally.
-    # We just confirm the create endpoint doesn't 500 if passed the wizard shape correctly.
-    pass  # placeholder — covered by other tests
+# Note: the legacy `{agent: {...}}` LoopConfig shape is exercised by older tests
+# in tests/loop/. Not duplicated here.

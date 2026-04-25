@@ -119,6 +119,9 @@ def _resolve_loop_inputs(body: dict[str, Any]) -> dict[str, Any]:
         agent_id = wcfg.source.agent_id
         agent_spec_json = None  # legacy path — pipeline resolves spec at runtime
     else:
+        # kind in ("describe", "code") — distinct "code" handling deferred to T3
+        # (Python-source paste with sandboxed exec). Both share the solo_generic
+        # runner key for now; T3 will branch here on kind.
         agent_id = "solo_generic"
         if wcfg.source.block_prompt:
             from ..agents.generic_solo import build_generic_solo_spec, spec_to_dict
