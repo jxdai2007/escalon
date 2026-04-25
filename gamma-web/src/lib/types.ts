@@ -45,6 +45,23 @@ export interface LineageNode {
 export interface NodeDetail extends LineageNode {
   diff?: string | null;
   worst_traces?: WorstTrace[];
+  eval_metadata?: {
+    council?: {
+      n_returned: number;
+      n_intended: number;
+      mean: number;
+      median: number;
+      std: number;
+      p10: number;
+      p90: number;
+      consensus: boolean;
+      outliers: { model: string; persona: string; score: number; justification: string; delta_from_median: number }[];
+      per_model_means: Record<string, number>;
+      per_persona_means: Record<string, number>;
+      seats: { model: string; persona: string; score: number; justification: string }[];
+    };
+    [key: string]: unknown;
+  };
 }
 
 export interface WorstTrace {
