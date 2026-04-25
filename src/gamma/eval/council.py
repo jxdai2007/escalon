@@ -9,16 +9,16 @@ from gamma.eval.personas import load_personas
 
 
 DEFAULT_ROSTER = [
-    "deepseek/deepseek-chat",
-    "moonshotai/kimi-k2",
-    "z-ai/glm-4.5-air",
-    "qwen/qwen-2.5-7b-instruct",
-    "google/gemini-flash-1.5-8b",
-    "mistralai/ministral-3b",
+    "deepseek/deepseek-chat-v3.1",
+    "moonshotai/kimi-k2-0905",
     "meta-llama/llama-3.3-70b-instruct",
-    "anthropic/claude-haiku",
+    "meta-llama/llama-3.1-8b-instruct",
+    "google/gemini-2.0-flash-lite-001",
+    "mistralai/ministral-3b-2512",
+    "mistralai/mistral-nemo",
+    "mistralai/mistral-small-3.2-24b-instruct",
+    "anthropic/claude-haiku-4.5",
     "openai/gpt-4o-mini",
-    "01-ai/yi-large",
 ]
 
 
