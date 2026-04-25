@@ -15,6 +15,7 @@ import {
   type ReferenceAgent,
 } from "@/lib/types";
 import { useUIStore } from "@/store/useUIStore";
+import Step1Agent, { type Step1AgentValue } from "../components/wizard/Step1Agent";
 
 const STRATEGY_LIST = Object.entries(STRATEGY_CATALOG).map(([name, info]) => ({
   id: name,
@@ -59,6 +60,9 @@ export default function NewLoopPage() {
     setAgentArchetype(a.archetype);
     setTaskDescription(a.task_description);
   };
+
+  // Step 1: rubric + model picker (managed by Step1Agent, mirrored here for submit)
+  const [step1Config, setStep1Config] = useState<Step1AgentValue | null>(null);
 
   // Step 2: eval
   const [evalKind, setEvalKind] = useState<"dataset" | "manual">("dataset");
@@ -114,6 +118,8 @@ export default function NewLoopPage() {
       eval_source: evalSource,
       strategies: strategiesPicked.map(strategyBackend),
       budget: { usd_cap: budget, max_iters: maxIters, parallel },
+      ...(step1Config?.rubric ? { rubric: step1Config.rubric } : {}),
+      ...(step1Config?.models ? { models: step1Config.models } : {}),
     };
     createM.mutate(cfg);
   };
@@ -197,6 +203,9 @@ export default function NewLoopPage() {
                       </div>
                     ))}
                   </div>
+                </div>
+                <div className="field">
+                  <Step1Agent onChange={setStep1Config} />
                 </div>
               </div>
               <div className="wizard-card-foot">

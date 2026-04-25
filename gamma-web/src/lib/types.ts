@@ -130,6 +130,14 @@ export interface LoopConfig {
     max_iters: number;
     parallel: number;
   };
+  rubric?: {
+    criteria: { name: string; description: string; weight: number }[];
+  };
+  models?: {
+    executor: string;
+    judge: string;
+    mutator: string;
+  };
 }
 
 export type AgentSource =
