@@ -122,7 +122,13 @@ async def get_tree(loop_id: str) -> dict:
     try:
         rows = load_lineage_nodes(conn, loop_id=loop_id)
         if not rows:
-            raise HTTPException(status_code=404, detail="loop not found")
+            # Loop may exist but have no baseline node yet (just-created, pre-pipeline).
+            # Distinguish "loop unknown" (404) from "loop empty" (200 with empty nodes)
+            # so the viewer can show a "waiting for baseline" state instead of "not found".
+            row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="loop not found")
+            return {"loop_id": loop_id, "nodes": []}
         return {
             "loop_id": loop_id,
             "nodes": [
@@ -227,15 +233,24 @@ async def list_loops(
                 "FROM lineage_nodes WHERE loop_id=? ORDER BY ts ASC",
                 (lr["id"],),
             ).fetchall()
-            if not nodes:
-                continue
-            baseline = nodes[0]["score"]
-            accepted_nodes = [n for n in nodes if n["accepted"]]
-            best = accepted_nodes[-1]["score"] if accepted_nodes else baseline
-            delta = best - baseline
-            score_by_layer = [n["score"] for n in accepted_nodes]
-            layers = accepted_nodes[-1]["layer"] if accepted_nodes else 0
-            iters = sum(1 for n in nodes if n["parent_id"] is not None)
+
+            if nodes:
+                baseline = nodes[0]["score"]
+                accepted_nodes = [n for n in nodes if n["accepted"]]
+                best = accepted_nodes[-1]["score"] if accepted_nodes else baseline
+                delta = best - baseline
+                score_by_layer = [n["score"] for n in accepted_nodes]
+                layers = accepted_nodes[-1]["layer"] if accepted_nodes else 0
+                iters = sum(1 for n in nodes if n["parent_id"] is not None)
+            else:
+                # Just-created loop — no baseline yet. Show as running with zeros so
+                # the viewer + sidebar can find it instead of treating it as 404.
+                baseline = 0.0
+                best = 0.0
+                delta = 0.0
+                score_by_layer = []
+                layers = 0
+                iters = 0
 
             if lr["halt_reason"] is None:
                 status_val = "running"
@@ -243,6 +258,13 @@ async def list_loops(
                 status_val = "plateau"
             else:
                 status_val = "halted"
+
+            # SQLite CURRENT_TIMESTAMP returns "YYYY-MM-DD HH:MM:SS" (UTC, no tz).
+            # Convert to ISO 8601 with explicit Z so the frontend doesn't parse
+            # it as local time and compute negative "Xs ago" durations.
+            started_iso = lr["started_at"]
+            if started_iso and "T" not in started_iso:
+                started_iso = started_iso.replace(" ", "T") + "Z"
 
             out.append({
                 "id": lr["id"],
@@ -254,7 +276,7 @@ async def list_loops(
                 "delta": delta,
                 "layers": layers,
                 "iters": iters,
-                "started_at": lr["started_at"],
+                "started_at": started_iso,
                 "halt_reason": lr["halt_reason"],
                 "score_by_layer": score_by_layer,
             })

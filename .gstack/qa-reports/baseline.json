@@ -1,0 +1,33 @@
+{
+  "date": "2026-04-25",
+  "url": "http://localhost:5173",
+  "branch": "master",
+  "commit_at_start": "21307c9",
+  "healthScore": 96,
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "title": "Loop viewer shows 'loop not found' after wizard creates loop",
+      "severity": "high",
+      "category": "functional",
+      "status": "fixed-verified"
+    },
+    {
+      "id": "ISSUE-002",
+      "title": "/runs shows negative 'Xs ago' timestamps",
+      "severity": "medium",
+      "category": "content",
+      "status": "fixed-verified"
+    }
+  ],
+  "categoryScores": {
+    "console": 100,
+    "links": 100,
+    "visual": 100,
+    "functional": 92,
+    "ux": 92,
+    "performance": 90,
+    "content": 100,
+    "accessibility": 80
+  }
+}
