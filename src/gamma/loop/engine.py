@@ -28,6 +28,68 @@ MetaSelectFn = Callable[..., Awaitable[StrategyPick | None]]
 ApplyStrategyFn = Callable[[AgentVersion, StrategyPick, list[Trace], dict], Awaitable[AgentVersion]]
 
 
+def _compute_layer_drift_signal(layer_traces: list) -> list[dict[str, float]]:
+    """Build per-trace drift dicts from eval_metadata.
+
+    Each trace's eval_metadata is expected to optionally carry both
+    'per_criterion_rubric' and 'per_criterion_council' dicts. Traces missing
+    either are skipped.
+    """
+    from ..eval.drift import compute_drift
+
+    layer_drifts: list[dict[str, float]] = []
+    for t in layer_traces:
+        meta = t.get("eval_metadata") if isinstance(t, dict) else getattr(t, "eval_metadata", None)
+        if not isinstance(meta, dict):
+            continue
+        rubric_pc = meta.get("per_criterion_rubric")
+        council_pc = meta.get("per_criterion_council")
+        if not (isinstance(rubric_pc, dict) and isinstance(council_pc, dict)):
+            continue
+        d = compute_drift(rubric_pc, council_pc)
+        if d:
+            layer_drifts.append(d)
+    return layer_drifts
+
+
+def _persist_rubric_evolution(
+    conn,
+    *,
+    loop_id: str,
+    new_rubric,
+    parent_version_id: str | None,
+    layer_introduced: int,
+    generated_from: str,
+    council_drift_summary: dict | None = None,
+) -> str:
+    """Persist a new rubric version to the rubric_versions table. Returns version_id."""
+    import json as _json_inner
+    from hashlib import sha256
+    from time import time_ns
+    from .storage import insert_rubric_version
+
+    seed = f"{loop_id}|{layer_introduced}|{generated_from}|{time_ns()}"
+    version_id = sha256(seed.encode()).hexdigest()[:16]
+    criteria_json = _json_inner.dumps({
+        "criteria": [
+            {"name": c.name, "description": c.description, "weight": c.weight}
+            for c in new_rubric.criteria
+        ]
+    })
+    drift_summary_json = _json_inner.dumps(council_drift_summary) if council_drift_summary else None
+    insert_rubric_version(
+        conn,
+        version_id=version_id,
+        loop_id=loop_id,
+        parent_version_id=parent_version_id,
+        layer_introduced=layer_introduced,
+        criteria_json=criteria_json,
+        generated_from=generated_from,
+        council_drift_summary_json=drift_summary_json,
+    )
+    return version_id
+
+
 async def run_loop(
     cfg: LoopConfig,
     *,
@@ -233,6 +295,87 @@ async def run_loop(
                 "new_best_id": variant.id,
                 "spine_path": list(lineage.accepted_spine),
             })
+
+            # === Phase 4b: rubric evolution gentle at layer-boundary ===
+            try:
+                layer_drifts = _compute_layer_drift_signal(traces_v)
+                if layer_drifts:
+                    from ..eval.drift import has_persistent_drift
+                    drifted = has_persistent_drift(layer_drifts)
+                    if drifted:
+                        # Aggregate council rationales for the drifted criteria
+                        rationales: dict[str, list[str]] = {name: [] for name in drifted}
+                        for t in traces_v:
+                            meta = getattr(t, "eval_metadata", None) or (t.get("eval_metadata") if isinstance(t, dict) else None)
+                            if not isinstance(meta, dict):
+                                continue
+                            council = meta.get("council") or {}
+                            for outlier in council.get("outliers", []):
+                                for crit in drifted:
+                                    rationales[crit].append(outlier.get("justification", ""))
+
+                        from ..eval.rubric_evolution import evolve_rubric_gentle
+                        from ..api.models import Rubric, RubricCriterion
+                        prior = cfg.rubric
+                        if isinstance(prior, dict) and prior.get("criteria"):
+                            prev_r = Rubric(criteria=[
+                                RubricCriterion(**c) if isinstance(c, dict) else c
+                                for c in prior["criteria"]
+                            ])
+                        elif isinstance(prior, Rubric):
+                            prev_r = prior
+                        else:
+                            prev_r = None
+
+                        if prev_r is not None:
+                            new_rubric = await evolve_rubric_gentle(
+                                prev_rubric=prev_r,
+                                drifted=drifted,
+                                rationales=rationales,
+                            )
+                            drift_summary = {
+                                name: sum(d.get(name, 0.0) for d in layer_drifts) / len(layer_drifts)
+                                for name in drifted
+                            }
+                            try:
+                                version_id = _persist_rubric_evolution(
+                                    conn,
+                                    loop_id=loop_id,
+                                    new_rubric=new_rubric,
+                                    parent_version_id=state.current_rubric_version_id,
+                                    layer_introduced=lineage.nodes[variant.id].layer,
+                                    generated_from="gentle_drift",
+                                    council_drift_summary=drift_summary,
+                                )
+                                state.current_rubric_version_id = version_id
+                                # Update cfg.rubric so subsequent layers see the new criteria
+                                cfg.rubric = {
+                                    "criteria": [
+                                        {"name": c.name, "description": c.description, "weight": c.weight}
+                                        for c in new_rubric.criteria
+                                    ]
+                                }
+                                emit.emit("rubric_evolved", {
+                                    "version_id": version_id,
+                                    "drifted_criteria": drifted,
+                                    "drift_summary": drift_summary,
+                                    "trigger": "gentle_drift",
+                                })
+                                # TODO Phase 4b.2: re-score the spine under new rubric for
+                                # honest forward comparisons. For now, only forward layers
+                                # use the new rubric; off-spine variants are frozen at
+                                # their original rubric_version (which we don't yet stamp).
+                            except Exception as e:  # noqa: BLE001
+                                # Persistence failure is non-fatal — log and continue
+                                emit.emit("rubric_evolution_failed", {
+                                    "reason": f"{type(e).__name__}: {e}",
+                                })
+            except Exception as e:  # noqa: BLE001
+                # Drift detection itself shouldn't break the loop
+                emit.emit("rubric_evolution_failed", {
+                    "reason": f"{type(e).__name__}: {e}",
+                })
+
         else:
             _persist_node(lineage.nodes[variant.id])  # final state — rejected
             emit.emit("variant_rejected", {

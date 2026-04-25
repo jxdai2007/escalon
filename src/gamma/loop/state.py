@@ -24,6 +24,7 @@ class LoopState:
     started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     baseline_sigma: float = 0.0
     cost_meter: CostMeter = field(default_factory=CostMeter)
+    current_rubric_version_id: str | None = None
 
     @property
     def total_cost(self) -> float:
