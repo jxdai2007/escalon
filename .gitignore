@@ -1,0 +1,91 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# venv
+.venv/
+venv/
+env/
+ENV/
+
+# uv
+.uv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Secrets
+.env
+.env.local
+*.key
+credentials.json
+
+# Data / runs
+*.sqlite
+*.sqlite3
+*.db
+runs/
+logs/
+traces/
+.eval_cache/
+
+# Downloaded datasets
+data/raw/
+data/newyorker/
+data/humaneval/
+data/hotpotqa/
+
+# Vendored upstream repos — cloned via scripts/setup_vendor.sh, not committed
+# (AdaRubrics ~2.6M, sbc-replication ~3.3G)
+vendor/
+
+# Research papers — fetched via scripts/fetch_papers.sh, kept local only
+papers/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Claude Code
+.claude/
+gamma-web/node_modules/
+gamma-web/dist/
+gamma-web/.env.development
+
+# Playwright session transcripts (large JSONL + console logs)
+.playwright-mcp/
+
+# Personal planning / scratch (not for public repo)
+lahacks26planning/
+
+# Whitelist frontend source code
+!gamma-web/src/
+!gamma-web/src/lib/
+!gamma-web/src/store/
+!gamma-web/src/design-system/
+data/
+!data/.gitkeep
+!runs/.gitkeep

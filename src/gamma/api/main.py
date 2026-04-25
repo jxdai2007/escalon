@@ -1,0 +1,24 @@
+"""FastAPI app entry. Run: uv run uvicorn gamma.api.main:app --reload."""
+
+from __future__ import annotations
+
+from dotenv import load_dotenv
+from fastapi import FastAPI
+
+from .loops import router as loops_router
+from .reference_agents import router as reference_agents_router
+from .routes import router
+
+load_dotenv()
+
+
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application."""
+    _app = FastAPI(title="gamma", version="0.0.1")
+    _app.include_router(router)
+    _app.include_router(loops_router)
+    _app.include_router(reference_agents_router)
+    return _app
+
+
+app = create_app()

@@ -1,0 +1,18 @@
+{
+  "agents": {
+    "agent-1777021608205-fsc1h5": {
+      "agentId": "agent-1777021608205-fsc1h5",
+      "agentType": "coder",
+      "status": "idle",
+      "health": 1,
+      "taskCount": 0,
+      "config": {
+        "provider": "anthropic"
+      },
+      "createdAt": "2026-04-24T09:06:48.205Z",
+      "model": "sonnet",
+      "modelRoutedBy": "default"
+    }
+  },
+  "version": "3.0.0"
+}

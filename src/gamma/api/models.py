@@ -1,0 +1,124 @@
+"""Pydantic request/response models for the gamma HTTP API.
+
+Mirrors DESIGN.md §6 schemas. Referenced also by §5.1 (ArchProfile) and §5.6 (StrategyPick).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+Archetype = Literal["solo", "multi-agent", "tool-heavy", "rag-heavy", "hybrid"]
+
+
+class ArchProfile(BaseModel):
+    """Architecture profile produced by the introspector. DESIGN §5.1."""
+
+    archetype: Archetype
+    num_blocks: int
+    num_tools: int = 0
+    max_context_len: int = 0
+    uses_memory: bool = False
+    uses_retrieval: bool = False
+    avg_tokens_per_run: int = 0
+    avg_turns: int = 0
+
+
+class RubricCriterion(BaseModel):
+    name: str
+    description: str
+    weight: float = 1.0
+
+
+class Rubric(BaseModel):
+    criteria: list[RubricCriterion]
+
+
+class FailureMode(BaseModel):
+    component: str
+    symptom: str
+    severity: Literal["low", "medium", "high"]
+    evidence: list[str] = Field(default_factory=list)
+
+
+class BlockBlame(BaseModel):
+    block_id: str
+    rank_share: float
+
+
+class Diagnosis(BaseModel):
+    failure_modes: list[FailureMode]
+    block_blame: list[BlockBlame]
+    root_cause: str
+
+
+class StrategyPick(BaseModel):
+    """Meta-selector output. DESIGN §5.6."""
+
+    strategy: str
+    target: str
+    expected_gain: float
+    rationale: str
+    expected_cost: int = 0
+
+
+# ----- Request/response payloads (DESIGN §6) -----
+
+
+class RegisterAgentRequest(BaseModel):
+    code: str | None = None
+    spec: dict[str, Any] | None = None
+    task_description: str
+    example_inputs: list[str]
+
+
+class RegisterAgentResponse(BaseModel):
+    agent_id: str
+    archetype: Archetype
+    arch_profile: ArchProfile
+
+
+class BaselineRequest(BaseModel):
+    num_samples: int = 20
+
+
+class BaselineSample(BaseModel):
+    input: str
+    output: str
+    score: float
+    trace: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class BaselineResponse(BaseModel):
+    rubric: Rubric
+    baseline_score: float
+    per_criterion: dict[str, float]
+    samples: list[BaselineSample]
+
+
+class SelectStrategiesResponse(BaseModel):
+    picks: list[StrategyPick]
+    selector_reasoning: str
+
+
+class OptimizationWinner(BaseModel):
+    strategy: str
+    target: str
+    final_score: float
+    delta: float
+    improved_agent_code: str | None = None
+
+
+class StrategyRunResult(BaseModel):
+    strategy: str
+    target: str
+    final_score: float
+    delta: float
+
+
+class ResultResponse(BaseModel):
+    baseline_score: float
+    winner: OptimizationWinner | None
+    all_runs: list[StrategyRunResult]
+    trace_log_url: str | None = None

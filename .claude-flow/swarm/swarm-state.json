@@ -1,0 +1,23 @@
+{
+  "swarms": {
+    "swarm-1777023301737-zm30zf": {
+      "swarmId": "swarm-1777023301737-zm30zf",
+      "topology": "hierarchical-mesh",
+      "maxAgents": 15,
+      "status": "running",
+      "agents": [],
+      "tasks": [],
+      "config": {
+        "topology": "hierarchical-mesh",
+        "maxAgents": 15,
+        "strategy": "specialized",
+        "communicationProtocol": "message-bus",
+        "autoScaling": true,
+        "consensusMechanism": "majority"
+      },
+      "createdAt": "2026-04-24T09:35:01.737Z",
+      "updatedAt": "2026-04-24T09:35:01.737Z"
+    }
+  },
+  "version": "3.0.0"
+}

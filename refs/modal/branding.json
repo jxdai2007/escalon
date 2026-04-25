@@ -1,0 +1,45 @@
+{
+  "colorScheme": "dark",
+  "fonts": [
+    { "family": "Inter Variable", "role": "body" },
+    { "family": "Goga", "role": "unknown" }
+  ],
+  "colors": {
+    "primary": "#DDFFDC",
+    "secondary": "#7FEE64",
+    "accent": "#7FEE64",
+    "background": "#000000",
+    "textPrimary": "#000000",
+    "link": "#DEF0DD"
+  },
+  "typography": {
+    "fontFamilies": {
+      "primary": "Inter Variable",
+      "heading": "Inter Variable"
+    },
+    "fontSizes": { "h1": "64px", "h2": "60px", "body": "16px" }
+  },
+  "spacing": { "baseUnit": 8, "borderRadius": "4px" },
+  "components": {
+    "buttonPrimary": {
+      "background": "#7FEE64",
+      "textColor": "#000000",
+      "borderRadius": "pill",
+      "shadow": "none"
+    },
+    "buttonSecondary": {
+      "background": "transparent",
+      "textColor": "#DDFFDC",
+      "borderColor": "#424D42",
+      "borderRadius": "pill",
+      "shadow": "none"
+    }
+  },
+  "images": {
+    "logo": "https://modal.com/_app/immutable/assets/logo.lottie.CgmMXf1s.png"
+  },
+  "personality": { "tone": "modern", "energy": "high" },
+  "designSystem": { "framework": "tailwind" },
+  "_scraped_via": "firecrawl /v2/scrape formats:[branding]",
+  "_scraped_at": "2026-04-24"
+}
