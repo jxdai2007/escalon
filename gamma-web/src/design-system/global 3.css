@@ -1,8 +1,0 @@
-
-.council-histogram { font-size: 12px; }
-.council-histogram .header { display: flex; gap: 12px; margin-bottom: 4px; }
-.council-histogram .header .consensus-yes { color: var(--accent); }
-.council-histogram .header .consensus-no { color: var(--regression); }
-.council-histogram .outliers { margin-top: 8px; }
-.council-histogram .outliers ul { margin: 4px 0; padding-left: 16px; }
-.council-histogram .outliers code { background: var(--bg-muted, #f3f3f3); padding: 1px 4px; border-radius: 2px; }
