@@ -6,7 +6,18 @@ CREATE TABLE IF NOT EXISTS loops (
     continues_from_loop_id TEXT REFERENCES loops(id),
     started_at TEXT DEFAULT CURRENT_TIMESTAMP,
     halt_reason TEXT,
-    halted_at TEXT
+    halted_at TEXT,
+    name TEXT,
+    task_description TEXT,
+    agent_spec_json TEXT,
+    eval_batch_json TEXT,
+    strategies_json TEXT,
+    rubric_json TEXT,
+    models_json TEXT,
+    style_examples_json TEXT,
+    bad_examples_json TEXT,
+    values_text TEXT,
+    calibration_set_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS lineage_nodes (
@@ -26,10 +37,33 @@ CREATE TABLE IF NOT EXISTS lineage_nodes (
     diff_json TEXT NOT NULL,
     per_criterion_json TEXT NOT NULL,
     eval_metadata_json TEXT NOT NULL DEFAULT '{}',
+    rubric_version_id TEXT,
+    council_metadata_json TEXT NOT NULL DEFAULT '{}',
     ts TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_lineage_loop_layer ON lineage_nodes(loop_id, layer);
+
+CREATE TABLE IF NOT EXISTS rubric_versions (
+    id TEXT PRIMARY KEY,
+    loop_id TEXT NOT NULL REFERENCES loops(id),
+    parent_version_id TEXT REFERENCES rubric_versions(id),
+    layer_introduced INTEGER NOT NULL,
+    criteria_json TEXT NOT NULL,
+    generated_from TEXT NOT NULL,
+    council_drift_summary_json TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_rubric_versions_loop ON rubric_versions(loop_id);
+
+CREATE TABLE IF NOT EXISTS pending_directives (
+    loop_id TEXT PRIMARY KEY REFERENCES loops(id),
+    kind TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 
 CREATE TABLE IF NOT EXISTS events (
     loop_id TEXT NOT NULL REFERENCES loops(id),

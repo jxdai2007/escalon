@@ -13,17 +13,36 @@ _SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
 
 def init_schema(conn: sqlite3.Connection) -> None:
-    """Initialize SQLite schema from schema.sql. Idempotent."""
+    """Initialize SQLite schema from schema.sql. Idempotent.
+
+    For pre-existing DBs that don't have the v2 columns, ALTERs are wrapped
+    in try/except OperationalError per-column (sqlite raises if column exists).
+    """
     with _SCHEMA_PATH.open() as f:
         conn.executescript(f.read())
-    # Idempotent migration: add eval_metadata_json if missing (existing DBs)
-    try:
-        conn.execute(
-            "ALTER TABLE lineage_nodes ADD COLUMN eval_metadata_json TEXT NOT NULL DEFAULT '{}'"
-        )
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
+
+    _add_columns: list[tuple[str, str]] = [
+        ("lineage_nodes", "eval_metadata_json TEXT NOT NULL DEFAULT '{}'"),
+        ("lineage_nodes", "rubric_version_id TEXT"),
+        ("lineage_nodes", "council_metadata_json TEXT NOT NULL DEFAULT '{}'"),
+        ("loops", "name TEXT"),
+        ("loops", "task_description TEXT"),
+        ("loops", "agent_spec_json TEXT"),
+        ("loops", "eval_batch_json TEXT"),
+        ("loops", "strategies_json TEXT"),
+        ("loops", "rubric_json TEXT"),
+        ("loops", "models_json TEXT"),
+        ("loops", "style_examples_json TEXT"),
+        ("loops", "bad_examples_json TEXT"),
+        ("loops", "values_text TEXT"),
+        ("loops", "calibration_set_json TEXT"),
+    ]
+    for table, coldef in _add_columns:
+        try:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {coldef}")  # noqa: S608
+            conn.commit()
+        except sqlite3.OperationalError:
+            pass
 
 
 def insert_loop(
