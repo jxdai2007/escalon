@@ -63,6 +63,31 @@ class StrategyPick(BaseModel):
     expected_cost: int = 0
 
 
+class AtomicMove(BaseModel):
+    strategy: str
+    target: str
+    hyperparams: dict[str, Any] = Field(default_factory=dict)
+
+
+class ComposedPick(BaseModel):
+    plan: list[AtomicMove]
+    composition_rationale: str = ""
+    expected_gain: float = 0.0
+
+
+def composed_from_strategy_pick(pick: StrategyPick) -> ComposedPick:
+    """Lift a legacy single StrategyPick into a length-1 ComposedPick (back-compat)."""
+    return ComposedPick(
+        plan=[AtomicMove(
+            strategy=pick.strategy,
+            target=pick.target,
+            hyperparams={},
+        )],
+        composition_rationale=pick.rationale or "",
+        expected_gain=pick.expected_gain,
+    )
+
+
 # ----- Request/response payloads (DESIGN §6) -----
 
 
