@@ -4,6 +4,8 @@
 import type {
   DatasetMatch,
   DirectiveSubmit,
+  IntakeInferRequest,
+  IntakeInferResponse,
   LineageNode,
   LoopConfig,
   LoopEvent,
@@ -51,6 +53,23 @@ async function http<T>(
     throw new ApiError(res.status, msg, parsed);
   }
   return parsed as T;
+}
+
+export function buildInferRequest(req: IntakeInferRequest): IntakeInferRequest {
+  // Trim user-supplied strings; convert empty arrays to null so the server can
+  // treat "user provided no examples" identically to "field omitted".
+  const trim = (s: string | null | undefined) => (s ?? "").trim();
+  const cleanArr = (arr: string[] | null | undefined): string[] | null => {
+    if (!arr) return null;
+    const out = arr.map((s) => s.trim()).filter((s) => s.length > 0);
+    return out.length > 0 ? out : null;
+  };
+  return {
+    description: trim(req.description),
+    values_text: trim(req.values_text) || null,
+    good_examples: cleanArr(req.good_examples),
+    bad_examples: cleanArr(req.bad_examples),
+  };
 }
 
 export interface ListLoopsArgs {
@@ -126,5 +145,12 @@ export const api = {
       "GET",
       `/api/loops/${loopId}/events${qs ? `?${qs}` : ""}`,
     );
+  },
+
+  // ── intake (wizard inference) ──────────────────────────
+  intake: {
+    infer(req: IntakeInferRequest) {
+      return http<IntakeInferResponse>("POST", `/api/intake/infer`, buildInferRequest(req));
+    },
   },
 };

@@ -194,3 +194,43 @@ export function strategyDisplay(name: string): string {
 export function strategyBackend(name: string): string {
   return STRATEGY_FROM_DISPLAY[name] ?? name.replace(/-/g, "_");
 }
+
+// ──────────────────────────────────────────────────────────────────────────
+// Intake (combined spec + rubric inference) — used by the Start.tsx wizard
+// Backend: src/gamma/api/intake.py POST /api/intake/infer
+// ──────────────────────────────────────────────────────────────────────────
+
+export interface IntakeInferRequest {
+  description: string;
+  values_text?: string | null;
+  good_examples?: string[] | null;
+  bad_examples?: string[] | null;
+}
+
+export interface IntakeRubricCriterion {
+  name: string;
+  description: string;
+  weight: number;
+}
+
+export interface IntakeInferredSpec {
+  block_prompt: string;
+  model: string;
+  max_tokens: number;
+  temperature: number;
+  task_description: string;
+}
+
+export interface IntakeCalibrationSeed {
+  input: string;
+  output: string;
+  scores?: Record<string, number>;
+  tier?: "liked" | "disliked" | "intermediate";
+}
+
+export interface IntakeInferResponse {
+  spec: IntakeInferredSpec;
+  rubric: { criteria: IntakeRubricCriterion[] };
+  calibration_seed_intermediates: IntakeCalibrationSeed[];
+  warnings: string[];
+}
