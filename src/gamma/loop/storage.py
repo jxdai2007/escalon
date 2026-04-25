@@ -285,3 +285,67 @@ def pop_pending_directive(
         return None
     conn.execute("DELETE FROM pending_directives WHERE loop_id=?", (loop_id,))
     return dict(row)
+
+
+def insert_strategy_proposal(
+    conn: sqlite3.Connection,
+    *,
+    proposal_id: str,
+    loop_id: str,
+    name: str,
+    description: str,
+    authority_score: float,
+    estimated_effort: str,
+    pseudocode: str,
+    source_urls: list[str],
+    status: str = "pending",
+) -> None:
+    """Insert a new strategy proposal row."""
+    conn.execute(
+        """INSERT INTO strategy_proposals
+           (id, loop_id, name, description, authority_score, estimated_effort,
+            pseudocode, source_urls_json, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            proposal_id, loop_id, name, description, authority_score,
+            estimated_effort, pseudocode, json.dumps(source_urls), status,
+        ),
+    )
+
+
+def load_strategy_proposals(
+    conn: sqlite3.Connection, *, loop_id: str, status: str | None = None,
+) -> list[dict]:
+    """Load proposals for a loop, newest first. Optionally filter by status."""
+    if status is None:
+        rows = conn.execute(
+            "SELECT id, loop_id, name, description, authority_score, "
+            "estimated_effort, pseudocode, source_urls_json, status, created_at "
+            "FROM strategy_proposals WHERE loop_id=? ORDER BY created_at DESC",
+            (loop_id,),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT id, loop_id, name, description, authority_score, "
+            "estimated_effort, pseudocode, source_urls_json, status, created_at "
+            "FROM strategy_proposals WHERE loop_id=? AND status=? "
+            "ORDER BY created_at DESC",
+            (loop_id, status),
+        ).fetchall()
+    out: list[dict] = []
+    for r in rows:
+        d = dict(r)
+        d["source_urls"] = json.loads(d.pop("source_urls_json"))
+        out.append(d)
+    return out
+
+
+def update_strategy_proposal_status(
+    conn: sqlite3.Connection, *, proposal_id: str, status: str,
+) -> bool:
+    """Set proposal status. Returns True if a row was updated."""
+    cur = conn.execute(
+        "UPDATE strategy_proposals SET status=? WHERE id=?",
+        (status, proposal_id),
+    )
+    return cur.rowcount > 0

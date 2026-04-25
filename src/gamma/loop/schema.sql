@@ -85,3 +85,18 @@ CREATE TABLE IF NOT EXISTS traces (
     error TEXT,
     rubric_score REAL
 );
+
+CREATE TABLE IF NOT EXISTS strategy_proposals (
+    id TEXT PRIMARY KEY,
+    loop_id TEXT NOT NULL REFERENCES loops(id),
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    authority_score REAL NOT NULL,
+    estimated_effort TEXT NOT NULL,
+    pseudocode TEXT NOT NULL,
+    source_urls_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_strategy_proposals_loop ON strategy_proposals(loop_id);
