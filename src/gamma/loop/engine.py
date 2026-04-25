@@ -252,6 +252,49 @@ async def _apply_pending_rubric_decision(
         })
 
 
+def _persist_proposals_and_emit(
+    *, conn, loop_id: str, proposals: list, emit: EventEmitter, trigger: str,
+) -> None:
+    """Persist each proposal + emit a strategy_proposed event per row.
+
+    Status policy:
+    - nth_layer trigger marks atomic/composed as auto_injected (intent flag)
+    - plateau trigger keeps everything pending
+    - novel-code stays pending regardless
+    """
+    if conn is None or not proposals:
+        return
+    from .storage import insert_strategy_proposal
+    for p in proposals:
+        if trigger == "nth_layer" and p.estimated_effort in ("atomic", "composed"):
+            status = "auto_injected"
+        else:
+            status = "pending"
+        try:
+            insert_strategy_proposal(
+                conn,
+                proposal_id=p.proposal_id, loop_id=loop_id,
+                name=p.name, description=p.description,
+                source_urls=list(p.source_urls),
+                authority_score=p.authority_score,
+                estimated_effort=p.estimated_effort,
+                pseudocode=p.pseudocode, status=status,
+            )
+            emit.emit("strategy_proposed", {
+                "proposal_id": p.proposal_id, "name": p.name,
+                "description": p.description,
+                "source_urls": list(p.source_urls),
+                "authority_score": p.authority_score,
+                "estimated_effort": p.estimated_effort,
+                "pseudocode": p.pseudocode, "status": status,
+                "trigger": trigger,
+            })
+        except Exception as e:  # noqa: BLE001
+            emit.emit("discovery_completed", {
+                "error": f"persist_failed: {type(e).__name__}: {e}",
+            })
+
+
 async def run_loop(
     cfg: LoopConfig,
     *,
@@ -379,11 +422,49 @@ async def run_loop(
                 lineage=lineage, current_best=current_best, emit=emit,
             )
 
+        # Phase 9 / D2 — plateau discovery trigger. Fires alongside radical
+        # rubric evolution on plateau hit. Opt-in via GAMMA_DISCOVERY_ENABLED=1.
+        import os as _os
+        _discovery_enabled = _os.environ.get("GAMMA_DISCOVERY_ENABLED") == "1"
+        if (
+            _discovery_enabled
+            and conn is not None
+            and cfg.budget.plateau_patience is not None
+            and state.plateau_counter >= cfg.budget.plateau_patience
+            and not getattr(state, "plateau_discovery_attempted", False)
+        ):
+            try:
+                from .discover import discover as _discover
+                from ..api.models import Diagnosis as _Diag
+                last_diag = getattr(state, "last_diagnosis", None) or _Diag(
+                    failure_modes=[], block_blame=[],
+                    root_cause="plateau — no prior diagnosis available",
+                )
+                proposals = await _discover(
+                    diagnosis=last_diag,
+                    archetype=getattr(cfg, "archetype", "unknown"),
+                    task_description=getattr(cfg, "task_description", "") or "",
+                    prior_proposals=list(getattr(state, "discovered_proposals", [])),
+                    emit=emit.emit,
+                    trigger="plateau",
+                )
+                _persist_proposals_and_emit(
+                    conn=conn, loop_id=loop_id, proposals=proposals,
+                    emit=emit, trigger="plateau",
+                )
+                if not hasattr(state, "discovered_proposals"):
+                    state.discovered_proposals = []
+                state.discovered_proposals.extend(proposals)
+            except Exception as e:  # noqa: BLE001
+                emit.emit("discovery_completed", {
+                    "error": f"{type(e).__name__}: {e}", "trigger": "plateau",
+                })
+            state.plateau_discovery_attempted = True
+
         # Phase 8: plateau-with-radical-proposal gate. Fires once per loop, before
         # budget halts as plateau. Opt-in via GAMMA_RADICAL_RUBRIC_EVOLUTION=1 —
         # the proposer makes a live LLM call (no httpx timeout), so default-off
         # keeps unit tests and offline runs from hanging. Production wires it on.
-        import os as _os
         _radical_enabled = (
             _os.environ.get("GAMMA_RADICAL_RUBRIC_EVOLUTION") == "1"
         )
@@ -410,6 +491,7 @@ async def run_loop(
         emit.emit("iteration_start", {"iter": state.iter_n, "parent_version_id": parent.id})
 
         diagnosis = await diagnose_fn(parent, lineage.traces_of(parent))
+        state.last_diagnosis = diagnosis  # P9: enables plateau-trigger discovery
         emit.emit("diagnosis_done", diagnosis.model_dump())
 
         parent_node = lineage.nodes[parent.id]
@@ -530,6 +612,41 @@ async def run_loop(
                 "new_best_id": variant.id,
                 "spine_path": list(lineage.accepted_spine),
             })
+
+            # Phase 9 / D2 — Nth-layer discovery trigger.
+            # Fires after a successful layer advance when new_layer is a
+            # multiple of cfg.budget.discovery_interval_layers. Opt-in via
+            # GAMMA_DISCOVERY_ENABLED=1.
+            _discovery_enabled_nth = _os.environ.get("GAMMA_DISCOVERY_ENABLED") == "1"
+            try:
+                interval = getattr(cfg.budget, "discovery_interval_layers", None)
+                new_layer = lineage.nodes[variant.id].layer
+                if (
+                    _discovery_enabled_nth
+                    and interval and interval > 0
+                    and new_layer > 0
+                    and new_layer % interval == 0
+                ):
+                    from .discover import discover as _discover
+                    proposals = await _discover(
+                        diagnosis=diagnosis,
+                        archetype=getattr(cfg, "archetype", "unknown"),
+                        task_description=getattr(cfg, "task_description", "") or "",
+                        prior_proposals=list(getattr(state, "discovered_proposals", [])),
+                        emit=emit.emit,
+                        trigger="nth_layer",
+                    )
+                    _persist_proposals_and_emit(
+                        conn=conn, loop_id=loop_id, proposals=proposals,
+                        emit=emit, trigger="nth_layer",
+                    )
+                    if not hasattr(state, "discovered_proposals"):
+                        state.discovered_proposals = []
+                    state.discovered_proposals.extend(proposals)
+            except Exception as e:  # noqa: BLE001
+                emit.emit("discovery_completed", {
+                    "error": f"{type(e).__name__}: {e}", "trigger": "nth_layer",
+                })
 
             # === Phase 4b: rubric evolution gentle at layer-boundary ===
             try:

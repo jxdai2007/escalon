@@ -27,6 +27,8 @@ class Budget(BaseModel):
     max_cost_usd: float | None = None
     max_wall_seconds: int | None = None
     plateau_patience: int | None = 3
+    discovery_interval_layers: int | None = 3
+    """Run D2 discovery every Nth layer. None or 0 disables. Spec §4.10."""
 
     def exhausted(self, state: _StateLike) -> tuple[bool, str]:
         """Return (is_exhausted, reason). `state` must expose iter_n, total_cost, elapsed(), plateau_counter."""
