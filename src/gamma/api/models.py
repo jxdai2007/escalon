@@ -122,3 +122,11 @@ class ResultResponse(BaseModel):
     winner: OptimizationWinner | None
     all_runs: list[StrategyRunResult]
     trace_log_url: str | None = None
+
+
+class PipelineModels(BaseModel):
+    """Model identifiers for the three pipeline roles. Defaults match src/gamma/config.py."""
+
+    executor: str = "openrouter/anthropic/claude-sonnet-4-5"
+    judge: str = "openrouter/anthropic/claude-sonnet-4-5"
+    mutator: str = "openrouter/anthropic/claude-sonnet-4-5"

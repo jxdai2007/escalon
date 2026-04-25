@@ -7,6 +7,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, Field
 
 from ..agents.base import AgentSpec
+from ..api.models import PipelineModels
 
 
 class _StateLike(Protocol):
@@ -90,6 +91,7 @@ class LoopConfig(BaseModel):
     mode: LoopMode = "one_shot"
     budget: Budget = Field(default_factory=Budget)
     accept_threshold: float = 0.01
+    models: PipelineModels = Field(default_factory=PipelineModels)
 
     model_config = {"arbitrary_types_allowed": True}
 

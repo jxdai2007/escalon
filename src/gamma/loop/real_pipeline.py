@@ -35,14 +35,27 @@ from .strategy_adapter import apply_strategy
 _EVAL_EPSILON = 0.5  # score below this counts as a failure for JudgeFlow
 
 
+def _resolve_pipeline_models(cfg) -> dict[str, str]:
+    """Extract model identifiers from LoopConfig.models for executor/judge/mutator roles."""
+    return {
+        "executor": cfg.models.executor,
+        "judge": cfg.models.judge,
+        "mutator": cfg.models.mutator,
+    }
+
+
 def build_real_pipeline(
     agent_id: str,
     rubric_obj: Any,
     cost_meter: CostMeter,
+    cfg: Any = None,
 ) -> dict:
     """Build 4 pluggable fns for run_loop wired to real eval stack."""
     from ..eval.client import LLMClient
     from ..eval.rubric import RubricEvaluator, generate_rubric_from_task
+
+    # Resolve pipeline model identifiers from config (T4 will wire these into each component).
+    _pipeline_models = _resolve_pipeline_models(cfg) if cfg is not None else None
 
     client = LLMClient(cost_meter=cost_meter)
     _rubric_cache: dict[str, Any] = {}
