@@ -24,6 +24,8 @@ Signature adaptations vs. task description:
 
 from __future__ import annotations
 
+import asyncio
+import os as _os
 from typing import Any
 
 from ..agents.base import AgentSpec, Trace, get_runner
@@ -32,6 +34,7 @@ from .config import AgentVersion
 from .cost_meter import CostMeter
 from .strategy_adapter import apply_strategy
 from ..eval.factory import build_evaluator
+from ..eval.rubric import RubricEvaluator, generate_rubric_from_task
 
 _EVAL_EPSILON = 0.5  # score below this counts as a failure for JudgeFlow
 
@@ -54,7 +57,6 @@ def build_real_pipeline(
 ) -> dict:
     """Build 4 pluggable fns for run_loop wired to real eval stack."""
     from ..eval.client import LLMClient
-    from ..eval.rubric import RubricEvaluator, generate_rubric_from_task
 
     # Resolve pipeline model identifiers from config (T4 will wire these into each component).
     _pipeline_models = _resolve_pipeline_models(cfg) if cfg is not None else None
@@ -68,6 +70,10 @@ def build_real_pipeline(
     client = LLMClient(cost_meter=cost_meter)
     _rubric_cache: dict[str, Any] = {}
 
+    _concurrency = int(_os.environ.get("GAMMA_LLM_CONCURRENCY", "8"))
+    # Semaphore is created per pipeline instance so concurrent pipelines don't share limits.
+    _semaphore = asyncio.Semaphore(_concurrency)
+
     async def _get_rubric(task_description: str) -> Any:
         if task_description in _rubric_cache:
             return _rubric_cache[task_description]
@@ -77,42 +83,48 @@ def build_real_pipeline(
 
     async def real_eval_fn(spec: AgentSpec, batch: list[dict]) -> tuple[list[Trace], float]:
         runner = get_runner(spec.agent_id)
-        traces: list[Trace] = []
         cal = (custom_meta or {}).get("calibration_set") or []
-        for row in batch:
-            try:
-                trace = await runner(spec, row)
-            except Exception as e:  # noqa: BLE001
-                trace = Trace(
-                    agent_id=spec.agent_id, input=row, final_output="",
-                    meta={"error": f"{type(e).__name__}: {e}"},
-                )
+
+        async def _run_one(row: dict) -> Trace:
+            async with _semaphore:
+                try:
+                    trace = await runner(spec, row)
+                except Exception as e:  # noqa: BLE001
+                    trace = Trace(
+                        agent_id=spec.agent_id, input=row, final_output="",
+                        meta={"error": f"{type(e).__name__}: {e}"},
+                    )
             if cal:
                 trace.meta["calibration_set"] = cal
-            traces.append(trace)
+            return trace
+
+        traces = list(await asyncio.gather(*(_run_one(r) for r in batch)))
 
         rubric = await _get_rubric(spec.task_description)
         evaluator = RubricEvaluator(client=client)
-        scores: list[float] = []
-        for trace in traces:
+
+        async def _score_one(trace: Trace) -> float:
             if trace.meta.get("error"):
-                scores.append(0.0)
-                continue
-            try:
-                # evaluate_trajectory(task_description, rubric, steps: list[str])
-                step_texts = [
-                    f"{s.block_name}: {s.output}" for s in trace.steps
-                ] or [trace.final_output]
-                result = await evaluator.evaluate_trajectory(
-                    spec.task_description, rubric, step_texts
-                )
-                # result is TrajectoryEval; normalize total (1..5) to [0,1]
-                score = float(result.total) / 5.0
-            except Exception as e:  # noqa: BLE001
-                trace.meta["eval_error"] = f"{type(e).__name__}: {e}"
-                score = 0.0
+                trace.score = 0.0
+                return 0.0
+            async with _semaphore:
+                try:
+                    # evaluate_trajectory(task_description, rubric, steps: list[str])
+                    step_texts = [
+                        f"{s.block_name}: {s.output}" for s in trace.steps
+                    ] or [trace.final_output]
+                    result = await evaluator.evaluate_trajectory(
+                        spec.task_description, rubric, step_texts
+                    )
+                    # result is TrajectoryEval; normalize total (1..5) to [0,1]
+                    score = float(result.total) / 5.0
+                except Exception as e:  # noqa: BLE001
+                    trace.meta["eval_error"] = f"{type(e).__name__}: {e}"
+                    score = 0.0
             trace.score = score
-            scores.append(score)
+            return score
+
+        scores = list(await asyncio.gather(*(_score_one(t) for t in traces)))
 
         # Agent-broken signal: if >30% errored, signal engine to halt
         error_rate = sum(1 for t in traces if t.meta.get("error")) / max(len(traces), 1)
