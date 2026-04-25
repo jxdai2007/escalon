@@ -385,3 +385,13 @@ async def generate_rubric_from_task(
             weight=0.15,
         ),
     ])
+
+
+RUBRIC_PRESET_6DIM = RubricModel(criteria=[
+    RubricCriterion(name="Impact",        description="How materially the output advances the user's goal.", weight=1.0),
+    RubricCriterion(name="Depth",         description="Technical depth and rigor; surface vs structural reasoning.", weight=1.0),
+    RubricCriterion(name="Usability",     description="How directly actionable the output is for an engineer.", weight=1.0),
+    RubricCriterion(name="Creativity",    description="Novelty in approach beyond the obvious solution.", weight=1.0),
+    RubricCriterion(name="Demo-Ceiling",  description="How compelling this would be in a 3-minute live demo.", weight=1.0),
+    RubricCriterion(name="Feasibility",   description="Realistic to implement within session/budget constraints.", weight=1.0),
+])
