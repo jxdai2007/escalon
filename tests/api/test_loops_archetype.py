@@ -72,7 +72,7 @@ def test_list_loops_reports_correct_archetype_for_refs(client):
 def test_list_loops_reads_archetype_from_spec_when_present(client):
     """Custom loop with archetype='multi-agent' in spec.archetype reports multi-agent
     even though the legacy id-map default would say 'solo'."""
-    # Forge a row with agent_specjson that has archetype="multi-agent"
+    # Forge a row with agent_spec_json that has archetype="multi-agent"
     # (T1.1 inference always produces "solo", but the resolver should read
     # whatever archetype is in the spec, not hardcoded).
     body = {
@@ -93,10 +93,10 @@ def test_list_loops_reads_archetype_from_spec_when_present(client):
     # Patch the spec to mark it multi-agent
     conn = sqlite3.connect(os.environ["GAMMA_DB_PATH"], isolation_level=None)
     conn.row_factory = sqlite3.Row
-    row = conn.execute("SELECT agent_specjson FROM loops WHERE id=?", (loop_id,)).fetchone()
-    spec = json.loads(row["agent_specjson"])
+    row = conn.execute("SELECT agent_spec_json FROM loops WHERE id=?", (loop_id,)).fetchone()
+    spec = json.loads(row["agent_spec_json"])
     spec["archetype"] = "multi-agent"
-    conn.execute("UPDATE loops SET agent_specjson=? WHERE id=?",
+    conn.execute("UPDATE loops SET agent_spec_json=? WHERE id=?",
                  (json.dumps(spec), loop_id))
     conn.close()
 
