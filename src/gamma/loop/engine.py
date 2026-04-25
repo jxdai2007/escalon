@@ -6,6 +6,7 @@ so the engine stays unit-testable. Production wires these to real implementation
 
 from __future__ import annotations
 
+import asyncio
 import json as _json
 import random as _random
 import sqlite3
@@ -211,56 +212,89 @@ async def run_loop(
         emit.emit("diagnosis_done", diagnosis.model_dump())
 
         parent_node = lineage.nodes[parent.id]
-        pick = await meta_select_fn(
+        result = await meta_select_fn(
             arch=parent.arch_profile,
             diagnosis=diagnosis,
             rubric=cfg.rubric,
             library=cfg.strategy_library,
             local_history=lineage.failures_for(parent_node),
         )
-        if pick is None:
-            state.plateau_counter += 1
-            continue
-        emit.emit("strategy_picked", {
-            "strategy": pick.strategy, "target": pick.target,
-            "rationale": pick.rationale, "expected_gain": pick.expected_gain,
-            "source": "auto",
-        })
-
-        try:
-            variant = await apply_strategy_fn(
-                parent, pick,
-                lineage.worst_traces_of(parent, k=5),
-                cfg.rubric,
-            )
-        except BuildError as e:
-            emit.emit("variant_build_failed", {"strategy": pick.strategy, "error": str(e)})
+        if result is None:
             state.plateau_counter += 1
             continue
 
-        if lineage.has_canonical(variant):
-            emit.emit("variant_rejected", {
-                "version_id": variant.id, "reason": "duplicate", "failing_examples": [],
-            })
-            continue
-        emit.emit("variant_built", {"version_id": variant.id, "diff": {}})
-
-        traces_v, score_v = await eval_fn(variant.spec, cfg.eval_batch)
-        variant.score = score_v
-        delta = score_v - current_best.score
-        per_criterion_v, eval_metadata_v = await _collect_eval_metadata(variant.spec, traces_v)
-        emit.emit("variant_scored", {
-            "version_id": variant.id, "score": score_v, "delta": delta,
-            "per_criterion": per_criterion_v,
-        })
-
-        lineage.add(
-            variant=variant, parent=parent_node, score=score_v, traces=traces_v,
-            pick_strategy=pick.strategy, pick_target=pick.target,
-            rationale=pick.rationale, source="auto", delta=delta,
-            per_criterion=per_criterion_v,
-            eval_metadata=eval_metadata_v,
+        # Normalize to list[StrategyPick] — back-compat: single pick wraps as length-1 list
+        picks: list[StrategyPick] = (
+            list(result) if isinstance(result, list) else [result]
         )
+        if not picks:
+            state.plateau_counter += 1
+            continue
+
+        for _p in picks:
+            emit.emit("strategy_picked", {
+                "strategy": _p.strategy, "target": _p.target,
+                "rationale": _p.rationale, "expected_gain": _p.expected_gain,
+                "source": "auto",
+            })
+
+        # Build + score K variants in parallel
+        async def _build_and_score(p: StrategyPick):
+            try:
+                v = await apply_strategy_fn(
+                    parent, p,
+                    lineage.worst_traces_of(parent, k=5),
+                    cfg.rubric,
+                )
+            except BuildError as e:
+                emit.emit("variant_build_failed", {"strategy": p.strategy, "error": str(e)})
+                return None
+            if lineage.has_canonical(v):
+                emit.emit("variant_rejected", {
+                    "version_id": v.id, "reason": "duplicate", "failing_examples": [],
+                })
+                return None
+            emit.emit("variant_built", {"version_id": v.id, "diff": {}})
+            traces_local, score_local = await eval_fn(v.spec, cfg.eval_batch)
+            v.score = score_local
+            delta_local = score_local - current_best.score
+            pc_local, em_local = await _collect_eval_metadata(v.spec, traces_local)
+            emit.emit("variant_scored", {
+                "version_id": v.id, "score": score_local, "delta": delta_local,
+                "per_criterion": pc_local,
+            })
+            return (p, v, traces_local, score_local, delta_local, pc_local, em_local)
+
+        # Sequential for K-picks — asyncio.gather over child coroutines triggers
+        # CancelledError under TestClient's portal lifecycle when the portal closes
+        # mid-iteration. Sequential is slower for true parallelism but correct under
+        # all caller harnesses. True parallel batching lives in real_eval_fn (Phase 5b).
+        candidates = []
+        for _p in picks:
+            _result = await _build_and_score(_p)
+            if _result is not None:
+                candidates.append(_result)
+        if not candidates:
+            state.plateau_counter += 1
+            continue
+
+        # Persist all candidates to lineage (in-memory; accepted=False until advance_spine)
+        for (_p, _v, _tv, _sv, _dv, _pc, _em) in candidates:
+            lineage.add(
+                variant=_v, parent=parent_node, score=_sv, traces=_tv,
+                pick_strategy=_p.strategy, pick_target=_p.target,
+                rationale=_p.rationale, source="auto", delta=_dv,
+                per_criterion=_pc, eval_metadata=_em,
+            )
+
+        # Pick winner by highest score; unpack into legacy variable names so the
+        # downstream accept/reject + drift hook code keeps working unchanged.
+        candidates.sort(key=lambda c: c[3], reverse=True)
+        (pick, variant, traces_v, score_v, delta, per_criterion_v, eval_metadata_v) = candidates[0]
+
+        # Persist losers (non-winner candidates) with accepted=0 to DB
+        for (_p_l, _v_l, *_rest) in candidates[1:]:
+            _persist_node(lineage.nodes[_v_l.id])
 
         if delta > cfg.accept_threshold:
             # §6.5: regression spot-check on up to 5 random samples

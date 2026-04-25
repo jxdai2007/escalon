@@ -197,6 +197,19 @@ async def _run_mock_pipeline(loop_id: str, db_path: str) -> None:
             conn=conn,
             loop_id=loop_id,
         )
+    except BaseException as _e:  # catch BaseException so CancelledError surfaces a halt reason
+        import logging as _logging
+        _logging.getLogger(__name__).error(
+            "mock pipeline crashed for loop_id=%s: %s", loop_id, _e,
+        )
+        try:
+            from .storage import set_loop_halted
+            set_loop_halted(conn, loop_id=loop_id,
+                            halt_reason=f"engine_crash: {type(_e).__name__}: {_e}"[:500])
+        except Exception:  # noqa: BLE001
+            pass
+        if isinstance(_e, asyncio.CancelledError):
+            raise
     finally:
         conn.close()
         _RUNNING_TASKS.pop(loop_id, None)
