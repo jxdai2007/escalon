@@ -9,6 +9,8 @@ import AgentsPage from "./routes/Agents";
 import StrategiesPage from "./routes/Strategies";
 import RubricsPage from "./routes/Rubrics";
 import RunsPage from "./routes/Runs";
+import { BakeoffNew } from "./routes/BakeoffNew";
+import { BakeoffViewer } from "./routes/BakeoffViewer";
 
 export default function App() {
   return (
@@ -25,6 +27,8 @@ export default function App() {
         <Route path="/strategies" element={<StrategiesPage />} />
         <Route path="/rubrics" element={<RubricsPage />} />
         <Route path="/runs" element={<RunsPage />} />
+        <Route path="/bakeoff/new" element={<BakeoffNew />} />
+        <Route path="/bakeoff/:bakeoffId" element={<BakeoffViewer />} />
         <Route path="*" element={<Navigate to="/loops" replace />} />
       </Routes>
       <Toast />
