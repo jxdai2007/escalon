@@ -2,6 +2,7 @@ import { useReducer } from "react";
 
 import Step0Picker from "../components/wizard/Step0Picker";
 import Step1Describe from "../components/wizard/Step1Describe";
+import Step2Examples from "../components/wizard/Step2Examples";
 import {
   initialWizardState,
   validateStep1,
@@ -39,7 +40,18 @@ export default function Start() {
           canContinue={validateStep1(s).ok}
         />
       )}
-      {s.step === 2 && <PlaceholderStep title="step 2 — examples (next task)" />}
+      {s.step === 2 && (
+        <Step2Examples
+          initialGood={s.good_examples}
+          initialBad={s.bad_examples}
+          onBack={() => dispatch({ type: "GOTO_STEP", step: 1 })}
+          onContinue={(good, bad) => {
+            dispatch({ type: "SET_GOOD_EXAMPLES", value: good });
+            dispatch({ type: "SET_BAD_EXAMPLES", value: bad });
+            dispatch({ type: "GOTO_STEP", step: 3 });
+          }}
+        />
+      )}
       {s.step === 3 && <PlaceholderStep title="step 3 — calibrate (next task)" />}
       {s.step === 4 && <PlaceholderStep title="step 4 — confirm (next task)" />}
     </main>

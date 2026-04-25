@@ -1934,3 +1934,15 @@ input[type="range"]::-moz-range-thumb    { width: 18px; height: 18px; }
 .btn-secondary:hover {
   border-color: var(--color-accent);
 }
+
+.wizard-examples-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .wizard-examples-grid {
+    grid-template-columns: 1fr;
+  }
+}
