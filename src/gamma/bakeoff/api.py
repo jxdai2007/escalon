@@ -12,6 +12,9 @@ from gamma.bakeoff.explorer import explore_repo
 from gamma.bakeoff.proposer import propose_tasks
 from gamma.bakeoff.storage import BakeoffStorage
 from gamma.eval.openrouter_client import OpenRouterClient
+from pydantic import BaseModel
+from gamma.bakeoff.runner import run_bakeoff, OpenRouterExecutor
+from gamma.eval.factory import build_evaluator
 
 
 router = APIRouter(prefix="/api/bakeoffs", tags=["bakeoffs"])
@@ -90,3 +93,83 @@ async def list_bakeoffs(limit: int = 50, offset: int = 0):
     storage = get_storage()
     items = storage.list_bakeoffs(limit=limit, offset=offset)
     return {"bakeoffs": [b.model_dump() for b in items]}
+
+
+class TaskUpdate(BaseModel):
+    id: str
+    accepted: bool | None = None
+    ideal_output: str | None = None
+
+
+class TasksPatch(BaseModel):
+    tasks: list[TaskUpdate]
+
+
+@router.patch("/{bakeoff_id}/tasks")
+async def patch_tasks(bakeoff_id: str, body: TasksPatch):
+    storage = get_storage()
+    if storage.get_bakeoff(bakeoff_id) is None:
+        raise HTTPException(404, "bakeoff not found")
+    for t in body.tasks:
+        storage.update_task(
+            t.id,
+            accepted=t.accepted,
+            ideal_output=t.ideal_output,
+            ideal_output_source="user" if t.ideal_output is not None else None,
+        )
+    return {"ok": True}
+
+
+@router.post("/{bakeoff_id}/run", status_code=202)
+async def run_bakeoff_endpoint(bakeoff_id: str, background_tasks: BackgroundTasks):
+    storage = get_storage()
+    bakeoff = storage.get_bakeoff(bakeoff_id)
+    if bakeoff is None:
+        raise HTTPException(404, "bakeoff not found")
+    if bakeoff.status not in {"ready", "halted", "error"}:
+        raise HTTPException(400, f"bakeoff in status {bakeoff.status} cannot run")
+
+    accepted_tasks = [t for t in bakeoff.tasks if t.accepted]
+    pipeline_models = {"executor": "_", "judge": "anthropic/claude-haiku-4.5", "mutator": "_"}
+    evaluator = build_evaluator(bakeoff.evaluator, models=pipeline_models)
+    executor = OpenRouterExecutor()
+
+    async def _run():
+        await run_bakeoff(
+            bakeoff_id=bakeoff_id,
+            models=bakeoff.models,
+            tasks=accepted_tasks,
+            executor=executor,
+            evaluator=evaluator,
+            storage=storage,
+        )
+
+    background_tasks.add_task(_run)
+    return {"id": bakeoff_id, "status": "running"}
+
+
+@router.get("/{bakeoff_id}/matrix")
+async def get_matrix(bakeoff_id: str):
+    storage = get_storage()
+    if storage.get_bakeoff(bakeoff_id) is None:
+        raise HTTPException(404, "bakeoff not found")
+    results = storage.get_matrix(bakeoff_id)
+    return {"results": [r.model_dump() for r in results]}
+
+
+@router.get("/{bakeoff_id}/cell")
+async def get_cell(bakeoff_id: str, task_id: str, model: str):
+    storage = get_storage()
+    cell = storage.get_cell(bakeoff_id, task_id, model)
+    if cell is None:
+        raise HTTPException(404, "cell not found")
+    return cell.model_dump()
+
+
+@router.post("/{bakeoff_id}/halt", status_code=202)
+async def halt_bakeoff(bakeoff_id: str):
+    storage = get_storage()
+    if storage.get_bakeoff(bakeoff_id) is None:
+        raise HTTPException(404, "bakeoff not found")
+    storage.update_bakeoff_status(bakeoff_id, status="halted")
+    return {"id": bakeoff_id, "status": "halted"}
