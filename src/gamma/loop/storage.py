@@ -53,12 +53,34 @@ def insert_loop(
     mode: str,
     budget_json: str,
     continues_from_loop_id: str | None,
+    name: str | None = None,
+    task_description: str | None = None,
+    agent_spec_json: str | None = None,
+    eval_batch_json: str | None = None,
+    strategies_json: str | None = None,
+    rubric_json: str | None = None,
+    models_json: str | None = None,
+    style_examples_json: str | None = None,
+    bad_examples_json: str | None = None,
+    values_text: str | None = None,
+    calibration_set_json: str | None = None,
 ) -> None:
-    """Insert a new loop record."""
+    """Insert a new loop record. v2 fields are optional for back-compat."""
     conn.execute(
-        "INSERT INTO loops (id, agent_id, mode, budget_json, continues_from_loop_id) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (loop_id, agent_id, mode, budget_json, continues_from_loop_id),
+        """INSERT INTO loops
+           (id, agent_id, mode, budget_json, continues_from_loop_id,
+            name, task_description, agent_spec_json, eval_batch_json,
+            strategies_json, rubric_json, models_json,
+            style_examples_json, bad_examples_json, values_text,
+            calibration_set_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            loop_id, agent_id, mode, budget_json, continues_from_loop_id,
+            name, task_description, agent_spec_json, eval_batch_json,
+            strategies_json, rubric_json, models_json,
+            style_examples_json, bad_examples_json, values_text,
+            calibration_set_json,
+        ),
     )
 
 
@@ -163,3 +185,75 @@ def load_lineage_nodes(
         (loop_id,),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def load_loop_meta(conn: sqlite3.Connection, *, loop_id: str) -> dict[str, Any] | None:
+    """Load the full loops row. Returns None if not found."""
+    row = conn.execute(
+        """SELECT id, agent_id, mode, budget_json, started_at, halt_reason, halted_at,
+                  name, task_description, agent_spec_json, eval_batch_json,
+                  strategies_json, rubric_json, models_json,
+                  style_examples_json, bad_examples_json, values_text,
+                  calibration_set_json
+           FROM loops WHERE id=?""",
+        (loop_id,),
+    ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def insert_rubric_version(
+    conn: sqlite3.Connection, *,
+    version_id: str,
+    loop_id: str,
+    parent_version_id: str | None,
+    layer_introduced: int,
+    criteria_json: str,
+    generated_from: str,
+    council_drift_summary_json: str | None,
+) -> None:
+    """Insert a rubric version record. Each version is immutable; mutations create new rows."""
+    conn.execute(
+        """INSERT INTO rubric_versions
+           (id, loop_id, parent_version_id, layer_introduced,
+            criteria_json, generated_from, council_drift_summary_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (version_id, loop_id, parent_version_id, layer_introduced,
+         criteria_json, generated_from, council_drift_summary_json),
+    )
+
+
+def load_rubric_versions(conn: sqlite3.Connection, *, loop_id: str) -> list[dict[str, Any]]:
+    """Load all rubric versions for a loop, ordered by creation time ascending."""
+    rows = conn.execute(
+        "SELECT * FROM rubric_versions WHERE loop_id=? ORDER BY created_at ASC",
+        (loop_id,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def set_pending_directive(
+    conn: sqlite3.Connection, *,
+    loop_id: str, kind: str, payload_json: str, expires_at: str,
+) -> None:
+    """Set the pending directive for a loop. There is at most one pending directive per loop."""
+    conn.execute(
+        """INSERT OR REPLACE INTO pending_directives
+           (loop_id, kind, payload_json, expires_at)
+           VALUES (?, ?, ?, ?)""",
+        (loop_id, kind, payload_json, expires_at),
+    )
+
+
+def pop_pending_directive(
+    conn: sqlite3.Connection, *, loop_id: str,
+) -> dict[str, Any] | None:
+    """Atomically read and delete the pending directive for a loop. Returns None if absent."""
+    row = conn.execute(
+        "SELECT loop_id, kind, payload_json, expires_at, created_at "
+        "FROM pending_directives WHERE loop_id=?",
+        (loop_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    conn.execute("DELETE FROM pending_directives WHERE loop_id=?", (loop_id,))
+    return dict(row)
