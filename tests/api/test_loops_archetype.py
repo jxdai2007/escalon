@@ -1,6 +1,10 @@
 """list_loops must report the right archetype for both legacy refs and custom loops + surface loop name."""
 from __future__ import annotations
 
+import json
+import os
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -68,13 +72,9 @@ def test_list_loops_reports_correct_archetype_for_refs(client):
 def test_list_loops_reads_archetype_from_spec_when_present(client):
     """Custom loop with archetype='multi-agent' in spec.archetype reports multi-agent
     even though the legacy id-map default would say 'solo'."""
-    # Forge a row with agent_spec_json that has archetype="multi-agent"
+    # Forge a row with agent_specjson that has archetype="multi-agent"
     # (T1.1 inference always produces "solo", but the resolver should read
     # whatever archetype is in the spec, not hardcoded).
-    import os
-    import sqlite3 as _sql
-    import json as _json
-
     body = {
         "name": "multi",
         "agent_archetype": "multi-agent",
@@ -91,13 +91,13 @@ def test_list_loops_reads_archetype_from_spec_when_present(client):
     loop_id = resp.json()["loop_id"]
 
     # Patch the spec to mark it multi-agent
-    conn = _sql.connect(os.environ["GAMMA_DB_PATH"], isolation_level=None)
-    conn.row_factory = _sql.Row
-    row = conn.execute("SELECT agent_spec_json FROM loops WHERE id=?", (loop_id,)).fetchone()
-    spec = _json.loads(row["agent_spec_json"])
+    conn = sqlite3.connect(os.environ["GAMMA_DB_PATH"], isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    row = conn.execute("SELECT agent_specjson FROM loops WHERE id=?", (loop_id,)).fetchone()
+    spec = json.loads(row["agent_specjson"])
     spec["archetype"] = "multi-agent"
-    conn.execute("UPDATE loops SET agent_spec_json=? WHERE id=?",
-                 (_json.dumps(spec), loop_id))
+    conn.execute("UPDATE loops SET agent_specjson=? WHERE id=?",
+                 (json.dumps(spec), loop_id))
     conn.close()
 
     listing = client.get("/api/loops").json()
