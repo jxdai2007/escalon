@@ -1,54 +1,51 @@
 # gamma-web
 
-Frontend dashboard for gamma autoresearch platform. Vite + React + TypeScript + Tailwind v4.
+Production React + TypeScript + Vite port of the prototype in `app/`.
 
-## Setup
+## Run
 
-```bash
+```
 cd gamma-web
 npm install
+npm run dev          # http://localhost:5173
+npm run build        # tsc --noEmit && vite build
 ```
 
-## Development
+The frontend expects the gamma backend at `/api/*` and `/api/loops/:id/events` (SSE).
+Configure the dev proxy in `vite.config.ts` if the backend is on a non-default host.
 
-Run backend first (from repo root):
+## Layout
 
-```bash
-cd .. && uv run uvicorn gamma.api.main:app --reload --port 8000
+```
+src/
+  App.tsx                      # routes (react-router v6)
+  main.tsx                     # bootstrap
+  design-system/cognition.css  # design tokens + component CSS (concatenated verbatim)
+  lib/
+    types.ts                   # backend shapes
+    api.ts                     # fetch client
+    sse.ts                     # useLoopEvents
+    gamma-data.ts              # static catalog (strategies, rubrics, reference agents)
+    sim-engine.ts              # 9-step pipeline generator
+    useSimulation.ts           # hook wrapping sim-engine
+    lineage-layout.ts          # node tree layout
+  components/                  # AppHeader, Sidebar, Toast, primitives (CubeC, StatusDot, …)
+  store/useUIStore.ts          # toast queue + recent-loop ids (zustand)
+  routes/
+    LoopList.tsx               # ✓ wired to /api/loops
+    LoopViewer.tsx             # ✓ SSE-driven
+    NewLoop.tsx                # ✓ 3-step wizard, posts /api/loops
+    RunSim.tsx                 # ✓ client-side pipeline simulator
+    Agents.tsx Strategies.tsx Rubrics.tsx Runs.tsx
 ```
 
-Then run frontend:
+## Notes on the port
 
-```bash
-npm run dev
-```
-
-- Backend: http://localhost:8000
-- Frontend: http://localhost:5173 (proxies /api → backend)
-
-## Routes
-
-- `/` — loop list
-- `/new` — 3-step wizard
-- `/loops/:loop_id` — live loop viewer
-
-## Key files
-
-- `src/lib/types.ts` — TypeScript types mirroring backend pydantic models
-- `src/lib/api.ts` — REST client
-- `src/lib/sse.ts` — SSE subscription helper
-- `src/store/useLoopStore.ts` — zustand global state
-- `src/design-system/tokens.css` — color/type/spacing CSS vars
-
-## Build
-
-```bash
-npm run build    # outputs dist/
-npm run preview  # serves dist/ locally
-```
-
-## For Claude Design
-
-See `../docs/superpowers/specs/design-system.md` for aesthetic anchors + anti-patterns. Each component in `src/components/` has a `TODO(claude-design)` comment with the exact visual spec.
-
-Prop interfaces are locked — do not change them without updating `src/lib/types.ts` and corresponding callers.
+- The simulator is **fully client-side** — the 9 pipeline steps, judge votes, variant
+  iteration and tournament all run inside `sim-engine.ts` so the demo works without a
+  backend. SSE wiring (`useLoopEvents`) is reserved for real loop runs.
+- `gamma-data.ts` is the same hardcoded catalog used by the prototype; backend
+  archetype-detection / forbidden-rules logic is mirrored client-side for the demo
+  selector path.
+- Design tokens live entirely in `cognition.css` — no CSS-in-JS. All component classes
+  used by the JSX prototype are preserved 1:1.

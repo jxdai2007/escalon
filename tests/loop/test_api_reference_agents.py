@@ -22,14 +22,23 @@ def test_list_reference_agents(client):
     body = resp.json()
     assert "agents" in body
     assert len(body["agents"]) == 3
-    ids = {a["agent_id"] for a in body["agents"]}
+    ids = {a["id"] for a in body["agents"]}
     assert ids == {"humor", "coder", "rag"}
 
 
 def test_reference_agents_have_required_fields(client):
     resp = client.get("/api/reference-agents")
     for a in resp.json()["agents"]:
-        assert "agent_id" in a
+        # Frontend-facing fields
+        assert "id" in a
+        assert "name" in a
         assert "archetype" in a
+        assert "blocks" in a and isinstance(a["blocks"], list)
         assert "task_description" in a
+        assert "dataset" in a
+        assert "baseline_score" in a
+        assert "has_ground_truth" in a
+        assert "has_multi_hop" in a
+        # Back-compat fields preserved
+        assert "agent_id" in a
         assert "default_eval_batch" in a

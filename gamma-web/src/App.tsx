@@ -1,23 +1,33 @@
-import { Navigate, Route, Routes } from "react-router-dom";
-import { Sidebar } from "./components/Sidebar";
-import { Header } from "./components/Header";
-import LoopList from "./routes/LoopList";
-import LoopViewer from "./routes/LoopViewer";
-import NewLoop from "./routes/NewLoop";
+import { Routes, Route, Navigate } from "react-router-dom";
+import Sidebar from "./components/Sidebar";
+import Toast from "./components/Toast";
+import LoopListPage from "./routes/LoopList";
+import LoopViewerPage from "./routes/LoopViewer";
+import NewLoopPage from "./routes/NewLoop";
+import RunSimPage from "./routes/RunSim";
+import AgentsPage from "./routes/Agents";
+import StrategiesPage from "./routes/Strategies";
+import RubricsPage from "./routes/Rubrics";
+import RunsPage from "./routes/Runs";
 
 export default function App() {
   return (
-    <div className="flex h-screen w-screen">
+    <div className="app">
       <Sidebar />
-      <main className="flex-1 flex flex-col overflow-hidden">
-        <Header />
-        <Routes>
-          <Route path="/" element={<LoopList />} />
-          <Route path="/new" element={<NewLoop />} />
-          <Route path="/loops/:loopId" element={<LoopViewer />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
+      <Routes>
+        <Route path="/" element={<Navigate to="/loops" replace />} />
+        <Route path="/loops" element={<LoopListPage />} />
+        <Route path="/loops/new" element={<NewLoopPage />} />
+        <Route path="/loops/:id" element={<LoopViewerPage />} />
+        <Route path="/sim" element={<RunSimPage />} />
+        <Route path="/sim/:agentId" element={<RunSimPage />} />
+        <Route path="/agents" element={<AgentsPage />} />
+        <Route path="/strategies" element={<StrategiesPage />} />
+        <Route path="/rubrics" element={<RubricsPage />} />
+        <Route path="/runs" element={<RunsPage />} />
+        <Route path="*" element={<Navigate to="/loops" replace />} />
+      </Routes>
+      <Toast />
     </div>
   );
 }

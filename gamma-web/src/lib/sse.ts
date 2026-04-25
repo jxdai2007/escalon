@@ -1,71 +1,54 @@
+// SSE hook for /api/loops/:id/events.
+// Auto-reconnect with cursor (sequence_id) so we don't lose events.
+// Cleans up EventSource on unmount.
+
 import { useEffect, useRef } from "react";
 import type { LoopEvent } from "./types";
 
-const BASE = import.meta.env.VITE_API_BASE ?? "/api";
-
-/**
- * Subscribe to SSE event stream for a loop. Resumes from lastSeq on reconnect.
- * Returns cleanup function.
- */
-export function subscribeLoopEvents(
-  loopId: string,
-  onEvent: (event: LoopEvent) => void,
-  initialSince = 0,
-): () => void {
-  let es: EventSource | null = null;
-  let lastSeq = initialSince;
-  let stopped = false;
-  let retryMs = 1000;
-
-  function connect() {
-    if (stopped) return;
-    const url = `${BASE}/loops/${loopId}/events?since=${lastSeq}&replay_only=0`;
-    es = new EventSource(url);
-
-    es.onmessage = (msg) => {
-      try {
-        const data = JSON.parse(msg.data) as LoopEvent & { sequence_id: number };
-        lastSeq = Math.max(lastSeq, data.sequence_id);
-        onEvent(data);
-        retryMs = 1000;
-      } catch (e) {
-        console.warn("SSE parse error", e);
-      }
-    };
-
-    es.onerror = () => {
-      es?.close();
-      es = null;
-      if (stopped) return;
-      setTimeout(connect, retryMs);
-      retryMs = Math.min(retryMs * 2, 30_000);
-    };
-  }
-
-  connect();
-
-  return () => {
-    stopped = true;
-    es?.close();
-  };
-}
-
-/** React hook wrapper around subscribeLoopEvents. */
 export function useLoopEvents(
-  loopId: string | null,
-  onEvent: (event: LoopEvent) => void,
-  initialSince = 0,
-): void {
-  const handlerRef = useRef(onEvent);
-  handlerRef.current = onEvent;
+  loopId: string | null | undefined,
+  onEvent: (ev: LoopEvent) => void,
+  sinceSeq?: number,
+) {
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
+  const seqRef = useRef<number>(sinceSeq ?? -1);
 
   useEffect(() => {
     if (!loopId) return;
-    const cleanup = subscribeLoopEvents(
-      loopId,
-      (ev) => handlerRef.current(ev),
-      initialSince,
-    );
-    return cleanup;
-  }, [loopId, initialSince]);
+    let stopped = false;
+    let es: EventSource | null = null;
+
+    const open = () => {
+      if (stopped) return;
+      const url =
+        seqRef.current >= 0
+          ? `/api/loops/${loopId}/events?since_seq=${seqRef.current}`
+          : `/api/loops/${loopId}/events`;
+      es = new EventSource(url);
+      es.onmessage = (msg) => {
+        try {
+          const parsed = JSON.parse(msg.data) as LoopEvent;
+          if (parsed.sequence_id != null) {
+            if (parsed.sequence_id <= seqRef.current) return; // dedupe
+            seqRef.current = parsed.sequence_id;
+          }
+          onEventRef.current(parsed);
+        } catch {
+          /* ignore malformed */
+        }
+      };
+      es.onerror = () => {
+        es?.close();
+        if (!stopped) setTimeout(open, 1500); // reconnect with cursor
+      };
+    };
+
+    open();
+
+    return () => {
+      stopped = true;
+      es?.close();
+    };
+  }, [loopId]);
 }

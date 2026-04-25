@@ -1,89 +1,146 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../lib/api";
-import type { LoopListEntry } from "../lib/types";
+import { api } from "@/lib/api";
+import { useUIStore } from "@/store/useUIStore";
+import { CubeC, StatusDot } from "./primitives";
 
-export function Sidebar() {
+interface NavItemProps {
+  to: string;
+  label: string;
+  icon: React.ReactNode;
+  end?: boolean;
+  badge?: string;
+}
+function NavItem({ to, label, icon, end, badge }: NavItemProps) {
+  return (
+    <li>
+      <NavLink
+        to={to}
+        end={end}
+        className={({ isActive }) => `sidebar-item ${isActive ? "active" : ""}`}
+      >
+        {icon}
+        <span className="name">{label}</span>
+        {badge && (
+          <span style={{
+            marginLeft: "auto",
+            fontFamily: "var(--font-mono)",
+            fontSize: 9,
+            color: "var(--color-mint)",
+            padding: "1px 6px",
+            border: "1px solid var(--color-mint)",
+            borderRadius: 2,
+            opacity: 0.8,
+          }}>{badge}</span>
+        )}
+      </NavLink>
+    </li>
+  );
+}
+
+export default function Sidebar() {
   const location = useLocation();
+  const recentIds = useUIStore((s) => s.recentLoopIds);
   const { data } = useQuery({
     queryKey: ["loops", "sidebar"],
-    queryFn: () => api.listLoops({ limit: 5 }),
-    refetchInterval: 5000,
+    queryFn: () => api.listLoops({ limit: 20 }),
+    refetchInterval: 5_000,
   });
-  const recent: LoopListEntry[] = data?.loops ?? [];
+
+  const all = data?.loops ?? [];
+  // Sidebar: prefer recently-visited loops; else first 5 from server.
+  const recent = (() => {
+    if (recentIds.length > 0) {
+      const map = new Map(all.map((l) => [l.id, l]));
+      return recentIds.map((id) => map.get(id)).filter(Boolean) as typeof all;
+    }
+    return all.slice(0, 5);
+  })();
 
   return (
-    <nav className="w-[var(--sidebar-w)] h-full flex flex-col border-r border-border bg-bg">
-      <div className="px-5 pt-5 pb-6">
-        <h2 className="font-mono text-lg font-medium tracking-tight">gamma</h2>
-        <p className="text-[11px] uppercase tracking-wider text-text-muted mt-0.5">
-          autoresearch for agents
-        </p>
+    <nav className="sidebar">
+      <div className="sidebar-brand">
+        <div className="brand-mark"><CubeC size={28}/></div>
+        <div className="brand-text">
+          <div className="name">[ gamma ]</div>
+          <div className="ver">v0.3 · agent lab</div>
+        </div>
       </div>
-
-      <div className="px-4 mb-6">
-        <Link
-          to="/new"
-          className="block text-center py-2 rounded bg-accent text-[color:var(--color-accent-fg)] font-mono text-sm font-medium hover:brightness-110 transition-[filter]"
-        >
-          + new loop
+      <div className="sidebar-cta">
+        <Link className="btn-primary" to="/sim/coder">
+          <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 2v8l7-4z" fill="#0a1530"/></svg>
+          run sim
         </Link>
+        <Link
+          className="btn-ghost"
+          to="/loops/new"
+          style={{
+            marginTop: 6, padding: "6px 10px", width: "100%",
+            justifyContent: "center", display: "flex", gap: 6, alignItems: "center",
+          }}
+        >+ new loop</Link>
       </div>
-
-      <div className="px-5">
-        <p className="text-[11px] uppercase tracking-wider text-text-muted mb-2">
-          recent
-        </p>
-      </div>
-
-      <ul className="flex-1 overflow-auto px-2 space-y-0.5">
-        {recent.length === 0 && (
-          <li className="px-3 py-2 text-xs text-text-muted font-mono">
-            no loops yet
-          </li>
-        )}
-        {recent.map((l) => {
-          const active = location.pathname === `/loops/${l.id}`;
-          return (
-            <li key={l.id}>
-              <Link
-                to={`/loops/${l.id}`}
-                className={`block px-3 py-1.5 rounded hover:bg-surface-hover text-sm transition-colors ${
-                  active ? "bg-surface-hover border-l-2 border-accent" : ""
-                }`}
-              >
-                <div className="flex items-center">
-                  <span className={`status-dot ${l.status}`} />
-                  <span className="font-mono text-xs truncate">
-                    {l.name ?? l.id.slice(0, 12)}
-                  </span>
-                </div>
-                <p className="text-[11px] text-text-muted ml-3.5 mt-0.5 font-mono">
-                  iter {l.iters} ·{" "}
-                  <span
-                    className={
-                      l.delta >= 0
-                        ? "text-[color:var(--color-status-accepted)]"
-                        : "text-[color:var(--color-status-rejected)]"
-                    }
-                  >
-                    {l.delta >= 0 ? "+" : ""}
-                    {l.delta.toFixed(2)}
-                  </span>
-                </p>
-              </Link>
+      <div className="sidebar-section">
+        <div className="label">workspace</div>
+        <ul className="sidebar-list">
+          <NavItem to="/loops" end label="loops" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1.5" y="1.5" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/><rect x="7" y="1.5" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/><rect x="1.5" y="7" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/><rect x="7" y="7" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/></svg>
+          }/>
+          <NavItem to="/sim/coder" label="run sim" badge="NEW" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 2v8l7-4z" stroke="currentColor" strokeLinejoin="round"/></svg>
+          }/>
+          <NavItem to="/agents" label="agents" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="3" r="1.5" stroke="currentColor"/><circle cx="3" cy="9" r="1.5" stroke="currentColor"/><circle cx="9" cy="9" r="1.5" stroke="currentColor"/><path d="M5 4.5L4 7.5M7 4.5L8 7.5" stroke="currentColor"/></svg>
+          }/>
+          <NavItem to="/strategies" label="strategies" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 9V3M5 9V5M8 9V7M2 9h8" stroke="currentColor" strokeLinecap="round"/></svg>
+          }/>
+          <NavItem to="/rubrics" label="rubrics" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 2h8v8H2zM2 5h8M5 2v8" stroke="currentColor"/></svg>
+          }/>
+          <NavItem to="/runs" label="runs" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6h8M2 3h8M2 9h8" stroke="currentColor" strokeLinecap="round"/></svg>
+          }/>
+        </ul>
+        <div className="label">recent loops</div>
+        <ul className="sidebar-list">
+          {recent.length === 0 && (
+            <li style={{ padding: "6px 10px", color: "var(--color-text-faint)", fontSize: 11 }}>
+              no loops yet
             </li>
-          );
-        })}
-      </ul>
-
-      <div className="px-5 py-4 border-t border-border">
-        <Link
-          to="/"
-          className="text-xs text-accent hover:underline font-mono"
-        >
-          view all →
-        </Link>
+          )}
+          {recent.map((l) => {
+            const active = location.pathname === `/loops/${l.id}`;
+            return (
+              <li key={l.id}>
+                <Link
+                  to={`/loops/${l.id}`}
+                  className={`sidebar-item ${active ? "active" : ""}`}
+                >
+                  <StatusDot status={l.status}/>
+                  <span className="name">{l.name ?? l.id}</span>
+                  <span
+                    className={l.delta >= 0 ? "delta-pos" : "delta-neg"}
+                    style={{ fontSize: 10 }}
+                  >
+                    {l.delta >= 0 ? "+" : ""}{l.delta.toFixed(2)}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="sidebar-footer">
+        <div className="row">
+          <div className="avatar">jl</div>
+          <div style={{flex: 1}}>jolly@la-hacks</div>
+          <span style={{color: "var(--color-status-accepted)"}}>●</span>
+        </div>
+        <div className="row" style={{justifyContent: "space-between"}}>
+          <span>$3.42 / $50</span>
+          <span style={{color: "var(--color-text-faint)"}}>budget</span>
+        </div>
       </div>
     </nav>
   );

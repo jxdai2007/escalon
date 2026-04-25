@@ -1,83 +1,130 @@
+// Tiny fetch wrapper around the backend at /api/*.
+// Vite proxies /api → http://localhost:8000 in dev (see vite.config.ts).
+
 import type {
   DatasetMatch,
-  LineageTree,
+  DirectiveSubmit,
+  LineageNode,
   LoopConfig,
+  LoopEvent,
   LoopListEntry,
+  LoopResult,
   LoopStatus,
   NodeDetail,
   ReferenceAgent,
-  UserDirective,
 } from "./types";
 
-const BASE = import.meta.env.VITE_API_BASE ?? "/api";
-
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-    ...init,
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`${res.status} ${res.statusText}: ${detail}`);
+export class ApiError extends Error {
+  status: number;
+  body: unknown;
+  constructor(status: number, message: string, body?: unknown) {
+    super(message);
+    this.status = status;
+    this.body = body;
   }
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+}
+
+async function http<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let parsed: unknown = null;
+  const text = await res.text();
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = text;
+    }
+  }
+  if (!res.ok) {
+    const msg =
+      (parsed && typeof parsed === "object" && "detail" in parsed
+        ? String((parsed as { detail: unknown }).detail)
+        : res.statusText) || `HTTP ${res.status}`;
+    throw new ApiError(res.status, msg, parsed);
+  }
+  return parsed as T;
+}
+
+export interface ListLoopsArgs {
+  limit?: number;
+  status?: LoopStatus;
 }
 
 export const api = {
-  listLoops: (params?: { limit?: number; status?: LoopStatus }) => {
-    const q = new URLSearchParams();
-    if (params?.limit) q.set("limit", String(params.limit));
-    if (params?.status) q.set("status", params.status);
-    return req<{ loops: LoopListEntry[] }>(`/loops?${q}`);
+  // ── loops ──────────────────────────────────────────────
+  listLoops(args: ListLoopsArgs = {}) {
+    const params = new URLSearchParams();
+    if (args.limit != null) params.set("limit", String(args.limit));
+    if (args.status) params.set("status", args.status);
+    const qs = params.toString();
+    return http<{ loops: LoopListEntry[] }>(
+      "GET",
+      `/api/loops${qs ? `?${qs}` : ""}`,
+    );
+  },
+  createLoop(cfg: LoopConfig) {
+    return http<{ loop_id: string }>("POST", `/api/loops`, cfg);
+  },
+  startLoop(loopId: string) {
+    return http<{ ok: true }>("POST", `/api/loops/${loopId}/start`);
+  },
+  getTree(loopId: string) {
+    return http<{ loop_id: string; nodes: LineageNode[] }>(
+      "GET",
+      `/api/loops/${loopId}/tree`,
+    );
+  },
+  getNode(loopId: string, nodeId: string) {
+    return http<NodeDetail>("GET", `/api/loops/${loopId}/nodes/${nodeId}`);
+  },
+  getResult(loopId: string) {
+    return http<LoopResult>("GET", `/api/loops/${loopId}/result`);
+  },
+  pause(loopId: string) {
+    return http<{ ok: true }>("POST", `/api/loops/${loopId}/pause`);
+  },
+  resume(loopId: string) {
+    return http<{ ok: true }>("POST", `/api/loops/${loopId}/resume`);
+  },
+  halt(loopId: string) {
+    return http<{ ok: true }>("POST", `/api/loops/${loopId}/halt`);
+  },
+  submitDirective(loopId: string, d: DirectiveSubmit) {
+    return http<{ ok: true; node_id?: string }>(
+      "POST",
+      `/api/loops/${loopId}/directive`,
+      d,
+    );
   },
 
-  createLoop: (cfg: LoopConfig) =>
-    req<{ loop_id: string }>("/loops", {
-      method: "POST",
-      body: JSON.stringify(cfg),
-    }),
+  // ── catalog / discovery ────────────────────────────────
+  listReferenceAgents() {
+    return http<{ agents: ReferenceAgent[] }>("GET", `/api/reference-agents`);
+  },
+  matchDatasets(task: string) {
+    return http<{ matches: DatasetMatch[] }>(
+      "POST",
+      `/api/datasets/match`,
+      { task_description: task },
+    );
+  },
 
-  startLoop: (loopId: string) =>
-    req<{ started: boolean; already_running: boolean }>(
-      `/loops/${loopId}/start`,
-      { method: "POST" },
-    ),
-
-  getTree: (loopId: string) =>
-    req<LineageTree>(`/loops/${loopId}/tree`),
-
-  getNode: (loopId: string, nodeId: string) =>
-    req<NodeDetail>(`/loops/${loopId}/nodes/${nodeId}`),
-
-  getResult: (loopId: string) =>
-    req<{
-      loop_id: string;
-      halt_reason: string | null;
-      halted_at: string | null;
-      current_best: Record<string, unknown> | null;
-    }>(`/loops/${loopId}/result`),
-
-  pause: (loopId: string) =>
-    req<{ paused: boolean }>(`/loops/${loopId}/pause`, { method: "POST" }),
-
-  resume: (loopId: string) =>
-    req<{ resumed: boolean }>(`/loops/${loopId}/resume`, { method: "POST" }),
-
-  halt: (loopId: string) =>
-    req<{ halted: boolean }>(`/loops/${loopId}/halt`, { method: "POST" }),
-
-  submitDirective: (loopId: string, directive: UserDirective) =>
-    req<{ accepted: boolean; queue_position: number }>(
-      `/loops/${loopId}/directives`,
-      { method: "POST", body: JSON.stringify(directive) },
-    ),
-
-  listReferenceAgents: () =>
-    req<{ agents: ReferenceAgent[] }>("/reference-agents"),
-
-  matchDatasets: (task: string) => {
-    const q = new URLSearchParams({ task });
-    return req<{ matches: DatasetMatch[] }>(`/datasets/match?${q}`);
+  // ── events (non-SSE fallback for paginated read) ───────
+  listEvents(loopId: string, sinceSeq?: number) {
+    const params = new URLSearchParams();
+    if (sinceSeq != null) params.set("since_seq", String(sinceSeq));
+    const qs = params.toString();
+    return http<{ events: LoopEvent[] }>(
+      "GET",
+      `/api/loops/${loopId}/events${qs ? `?${qs}` : ""}`,
+    );
   },
 };

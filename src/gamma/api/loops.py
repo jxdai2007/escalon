@@ -5,23 +5,60 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Body, HTTPException, Query
+from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from ..loop.background import halt_loop as _halt_loop
 from ..loop.background import is_running, start_in_background
-from ..loop.config import LoopConfig
+from ..loop.config import Budget, LoopConfig
+from ..loop.events import Event
 from ..loop.storage import (
     get_events_since,
     init_schema,
+    insert_event,
     insert_loop,
     load_lineage_nodes,
 )
 
 router = APIRouter(prefix="/api/loops", tags=["loops"])
+
+
+# ─── Wizard config (frontend shape) ──────────────────────────────────────
+# The wizard posts a flatter shape. We translate to the internal LoopConfig
+# at handler entry. Both shapes are accepted on POST /api/loops — old tests
+# sending {agent, eval_batch, rubric, ...} still pass.
+
+class WizardSource(BaseModel):
+    kind: Literal["reference", "code", "describe"]
+    agent_id: str | None = None
+    code: str | None = None
+    description: str | None = None
+
+
+class WizardEvalSource(BaseModel):
+    kind: Literal["dataset", "manual"]
+    dataset_id: str | None = None
+    rows: list[dict] | None = None
+
+
+class WizardBudget(BaseModel):
+    usd_cap: float
+    max_iters: int
+    parallel: int = 1
+
+
+class WizardLoopConfig(BaseModel):
+    name: str
+    agent_archetype: str
+    task_description: str
+    source: WizardSource
+    eval_source: WizardEvalSource
+    strategies: list[str] = Field(default_factory=list)
+    budget: WizardBudget
 
 
 def _conn() -> sqlite3.Connection:
@@ -36,14 +73,42 @@ class CreateLoopResponse(BaseModel):
     loop_id: str
 
 
+def _resolve_loop_inputs(body: dict[str, Any]) -> tuple[str, str, str]:
+    """Accept either internal LoopConfig or WizardLoopConfig.
+
+    Returns (agent_id, mode, budget_json).
+    """
+    if isinstance(body.get("agent"), dict):
+        cfg = LoopConfig.model_validate(body)
+        return cfg.agent.spec.agent_id, cfg.mode, cfg.budget.model_dump_json()
+
+    if "source" in body and "budget" in body:
+        wcfg = WizardLoopConfig.model_validate(body)
+        if wcfg.source.kind == "reference" and wcfg.source.agent_id:
+            agent_id = wcfg.source.agent_id
+        else:
+            agent_id = wcfg.name or "custom"
+        budget = Budget(
+            max_iterations=wcfg.budget.max_iters,
+            max_cost_usd=wcfg.budget.usd_cap,
+        )
+        return agent_id, "one_shot", budget.model_dump_json()
+
+    raise HTTPException(
+        status_code=422,
+        detail="loop config must include either `agent` (internal) or `source`+`budget` (wizard)",
+    )
+
+
 @router.post("", response_model=CreateLoopResponse)
-async def create_loop(cfg: LoopConfig) -> CreateLoopResponse:
+async def create_loop(body: dict[str, Any] = Body(...)) -> CreateLoopResponse:
+    agent_id, mode, budget_json = _resolve_loop_inputs(body)
     loop_id = uuid4().hex
     conn = _conn()
     try:
         insert_loop(
-            conn, loop_id=loop_id, agent_id=cfg.agent.spec.agent_id,
-            mode=cfg.mode, budget_json=cfg.budget.model_dump_json(),
+            conn, loop_id=loop_id, agent_id=agent_id,
+            mode=mode, budget_json=budget_json,
             continues_from_loop_id=None,
         )
     finally:
@@ -108,19 +173,22 @@ async def get_result(loop_id: str) -> dict:
 async def stream_events(
     loop_id: str,
     since: int = Query(0, ge=0),
+    since_seq: int | None = Query(None, ge=0, description="Frontend alias for `since`."),
     replay_only: int = Query(0, description="1 = replay stored + stop; 0 = long-poll (v1)"),
 ):
+    cursor = since_seq if since_seq is not None else since
+
     async def _stream():
         conn = _conn()
         try:
-            events = get_events_since(conn, loop_id=loop_id, since_sequence_id=since)
+            events = get_events_since(conn, loop_id=loop_id, since_sequence_id=cursor)
             for e in events:
                 yield {
                     "data": json.dumps({
                         "sequence_id": e["sequence_id"],
                         "ts": e["ts"],
                         "kind": e["kind"],
-                        **e["data"],
+                        "data": e["data"],
                     }),
                 }
             # Long-poll mode deferred — replay-only closes stream after sending stored events.
@@ -251,6 +319,81 @@ async def start_loop(loop_id: str) -> dict:
     db_path = os.environ.get("GAMMA_DB_PATH", "gamma.db")
     started = start_in_background(loop_id, db_path)
     return {"started": started, "already_running": not started and is_running(loop_id)}
+
+
+class DirectiveBody(BaseModel):
+    kind: Literal["try_strategy", "halt_branch", "force_target", "retry_node", "custom_strategy"]
+    strategy: str | None = None
+    target: str | None = None
+    nl_instruction: str | None = None
+    from_node: str | None = None
+
+
+@router.post("/{loop_id}/pause")
+async def pause_loop(loop_id: str) -> dict:
+    """v0 stub: marks intent without actually pausing the background task."""
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        next_seq = (
+            conn.execute(
+                "SELECT COALESCE(MAX(sequence_id), 0) + 1 FROM events WHERE loop_id=?",
+                (loop_id,),
+            ).fetchone()[0]
+        )
+        insert_event(
+            conn,
+            Event(loop_id=loop_id, sequence_id=next_seq, kind="loop_paused", data={"by": "user"}),
+        )
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
+@router.post("/{loop_id}/resume")
+async def resume_loop(loop_id: str) -> dict:
+    """v0 stub: emits resume marker. Engine doesn't pause/resume yet."""
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
+@router.post("/{loop_id}/directive")
+async def submit_directive(loop_id: str, d: DirectiveBody) -> dict:
+    """Append user_directive event so the live stream + UI reflect it.
+
+    Selector pickup of directives is deferred — this endpoint records the intent.
+    """
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        next_seq = (
+            conn.execute(
+                "SELECT COALESCE(MAX(sequence_id), 0) + 1 FROM events WHERE loop_id=?",
+                (loop_id,),
+            ).fetchone()[0]
+        )
+        insert_event(
+            conn,
+            Event(
+                loop_id=loop_id,
+                sequence_id=next_seq,
+                kind="user_directive",
+                data=d.model_dump(exclude_none=True),
+            ),
+        )
+    finally:
+        conn.close()
+    return {"ok": True}
 
 
 @router.post("/{loop_id}/halt")

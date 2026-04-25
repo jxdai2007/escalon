@@ -1,4 +1,8 @@
-"""Tests for reference-agents + datasets/match endpoints. Spec §7.2."""
+"""Top-level smoke for reference-agents + datasets/match.
+
+The detailed contract tests live in tests/loop/. This file just covers the
+new POST /api/datasets/match shape used by the wizard.
+"""
 
 from __future__ import annotations
 
@@ -12,47 +16,34 @@ app.include_router(router)
 client = TestClient(app)
 
 
-def test_list_reference_agents_returns_three():
-    r = client.get("/api/reference-agents")
-    assert r.status_code == 200
-    agents = r.json()["agents"]
-    ids = {a["agent_id"] for a in agents}
-    assert ids == {"humor", "coder", "rag"}
-    for a in agents:
-        assert "archetype" in a
-        assert "task_description" in a
-        assert isinstance(a["default_eval_batch"], list)
-
-
-def test_match_datasets_humor_task_returns_newyorker():
-    r = client.get("/api/datasets/match", params={"task": "humor caption generation"})
+def test_match_datasets_post_returns_enriched_shape():
+    r = client.post(
+        "/api/datasets/match",
+        json={"task_description": "humor caption generation"},
+    )
     assert r.status_code == 200
     matches = r.json()["matches"]
     assert any(m["dataset_id"].startswith("newyorker") for m in matches)
-    assert all(0 <= m["confidence"] <= 1 for m in matches)
+    for m in matches:
+        # Frontend-facing fields
+        assert "size" in m and m["size"] > 0
+        assert "similarity" in m and 0 <= m["similarity"] <= 1
+        assert "description" in m
+        assert "has_ground_truth" in m
+        assert "example_input" in m
+        assert "example_output" in m
+        # Back-compat fields preserved
+        assert m["n_samples"] == m["size"]
+        assert m["confidence"] == m["similarity"]
 
 
-def test_match_datasets_coding_task_returns_humaneval():
+def test_match_datasets_post_rejects_short_task():
+    r = client.post("/api/datasets/match", json={"task_description": "ab"})
+    assert r.status_code == 422
+
+
+def test_match_datasets_get_still_works():
     r = client.get("/api/datasets/match", params={"task": "python code generation"})
     assert r.status_code == 200
     matches = r.json()["matches"]
     assert any("humaneval" in m["dataset_id"].lower() for m in matches)
-
-
-def test_match_datasets_unknown_task_returns_empty():
-    r = client.get("/api/datasets/match", params={"task": "unmatched-gibberish-xyzzy"})
-    assert r.status_code == 200
-    assert r.json()["matches"] == []
-
-
-def test_match_datasets_sorted_by_confidence():
-    r = client.get("/api/datasets/match", params={"task": "answer questions from wikipedia"})
-    assert r.status_code == 200
-    matches = r.json()["matches"]
-    if len(matches) >= 2:
-        assert matches[0]["confidence"] >= matches[1]["confidence"]
-
-
-def test_match_datasets_rejects_short_task():
-    r = client.get("/api/datasets/match", params={"task": "ab"})
-    assert r.status_code == 422

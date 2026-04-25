@@ -1,7 +1,5 @@
-/**
- * TypeScript types mirroring backend pydantic models.
- * Hand-maintained — keep in sync with src/gamma/api/models.py + gamma/loop/*.py.
- */
+// Backend data shapes — match exactly with gamma/api/models.py.
+// Server returns snake_case; frontend uses snake_case verbatim.
 
 export type Archetype =
   | "solo"
@@ -10,51 +8,24 @@ export type Archetype =
   | "rag-heavy"
   | "hybrid";
 
-export interface Block {
+export type LoopStatus = "running" | "plateau" | "halted" | "error";
+
+export interface LoopListEntry {
   id: string;
-  name: string;
-  prompt: string;
-  model: string;
-  max_tokens: number;
-  temperature: number;
-  meta: Record<string, unknown>;
+  name: string | null;
+  agent_archetype: Archetype;
+  status: LoopStatus;
+  baseline_score: number;
+  best_score: number;
+  delta: number;
+  layers: number;
+  iters: number;
+  started_at: string; // ISO
+  halt_reason: string | null;
+  score_by_layer: number[];
 }
 
-export interface AgentSpec {
-  agent_id: string;
-  archetype: Archetype;
-  task_description: string;
-  blocks: Block[];
-  tools: string[];
-  meta: Record<string, unknown>;
-}
-
-export interface AgentVersion {
-  id: string;
-  spec: AgentSpec;
-  score: number;
-  layer: number;
-  arch_profile: Record<string, unknown> | null;
-}
-
-export interface Budget {
-  max_iterations: number | null;
-  max_cost_usd: number | null;
-  max_wall_seconds: number | null;
-  plateau_patience: number | null;
-}
-
-export interface LoopConfig {
-  agent: AgentVersion;
-  eval_batch: Array<Record<string, unknown>>;
-  rubric: {
-    criteria: Array<{ name: string; description: string; weight: number }>;
-  };
-  strategy_library: string[];
-  mode: "one_shot" | "continuous";
-  budget: Budget;
-  accept_threshold?: number;
-}
+export type NodeSource = "auto" | "user" | "root";
 
 export interface LineageNode {
   id: string;
@@ -64,26 +35,23 @@ export interface LineageNode {
   strategy: string;
   target: string;
   rationale: string;
-  source: "auto" | "user" | "root";
+  source: NodeSource;
   failure_reason: string | null;
   accepted: boolean;
   layer: number;
   per_criterion_scores: Record<string, number>;
-  diff_from_parent?: Record<string, unknown>;
-}
-
-export interface LineageTree {
-  loop_id: string;
-  nodes: LineageNode[];
 }
 
 export interface NodeDetail extends LineageNode {
-  diff_from_parent: Record<string, unknown>;
-  worst_traces: Array<{
-    input: Record<string, unknown>;
-    output: string | null;
-    rubric_score: number | null;
-  }>;
+  diff?: string | null;
+  worst_traces?: WorstTrace[];
+}
+
+export interface WorstTrace {
+  input: string;
+  output: string;
+  score: number;
+  reason?: string;
 }
 
 export type EventKind =
@@ -105,49 +73,95 @@ export type EventKind =
 
 export interface LoopEvent {
   sequence_id: number;
-  ts: string;
+  ts: string; // ISO
   kind: EventKind;
   data: Record<string, unknown>;
 }
 
-export type LoopStatus = "running" | "plateau" | "halted" | "error";
-
-export interface LoopListEntry {
-  id: string;
-  name: string | null;
-  agent_archetype: Archetype;
-  status: LoopStatus;
-  baseline_score: number;
-  best_score: number;
-  delta: number;
-  layers: number;
-  iters: number;
-  started_at: string;
-  halt_reason: string | null;
-  score_by_layer: number[];
-}
-
 export interface ReferenceAgent {
-  agent_id: string;
+  id: string;
+  name: string;
   archetype: Archetype;
+  blocks: string[];
   task_description: string;
-  default_eval_batch: Array<Record<string, unknown>>;
+  dataset: string;
+  baseline_score: number;
+  has_ground_truth: boolean;
+  has_multi_hop: boolean;
 }
 
 export interface DatasetMatch {
   dataset_id: string;
   name: string;
-  source: string;
-  n_samples: number;
-  confidence: number;
+  description: string;
+  size: number;
+  similarity: number; // 0..1
+  has_ground_truth: boolean;
+  example_input: string;
+  example_output: string;
 }
 
-export interface UserDirective {
-  id?: string;
-  kind: "try_strategy" | "retry_node" | "custom_strategy" | "halt";
-  strategy?: string | null;
-  target?: string | null;
-  from_node?: string | null;
-  custom_code?: string | null;
-  nl_instruction?: string | null;
+export interface LoopConfig {
+  name: string;
+  agent_archetype: Archetype;
+  task_description: string;
+  source: AgentSource;
+  eval_source: EvalSource;
+  strategies: string[];
+  budget: {
+    usd_cap: number;
+    max_iters: number;
+    parallel: number;
+  };
+}
+
+export type AgentSource =
+  | { kind: "reference"; agent_id: string }
+  | { kind: "code"; code: string }
+  | { kind: "describe"; description: string };
+
+export type EvalSource =
+  | { kind: "dataset"; dataset_id: string }
+  | { kind: "manual"; rows: ManualRow[] };
+
+export interface ManualRow {
+  input: string;
+  expected?: string;
+}
+
+export interface LoopResult {
+  loop_id: string;
+  cost_spent_usd: number;
+  cost_cap_usd: number;
+  total_calls: number;
+  best_score: number;
+  baseline_score: number;
+}
+
+export interface DirectiveSubmit {
+  kind: "try_strategy" | "halt_branch" | "force_target";
+  strategy?: string;
+  target?: string;
+  nl_instruction?: string;
+}
+
+// Display-name map: backend uses underscores, UI renders dashes.
+export const STRATEGY_DISPLAY: Record<string, string> = {
+  prompt_rewrite: "prompt-rewrite",
+  critic_insert: "critic-insert",
+  self_consistency: "self-consistency",
+  self_refine: "self-refine",
+  context_compress: "context-compress",
+};
+
+export const STRATEGY_FROM_DISPLAY: Record<string, string> = Object.fromEntries(
+  Object.entries(STRATEGY_DISPLAY).map(([k, v]) => [v, k]),
+);
+
+export function strategyDisplay(name: string): string {
+  return STRATEGY_DISPLAY[name] ?? name.replace(/_/g, "-");
+}
+
+export function strategyBackend(name: string): string {
+  return STRATEGY_FROM_DISPLAY[name] ?? name.replace(/-/g, "_");
 }
