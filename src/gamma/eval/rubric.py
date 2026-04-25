@@ -15,6 +15,7 @@ import asyncio
 import json
 import math
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -25,6 +26,7 @@ from ..config import (
     ADARUBRIC_THETA_J,
     RUBRIC_JUDGE_MODEL,
 )
+from .base import EvaluatorResult
 from .client import LLMClient
 
 # --- Hand-written fallback rubrics (DESIGN App D) ---
@@ -135,6 +137,8 @@ class RubricEvaluator:
     Stage 2 (evaluate) and Stage 3 (DimensionAwareFilter) are implemented.
     """
 
+    name = "rubric"
+
     def __init__(
         self,
         judge_model: str = RUBRIC_JUDGE_MODEL,
@@ -221,6 +225,42 @@ class RubricEvaluator:
             total=total,
             passed_dim_filter=passed,
             field_meta={"k_total": k_total, "n_calls": len(tasks)},
+        )
+
+    async def score(
+        self,
+        trace,
+        rubric: RubricModel,
+        ideal_output: str | None = None,
+    ) -> EvaluatorResult:
+        """Evaluate a Trace against a rubric and return a normalised EvaluatorResult.
+
+        Extracts task_description and steps from the trace, calls evaluate_trajectory,
+        then normalises the [0, 5] scores to [0, 1] by dividing by 5.0.
+        """
+        start = time.perf_counter()
+
+        task_description = (
+            trace.input.get("task", "") if isinstance(trace.input, dict) else str(trace.input)
+        )
+        steps = [s.output for s in trace.steps] if trace.steps else [trace.final_output]
+
+        traj_eval = await self.evaluate_trajectory(task_description, rubric, steps)
+        latency_ms = int((time.perf_counter() - start) * 1000)
+
+        normalized = traj_eval.total / 5.0
+        per_criterion = {k: v / 5.0 for k, v in traj_eval.per_dim_weighted.items()}
+
+        return EvaluatorResult(
+            score=normalized,
+            per_criterion=per_criterion,
+            metadata={
+                "name": self.name,
+                "rationale": traj_eval.field_meta.get("rationale", ""),
+                **traj_eval.field_meta,
+            },
+            cost_usd=0.0,
+            latency_ms=latency_ms,
         )
 
     def filter_and_pair(
