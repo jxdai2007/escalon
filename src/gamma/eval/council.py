@@ -67,6 +67,7 @@ class SeatResult:
     justification: str
     tokens_in: int
     tokens_out: int
+    per_criterion: dict[str, float] | None = None
 
 
 _PERSONA_INDEX: dict[str, str] | None = None
@@ -79,34 +80,91 @@ def _persona_system(name: str) -> str:
     return _PERSONA_INDEX[name]
 
 
-def _build_judge_prompt(trace_input: str, trace_output: str, rubric, ideal_output: str | None) -> str:
+def _build_judge_prompt(
+    trace_input: str,
+    trace_output: str,
+    rubric,
+    ideal_output: str | None,
+    calibration_set: list[dict] | None = None,
+) -> str:
+    # Section 1: Optional calibration anchors
+    calibration_block = ""
+    if calibration_set:
+        anchor_lines = ["EXAMPLES ALREADY SCORED — use these as calibration anchors:\n"]
+        for item in calibration_set[:8]:
+            inp = item.get("input", "")
+            out = item.get("output", "")
+            scores = item.get("scores", {})
+            scores_str = ", ".join(f"{k}={v}" for k, v in scores.items())
+            anchor_lines.append(f"INPUT: {inp}\nOUTPUT: {out}\nSCORES: {scores_str}\n")
+        calibration_block = "\n".join(anchor_lines) + "\n"
+
+    # Section 2: Criteria description
     criteria_lines = "\n".join(
-        f"- {c.name} (weight {c.weight}): {c.description}" for c in rubric.criteria
+        f"- {c.name}: {c.description}" for c in rubric.criteria
     )
+
+    # Section 3: JSON skeleton with criterion names
+    criterion_names = [c.name for c in rubric.criteria]
+    json_skeleton = "{" + ", ".join(f'"{n}": <int 1-5>' for n in criterion_names) + ', "justification": "<one short sentence>"}'
+
     ideal_block = f"\nReference ideal output:\n{ideal_output}\n" if ideal_output else ""
+
     return (
-        "You are scoring an AI agent's output against a rubric.\n"
-        f"\nTask input:\n{trace_input}\n"
-        f"\nAgent output:\n{trace_output}\n"
-        f"{ideal_block}"
-        f"\nRubric criteria:\n{criteria_lines}\n"
-        "\nReturn a JSON object with keys 'score' (float in [0, 1]) and 'justification' "
-        "(one sentence). No prose outside the JSON."
+        "You are scoring an AI agent's output against a rubric.\n\n"
+        f"{calibration_block}"
+        f"TRACE INPUT:\n{trace_input}\n\n"
+        f"TRACE OUTPUT:\n{trace_output}\n"
+        f"{ideal_block}\n"
+        f"Rubric criteria:\n{criteria_lines}\n\n"
+        f"Score each criterion on a scale of 1 (worst) to 5 (best).\n"
+        f"Return STRICT JSON: {json_skeleton}\n"
+        "No prose outside the JSON."
     )
 
 
-def _parse_seat_response(content: str) -> tuple[float, str] | None:
+def _parse_seat_response(content: str) -> tuple[float, str, dict[str, float] | None] | None:
+    """Parse a seat response.
+
+    Returns (score, justification, per_criterion) where per_criterion is None for
+    old-style single-score responses, or a dict of criterion scores for new-style
+    per-criterion responses.
+    """
+    def _try_parse(obj: dict):
+        justification = str(obj.get("justification", ""))
+        # Old shape: {"score": float, "justification": "..."}
+        if "score" in obj:
+            try:
+                return float(obj["score"]), justification, None
+            except (TypeError, ValueError):
+                pass
+        # New per-criterion shape: {"clarity": 4, "brevity": 5, ..., "justification": "..."}
+        per_criterion = {
+            k: float(v)
+            for k, v in obj.items()
+            if k != "justification" and isinstance(v, (int, float))
+        }
+        if per_criterion:
+            overall = sum(per_criterion.values()) / len(per_criterion)
+            return overall, justification, per_criterion
+        return None
+
     try:
         obj = json.loads(content)
-        return float(obj["score"]), str(obj.get("justification", ""))
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+        result = _try_parse(obj)
+        if result is not None:
+            return result
+    except (json.JSONDecodeError, TypeError):
         pass
+
     match = re.search(r"\{[^{}]*\}", content)
     if match:
         try:
             obj = json.loads(match.group(0))
-            return float(obj["score"]), str(obj.get("justification", ""))
-        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            result = _try_parse(obj)
+            if result is not None:
+                return result
+        except (json.JSONDecodeError, TypeError):
             pass
     return None
 
@@ -119,9 +177,10 @@ async def score_seat(
     trace_output: str,
     rubric,
     ideal_output: str | None,
+    calibration_set: list[dict] | None = None,
 ) -> SeatResult | None:
     system = _persona_system(seat.persona)
-    user = _build_judge_prompt(trace_input, trace_output, rubric, ideal_output)
+    user = _build_judge_prompt(trace_input, trace_output, rubric, ideal_output, calibration_set=calibration_set)
     chat = await client.chat(
         model=seat.model,
         messages=[
@@ -134,14 +193,17 @@ async def score_seat(
     parsed = _parse_seat_response(chat.content)
     if parsed is None:
         return None
-    score, justification = parsed
-    score = max(0.0, min(1.0, score))
+    score, justification, per_criterion = parsed
+    # Clamp old-style 0-1 scores; leave per-criterion (1-5) scores unclamped.
+    if per_criterion is None:
+        score = max(0.0, min(1.0, score))
     return SeatResult(
         seat=seat,
         score=score,
         justification=justification,
         tokens_in=chat.tokens_in,
         tokens_out=chat.tokens_out,
+        per_criterion=per_criterion,
     )
 
 
@@ -165,6 +227,7 @@ async def run_council(
     trace_output: str,
     rubric,
     ideal_output: str | None,
+    calibration_set: list[dict] | None = None,
 ) -> list[SeatResult]:
     sem = asyncio.Semaphore(config.concurrency)
 
@@ -177,6 +240,7 @@ async def run_council(
                     trace_output=trace_output,
                     rubric=rubric,
                     ideal_output=ideal_output,
+                    calibration_set=calibration_set,
                 )
             except Exception:
                 return None
@@ -232,7 +296,23 @@ def aggregate_council(results: list[SeatResult], *, n_intended: int) -> dict[str
         for r in sorted_by_dist[:3]
     ]
 
-    return {
+    # Compute per-criterion means when any seat has per-criterion data
+    agg_per_criterion: dict[str, float] = {}
+    pc_results = [r for r in results if r.per_criterion is not None]
+    if pc_results:
+        all_criteria: set[str] = set()
+        for r in pc_results:
+            all_criteria.update(r.per_criterion.keys())  # type: ignore[union-attr]
+        for criterion in all_criteria:
+            vals = [
+                r.per_criterion[criterion]
+                for r in pc_results
+                if r.per_criterion is not None and criterion in r.per_criterion
+            ]
+            if vals:
+                agg_per_criterion[criterion] = statistics.fmean(vals)
+
+    result_dict: dict[str, Any] = {
         "n_returned": len(results),
         "n_intended": n_intended,
         "mean": mean,
@@ -249,6 +329,9 @@ def aggregate_council(results: list[SeatResult], *, n_intended: int) -> dict[str
             for r in results
         ],
     }
+    if agg_per_criterion:
+        result_dict["per_criterion"] = agg_per_criterion
+    return result_dict
 
 
 # === CouncilEvaluator (T14) ===
@@ -276,7 +359,13 @@ class CouncilEvaluator:
     async def score(self, trace, rubric, ideal_output: str | None = None) -> EvaluatorResult:
         seats = assign_seats(self.config)
 
-        async def _score(*, seat, trace_input, trace_output, rubric, ideal_output):
+        # Pull calibration_set from trace metadata if available
+        calibration_set: list[dict] | None = None
+        meta = getattr(trace, "meta", None) or {}
+        if isinstance(meta, dict):
+            calibration_set = meta.get("calibration_set")
+
+        async def _score(*, seat, trace_input, trace_output, rubric, ideal_output, calibration_set=calibration_set):
             return await score_seat(
                 seat=seat,
                 client=self.client,
@@ -284,6 +373,7 @@ class CouncilEvaluator:
                 trace_output=trace_output,
                 rubric=rubric,
                 ideal_output=ideal_output,
+                calibration_set=calibration_set,
             )
 
         start = time.perf_counter()
@@ -296,6 +386,7 @@ class CouncilEvaluator:
                 trace_output=getattr(trace, "output", ""),
                 rubric=rubric,
                 ideal_output=ideal_output,
+                calibration_set=calibration_set,
             )
         except QuorumFailed as e:
             latency_ms = int((time.perf_counter() - start) * 1000)
@@ -311,7 +402,9 @@ class CouncilEvaluator:
         agg = aggregate_council(results, n_intended=len(seats))
 
         cost_usd = 0.0  # rough placeholder; refine in Plan B
-        per_criterion = {c.name: agg["mean"] for c in rubric.criteria}
+        # Use per-criterion means from aggregate when available; fall back to mean for each criterion
+        agg_pc = agg.get("per_criterion", {})
+        per_criterion = {c.name: agg_pc.get(c.name, agg["mean"]) for c in rubric.criteria}
 
         return EvaluatorResult(
             score=agg["mean"],
