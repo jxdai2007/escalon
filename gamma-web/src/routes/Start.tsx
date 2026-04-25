@@ -1,8 +1,10 @@
 import { useReducer } from "react";
 
 import Step0Picker from "../components/wizard/Step0Picker";
+import Step1Describe from "../components/wizard/Step1Describe";
 import {
   initialWizardState,
+  validateStep1,
   wizardReducer,
 } from "../components/wizard/wizard-state";
 
@@ -26,7 +28,17 @@ export default function Start() {
           onContinue={() => dispatch({ type: "GOTO_STEP", step: 1 })}
         />
       )}
-      {s.step === 1 && <PlaceholderStep title="step 1 — describe (next task)" />}
+      {s.step === 1 && (
+        <Step1Describe
+          description={s.description}
+          valuesText={s.values_text}
+          onDescription={(v) => dispatch({ type: "SET_DESCRIPTION", value: v })}
+          onValues={(v) => dispatch({ type: "SET_VALUES_TEXT", value: v })}
+          onContinue={() => dispatch({ type: "GOTO_STEP", step: 2 })}
+          onBack={() => dispatch({ type: "GOTO_STEP", step: 0 })}
+          canContinue={validateStep1(s).ok}
+        />
+      )}
       {s.step === 2 && <PlaceholderStep title="step 2 — examples (next task)" />}
       {s.step === 3 && <PlaceholderStep title="step 3 — calibrate (next task)" />}
       {s.step === 4 && <PlaceholderStep title="step 4 — confirm (next task)" />}
