@@ -37,6 +37,8 @@ class WizardSource(BaseModel):
     agent_id: str | None = None
     code: str | None = None
     description: str | None = None
+    block_prompt: str | None = None        # T1.1: pre-inferred or user-edited; if None, pipeline infers
+    model: str | None = None               # optional model override
 
 
 class WizardEvalSource(BaseModel):
@@ -51,6 +53,12 @@ class WizardBudget(BaseModel):
     parallel: int = 1
 
 
+class CalibrationItem(BaseModel):
+    input: str
+    output: str
+    scores: dict[str, float]
+
+
 class WizardLoopConfig(BaseModel):
     name: str
     agent_archetype: str
@@ -59,6 +67,12 @@ class WizardLoopConfig(BaseModel):
     eval_source: WizardEvalSource
     strategies: list[str] = Field(default_factory=list)
     budget: WizardBudget
+    style_examples: list[str] | None = None
+    bad_examples: list[str] | None = None
+    values_text: str | None = None
+    calibration_set: list[CalibrationItem] | None = None
+    rubric: dict | None = None
+    models: dict | None = None
 
 
 def _conn() -> sqlite3.Connection:
@@ -73,44 +87,84 @@ class CreateLoopResponse(BaseModel):
     loop_id: str
 
 
-def _resolve_loop_inputs(body: dict[str, Any]) -> tuple[str, str, str]:
+def _resolve_loop_inputs(body: dict[str, Any]) -> dict[str, Any]:
     """Accept either internal LoopConfig or WizardLoopConfig.
 
-    Returns (agent_id, mode, budget_json).
+    Returns a dict ready to pass to insert_loop as **kwargs (minus loop_id and continues_from_loop_id).
     """
     if isinstance(body.get("agent"), dict):
+        # Legacy internal LoopConfig — preserved for back-compat with old tests.
         cfg = LoopConfig.model_validate(body)
-        return cfg.agent.spec.agent_id, cfg.mode, cfg.budget.model_dump_json()
+        return {
+            "agent_id": cfg.agent.spec.agent_id,
+            "mode": cfg.mode,
+            "budget_json": cfg.budget.model_dump_json(),
+        }
 
-    if "source" in body and "budget" in body:
-        wcfg = WizardLoopConfig.model_validate(body)
-        if wcfg.source.kind == "reference" and wcfg.source.agent_id:
-            agent_id = wcfg.source.agent_id
-        else:
-            agent_id = wcfg.name or "custom"
-        budget = Budget(
-            max_iterations=wcfg.budget.max_iters,
-            max_cost_usd=wcfg.budget.usd_cap,
+    if "source" not in body or "budget" not in body:
+        raise HTTPException(
+            status_code=422,
+            detail="loop config must include either `agent` (internal) or `source`+`budget` (wizard)",
         )
-        return agent_id, "one_shot", budget.model_dump_json()
 
-    raise HTTPException(
-        status_code=422,
-        detail="loop config must include either `agent` (internal) or `source`+`budget` (wizard)",
+    wcfg = WizardLoopConfig.model_validate(body)
+    budget = Budget(
+        max_iterations=wcfg.budget.max_iters,
+        max_cost_usd=wcfg.budget.usd_cap,
     )
+
+    # Decide agent_id: reference loops preserve the legacy agent_id;
+    # describe/code loops always use the generic-solo runner key.
+    if wcfg.source.kind == "reference" and wcfg.source.agent_id:
+        agent_id = wcfg.source.agent_id
+        agent_spec_json = None  # legacy path — pipeline resolves spec at runtime
+    else:
+        agent_id = "solo_generic"
+        if wcfg.source.block_prompt:
+            from ..agents.generic_solo import build_generic_solo_spec, spec_to_dict
+            style = wcfg.style_examples or []
+            spec = build_generic_solo_spec(
+                task_description=wcfg.task_description,
+                block_prompt=wcfg.source.block_prompt,
+                model=wcfg.source.model,
+                style_examples=style,
+            )
+            agent_spec_json = json.dumps(spec_to_dict(spec))
+        else:
+            agent_spec_json = None  # pipeline infers at start (Task 10)
+
+    eval_batch_json = None
+    if wcfg.eval_source.kind == "manual" and wcfg.eval_source.rows:
+        eval_batch_json = json.dumps(wcfg.eval_source.rows)
+
+    return {
+        "agent_id": agent_id,
+        "mode": "one_shot",
+        "budget_json": budget.model_dump_json(),
+        "name": wcfg.name,
+        "task_description": wcfg.task_description,
+        "agent_spec_json": agent_spec_json,
+        "eval_batch_json": eval_batch_json,
+        "strategies_json": json.dumps(wcfg.strategies) if wcfg.strategies else None,
+        "rubric_json": json.dumps(wcfg.rubric) if wcfg.rubric else None,
+        "models_json": json.dumps(wcfg.models) if wcfg.models else None,
+        "style_examples_json": json.dumps(wcfg.style_examples) if wcfg.style_examples else None,
+        "bad_examples_json": json.dumps(wcfg.bad_examples) if wcfg.bad_examples else None,
+        "values_text": wcfg.values_text,
+        "calibration_set_json": (
+            json.dumps([c.model_dump() for c in wcfg.calibration_set])
+            if wcfg.calibration_set else None
+        ),
+    }
 
 
 @router.post("", response_model=CreateLoopResponse)
 async def create_loop(body: dict[str, Any] = Body(...)) -> CreateLoopResponse:
-    agent_id, mode, budget_json = _resolve_loop_inputs(body)
+    fields = _resolve_loop_inputs(body)
     loop_id = uuid4().hex
     conn = _conn()
     try:
-        insert_loop(
-            conn, loop_id=loop_id, agent_id=agent_id,
-            mode=mode, budget_json=budget_json,
-            continues_from_loop_id=None,
-        )
+        insert_loop(conn, loop_id=loop_id, continues_from_loop_id=None, **fields)
     finally:
         conn.close()
     return CreateLoopResponse(loop_id=loop_id)
