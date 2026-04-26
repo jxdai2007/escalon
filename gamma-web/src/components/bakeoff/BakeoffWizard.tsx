@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createBakeoff, useBakeoff, usePatchTasks, useRunBakeoff } from "../../lib/bakeoff";
 import { useOpenRouterModels } from "../../lib/openrouter";
-import { TaskReviewList } from "./TaskReviewList";
+import { TaskReviewList } from "../wizard/TaskReviewList";
 
 export function BakeoffWizard() {
   const navigate = useNavigate();
@@ -74,7 +74,7 @@ export function BakeoffWizard() {
               <TaskReviewList
                 bakeoffId={bakeoff.id}
                 tasks={bakeoff.tasks}
-                onUpdate={(updates) => patchTasks.mutate(updates)}
+                onUpdate={(updates: any) => patchTasks.mutate(updates)}
               />
               <button onClick={onCommitTasks}>Continue</button>
             </>

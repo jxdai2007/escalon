@@ -2,7 +2,7 @@ import React from "react";
 import { useCell, useBakeoff } from "../../lib/bakeoff";
 import { CouncilHistogram } from "../CouncilHistogram";
 
-export function BakeoffCellDetail({
+export function CellDetail({
   bakeoffId, taskId, model, onClose,
 }: { bakeoffId: string; taskId: string; model: string; onClose: () => void }) {
   const { data: cell, isLoading } = useCell(bakeoffId, taskId, model);

@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
 import type { BakeoffResult } from "../../lib/bakeoff";
 import { useBakeoff, useBakeoffMatrix } from "../../lib/bakeoff";
-import { BakeoffCellDetail } from "./BakeoffCellDetail";
+import { CellDetail } from "./CellDetail";
 
-export function BakeoffMatrix({ bakeoffId }: { bakeoffId: string }) {
+export function Matrix({ bakeoffId }: { bakeoffId: string }) {
   const { data: bakeoff } = useBakeoff(bakeoffId);
   const { data: results } = useBakeoffMatrix(bakeoffId);
   const [sortBy, setSortBy] = useState<"score" | "cost" | "ratio">("score");
@@ -87,7 +87,7 @@ export function BakeoffMatrix({ bakeoffId }: { bakeoffId: string }) {
       </table>
 
       {drill && (
-        <BakeoffCellDetail
+        <CellDetail
           bakeoffId={bakeoffId}
           taskId={drill.taskId}
           model={drill.model}
