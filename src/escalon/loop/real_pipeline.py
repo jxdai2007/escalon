@@ -25,6 +25,8 @@ Signature adaptations vs. task description:
 from __future__ import annotations
 
 import asyncio
+import json
+import sqlite3
 import os as _os
 from typing import Any
 
@@ -196,60 +198,101 @@ def build_real_pipeline(
                 root_cause=f"diagnose_unavailable: {e}",
             )
 
-    async def real_meta_select_fn(**kwargs: Any) -> StrategyPick | None:
+    async def real_meta_select_fn(**kwargs: Any) -> Any:
+        """Agentic selector — LLM tool-calling loop per iter (Spec §Q1-Q9)."""
         import logging
         try:
-            from ..introspect.selector import select_strategies
+            from ..introspect.agentic_selector import agentic_select_strategies
+            from ..loop.storage import upsert_loop_iteration
 
-            # Coerce arch: dict|None → ArchProfile
-            raw_arch = kwargs.get("arch")
-            if isinstance(raw_arch, ArchProfile):
-                arch_obj = raw_arch
-            elif isinstance(raw_arch, dict):
-                arch_obj = ArchProfile(**raw_arch)
-            else:
-                # Build minimal default from cached rubric / spec context
-                num_blocks = 1
-                if raw_arch is None:
-                    # Infer from any cached spec info
-                    pass
-                arch_obj = ArchProfile(archetype="solo", num_blocks=num_blocks)
+            # Build valid_block_ids from arch.num_blocks + "whole_agent"/"solo_block"
+            arch = kwargs.get("arch")
+            num_blocks = getattr(arch, "num_blocks", 1) if arch else 1
+            valid_block_ids: set[str] = {f"block_{i}" for i in range(num_blocks)}
+            valid_block_ids.add("whole_agent")
+            valid_block_ids.add("solo_block")
 
-            # Coerce rubric: dict|None → Rubric
-            raw_rubric = kwargs.get("rubric")
-            if isinstance(raw_rubric, Rubric):
-                rubric_obj = raw_rubric
-            elif isinstance(raw_rubric, dict) and raw_rubric.get("criteria"):
-                rubric_obj = Rubric(
-                    criteria=[
-                        RubricCriterion(**c) if isinstance(c, dict) else c
-                        for c in raw_rubric["criteria"]
-                    ]
-                )
-            else:
-                # Fall back to a cached rubric if available
-                cached = next(iter(_rubric_cache.values()), None)
-                if cached is not None and isinstance(cached, Rubric):
-                    rubric_obj = cached
-                elif cached is not None and hasattr(cached, "criteria"):
-                    rubric_obj = cached
-                else:
-                    rubric_obj = Rubric(criteria=[
-                        RubricCriterion(name="quality", description="Overall quality", weight=1.0)
-                    ])
+            # Build diagnosis summary text
+            diagnosis = kwargs.get("diagnosis")
+            diag_summary = "no diagnosis available"
+            if diagnosis is not None:
+                parts = [f"root_cause: {getattr(diagnosis, 'root_cause', '?')}"]
+                if getattr(diagnosis, "council_disagreement", None):
+                    parts.append(f"council: {diagnosis.council_disagreement.summary}")
+                if getattr(diagnosis, "block_blame", None):
+                    blamed = [b.block_id for b in diagnosis.block_blame[:3]]
+                    parts.append(f"top_blame: {blamed}")
+                diag_summary = "\n".join(parts)
 
-            response = await select_strategies(
-                arch_obj,
-                kwargs.get("diagnosis"),
-                rubric_obj,
-                _infer_task_properties(kwargs),
+            # Engine passes loop_id, iter_n, conn, emit via kwargs (added to call site)
+            loop_id: str = kwargs.get("loop_id") or "unknown"
+            iter_n: int = kwargs.get("iter_n", 0)
+            conn: sqlite3.Connection | None = kwargs.get("conn")
+            _emit_raw = kwargs.get("emit")
+            emit_fn = _emit_raw if callable(_emit_raw) else (lambda k, d: None)
+
+            result = await agentic_select_strategies(
+                loop_id=loop_id,
+                iter_n=iter_n,
+                conn=conn,
+                valid_block_ids=valid_block_ids,
+                diagnosis_summary=diag_summary,
+                emit=emit_fn,
                 client=client,
-                max_picks=1,
             )
-            picks = getattr(response, "picks", None) or []
-            return picks[0] if picks else None
+
+            # Persist telemetry via storage helper (best-effort)
+            if conn is not None:
+                try:
+                    upsert_loop_iteration(
+                        conn,
+                        loop_id=loop_id,
+                        iter_n=iter_n,
+                        iter_research_trace_json=json.dumps(result.research_trace),
+                        selector_steps_used=result.steps_used,
+                        selector_tools_called_json=json.dumps(result.tools_called),
+                    )
+                    conn.commit()
+                except Exception as tel_err:  # noqa: BLE001
+                    logging.debug("telemetry persist skipped: %s", tel_err)
+
+            # Convert result.picks (list of dicts) → list[StrategyPick]
+            # Engine only understands StrategyPick (.strategy, .target, .rationale,
+            # .expected_gain). Composed picks are flattened to their first atomic move.
+            engine_picks: list[StrategyPick] = []
+            for p in result.picks:
+                kind = p.get("kind", "atomic")
+                if kind == "atomic":
+                    engine_picks.append(StrategyPick(
+                        strategy=p.get("strategy", "prompt-rewrite"),
+                        target=p.get("target", "whole_agent"),
+                        rationale=p.get("rationale", ""),
+                        expected_gain=float(p.get("expected_gain", 0.0)),
+                        expected_cost=0,
+                    ))
+                elif kind == "composed":
+                    # Flatten composed pick: use first atomic move for strategy/target,
+                    # carry through rationale and expected_gain
+                    plan = p.get("plan") or []
+                    first = plan[0] if plan else {}
+                    engine_picks.append(StrategyPick(
+                        strategy=first.get("strategy", "prompt-rewrite"),
+                        target=first.get("target", "whole_agent"),
+                        rationale=p.get("rationale", p.get("name", "composed")),
+                        expected_gain=float(p.get("expected_gain", 0.0)),
+                        expected_cost=0,
+                    ))
+
+            if not engine_picks:
+                logging.warning(
+                    "agentic selector returned no picks (loop=%s iter=%d)", loop_id, iter_n
+                )
+                return None
+
+            return engine_picks
         except Exception as e:  # noqa: BLE001
-            logging.warning("meta-select failed: %s", e)
+            import logging as _log
+            _log.warning("agentic meta-select failed: %s", e)
             return None
 
     async def real_apply_strategy_fn(

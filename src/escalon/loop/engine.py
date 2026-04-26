@@ -525,6 +525,10 @@ async def run_loop(
             rubric=cfg.rubric,
             library=cfg.strategy_library,
             local_history=lineage.failures_for(parent_node),
+            loop_id=loop_id,
+            iter_n=state.iter_n,
+            conn=conn,
+            emit=emit.emit,
         )
         if result is None:
             state.plateau_counter += 1
