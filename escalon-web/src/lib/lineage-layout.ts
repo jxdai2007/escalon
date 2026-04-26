@@ -1,5 +1,31 @@
+// Pure layout primitives for the lineage tree viewer.
 // Compute lineage layout from {layer, parent_id} pairs.
 // Pure function — produces stable {x, y} per node id.
+
+export interface ScoreYMapOpts {
+  /** Y position assigned to the highest score in the input. */
+  topY: number;
+  /** Vertical gap (px) between adjacent unique scores. */
+  gap: number;
+}
+
+/**
+ * Map each unique score to a y-position, highest score at topY,
+ * descending by `gap` per rank. Ties (e.g. plateau where iter N+1
+ * scores identically to iter N) collapse to one y row — this is
+ * the plateau invariant.
+ */
+export function computeScoreYMap(
+  scores: number[],
+  opts: ScoreYMapOpts,
+): Record<number, number> {
+  const unique = Array.from(new Set(scores)).sort((a, b) => b - a);
+  const map: Record<number, number> = {};
+  unique.forEach((s, i) => {
+    map[s] = opts.topY + i * opts.gap;
+  });
+  return map;
+}
 
 import type { LineageNode } from "@/lib/types";
 
