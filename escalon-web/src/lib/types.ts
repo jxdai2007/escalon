@@ -499,6 +499,15 @@ export interface LoopMetrics {
   score_ci_low: number;
   score_ci_high: number;
   score_std: number;
+  // NEW (Tango)
+  baseline_score?: number;
+  best_score?: number;
+  score_delta?: number;
+  n_variants?: number;
+  n_iters?: number;
+  selector_steps_total?: number;
+  selector_tools_called?: Record<string, number>;
+  compositions_discovered?: number;
 }
 
 export interface BakeoffResultV2 extends BakeoffResultRow {

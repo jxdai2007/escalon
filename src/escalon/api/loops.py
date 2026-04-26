@@ -291,44 +291,125 @@ async def get_tree(loop_id: str) -> dict:
 
 @router.get("/{loop_id}/metrics")
 async def get_metrics(loop_id: str) -> dict:
-    """Return metric atoms for the baseline (L0) node of a loop."""
+    """Return aggregated metrics for a loop — SUMs across all lineage variants
+    and surfaces agentic-selector telemetry (Tango fix)."""
+    import json as _json
     conn = _conn()
     try:
-        # Verify loop exists
-        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
-        if row is None:
+        loop_row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if loop_row is None:
             raise HTTPException(status_code=404, detail="loop not found")
+
+        # Aggregate across ALL lineage nodes
+        agg = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(tokens_in_total), 0)        AS tokens_in_total,
+                COALESCE(SUM(tokens_out_total), 0)       AS tokens_out_total,
+                COALESCE(SUM(reasoning_tokens_total), 0) AS reasoning_tokens_total,
+                COALESCE(SUM(cost_usd), 0.0)             AS cost_usd,
+                COUNT(*)                                  AS n_variants
+            FROM lineage_nodes
+            WHERE loop_id = ?
+            """,
+            (loop_id,),
+        ).fetchone()
+
+        # Latency percentiles — pull all p50/p95 sample values, compute mean across variants
+        lat_rows = conn.execute(
+            "SELECT latency_ms_p50, latency_ms_p95 FROM lineage_nodes "
+            "WHERE loop_id = ? AND latency_ms_p50 IS NOT NULL",
+            (loop_id,),
+        ).fetchall()
+        if lat_rows:
+            avg_p50 = sum(r["latency_ms_p50"] for r in lat_rows) // max(len(lat_rows), 1)
+            avg_p95 = sum(r["latency_ms_p95"] or 0 for r in lat_rows) // max(len(lat_rows), 1)
+        else:
+            avg_p50 = avg_p95 = 0
+
+        # Score CI — read from baseline node (existing behavior; the score_std/CI is
+        # specifically about baseline noise, not aggregate)
         node = get_baseline_node(conn, loop_id=loop_id)
-        if node is None:
-            return {
-                "loop_id": loop_id,
-                "tokens_in_total": 0,
-                "tokens_out_total": 0,
-                "reasoning_tokens_total": 0,
-                "cost_usd": 0.0,
-                "latency_ms_p50": 0,
-                "latency_ms_p95": 0,
-                "turns_avg": 0.0,
-                "tool_turns_avg": 0.0,
-                "n_samples": 0,
-                "score_ci_low": 0.0,
-                "score_ci_high": 0.0,
-                "score_std": 0.0,
-            }
+        if node is not None:
+            n_samples = node["n_samples"] or 0
+            score_ci_low = node["score_ci_low"] or 0.0
+            score_ci_high = node["score_ci_high"] or 0.0
+            score_std = node["score_std"] or 0.0
+            turns_avg = node["turns_avg"] or 0.0
+            tool_turns_avg = node["tool_turns_avg"] or 0.0
+        else:
+            n_samples = score_ci_low = score_ci_high = score_std = 0
+            turns_avg = tool_turns_avg = 0.0
+
+        # Best score across all variants (for delta vs baseline)
+        best_row = conn.execute(
+            "SELECT MAX(score) AS best, COUNT(*) AS n FROM lineage_nodes WHERE loop_id = ?",
+            (loop_id,),
+        ).fetchone()
+        best_score = best_row["best"] if best_row and best_row["best"] is not None else 0.0
+
+        # Baseline score (root node)
+        baseline_row = conn.execute(
+            "SELECT score FROM lineage_nodes WHERE loop_id = ? AND parent_id IS NULL LIMIT 1",
+            (loop_id,),
+        ).fetchone()
+        baseline_score = baseline_row["score"] if baseline_row else 0.0
+
+        # Selector telemetry from loop_iterations (Foxtrot's table)
+        selector_rows = conn.execute(
+            "SELECT iter_n, selector_steps_used, selector_tools_called_json "
+            "FROM loop_iterations WHERE loop_id = ? ORDER BY iter_n",
+            (loop_id,),
+        ).fetchall()
+        total_selector_steps = sum((r["selector_steps_used"] or 0) for r in selector_rows)
+        merged_tools: dict[str, int] = {}
+        for r in selector_rows:
+            if not r["selector_tools_called_json"]:
+                continue
+            try:
+                d = _json.loads(r["selector_tools_called_json"])
+                for k, v in d.items():
+                    merged_tools[k] = merged_tools.get(k, 0) + int(v)
+            except Exception:
+                pass
+
+        # Compositions discovered (proposal_library)
+        comp_row = conn.execute(
+            "SELECT COUNT(*) AS n FROM proposal_library WHERE loop_id = ?",
+            (loop_id,),
+        ).fetchone()
+        compositions_discovered = comp_row["n"] if comp_row else 0
+
+        # Iter count
+        iters_row = conn.execute(
+            "SELECT COUNT(*) AS n FROM loop_iterations WHERE loop_id = ?",
+            (loop_id,),
+        ).fetchone()
+        n_iters = iters_row["n"] if iters_row else 0
+
         return {
             "loop_id": loop_id,
-            "tokens_in_total": node["tokens_in_total"] or 0,
-            "tokens_out_total": node["tokens_out_total"] or 0,
-            "reasoning_tokens_total": node["reasoning_tokens_total"] or 0,
-            "cost_usd": node["cost_usd"] or 0.0,
-            "latency_ms_p50": node["latency_ms_p50"] or 0,
-            "latency_ms_p95": node["latency_ms_p95"] or 0,
-            "turns_avg": node["turns_avg"] or 0.0,
-            "tool_turns_avg": node["tool_turns_avg"] or 0.0,
-            "n_samples": node["n_samples"] or 0,
-            "score_ci_low": node["score_ci_low"] or 0.0,
-            "score_ci_high": node["score_ci_high"] or 0.0,
-            "score_std": node["score_std"] or 0.0,
+            "tokens_in_total": agg["tokens_in_total"],
+            "tokens_out_total": agg["tokens_out_total"],
+            "reasoning_tokens_total": agg["reasoning_tokens_total"],
+            "cost_usd": float(agg["cost_usd"]),
+            "latency_ms_p50": int(avg_p50),
+            "latency_ms_p95": int(avg_p95),
+            "turns_avg": turns_avg,
+            "tool_turns_avg": tool_turns_avg,
+            "n_samples": n_samples,
+            "score_ci_low": score_ci_low,
+            "score_ci_high": score_ci_high,
+            "score_std": score_std,
+            # NEW (Tango)
+            "baseline_score": float(baseline_score),
+            "best_score": float(best_score),
+            "score_delta": float(best_score - baseline_score),
+            "n_variants": agg["n_variants"],
+            "n_iters": n_iters,
+            "selector_steps_total": total_selector_steps,
+            "selector_tools_called": merged_tools,
+            "compositions_discovered": compositions_discovered,
         }
     finally:
         conn.close()
