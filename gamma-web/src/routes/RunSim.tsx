@@ -32,6 +32,7 @@ export default function RunSimPage() {
   const [speed, setSpeed] = useState(0.3);
   const sim = useSimulation(agent, picks, { speed });
   const streamRef = useRef<HTMLDivElement>(null);
+  const pipelineRailRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (streamRef.current) streamRef.current.scrollTop = streamRef.current.scrollHeight;
@@ -42,6 +43,29 @@ export default function RunSimPage() {
     sim.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentId]);
+
+  // Cmd+Enter / Ctrl+Enter to run when idle
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !sim.running && !sim.done) {
+        sim.start();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sim.running, sim.done, sim.start]);
+
+  // Auto-scroll pipeline rail to keep active step centered
+  useEffect(() => {
+    const rail = pipelineRailRef.current;
+    if (!rail) return;
+    const active = rail.querySelector(".pipeline-step.running") as HTMLElement | null;
+    if (!active) return;
+    const railRect = rail.getBoundingClientRect();
+    const stepRect = active.getBoundingClientRect();
+    const stepCenter = stepRect.left + stepRect.width / 2 - railRect.left + rail.scrollLeft;
+    rail.scrollTo({ left: Math.max(0, stepCenter - rail.clientWidth / 2), behavior: "smooth" });
+  }, [sim.steps]);
 
   const baseline = sim.events.filter((e) => e.kind === "sample_evaluated") as Extract<StampedSimEvent, { kind: "sample_evaluated" }>[];
   const judgeVotes = sim.events.filter((e) => e.kind === "judge_vote") as Extract<StampedSimEvent, { kind: "judge_vote" }>[];
@@ -82,42 +106,41 @@ export default function RunSimPage() {
     <main className="main">
       <AppHeader crumbs={["workspace", "run sim", agent.name]} />
 
-      <div className="sim-topbar">
-        <div className="sim-agent-picker">
-          {Object.values(REFERENCE_AGENTS).map((a) => (
-            <button
-              key={a.id}
-              className={`sim-agent-btn ${a.id === agentId ? "active" : ""}`}
-              onClick={() => !sim.running && navigate(`/sim/${a.id}`)}
-              disabled={sim.running}
-            >
-              <div className="archetype-glyph">
-                {a.archetype === "solo" ? "○" : a.archetype === "multi-agent" ? "⊞" : "⌬"}
-              </div>
-              <div>
-                <div className="sim-agent-name">{a.name}</div>
-                <div className="sim-agent-meta">
-                  {a.archetype} · {a.arch_profile.num_blocks} block{a.arch_profile.num_blocks > 1 ? "s" : ""}
-                  {a.arch_profile.num_tools ? ` · ${a.arch_profile.num_tools} tools` : ""}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-
+      <div className="agent-strip">
+        <span className="as-label">agent</span>
+        {Object.values(REFERENCE_AGENTS).map((a) => (
+          <button
+            key={a.id}
+            className={`as-chip ${a.id === agentId ? "active" : ""}`}
+            onClick={() => !sim.running && navigate(`/sim/${a.id}`)}
+            disabled={sim.running}
+            title={`${a.archetype} · ${a.arch_profile.num_blocks} block${a.arch_profile.num_blocks > 1 ? "s" : ""}${a.arch_profile.num_tools ? ` · ${a.arch_profile.num_tools} tools` : ""}`}
+          >
+            <span className="as-chip__glyph">
+              {a.archetype === "solo" ? "○" : a.archetype === "multi-agent" ? "⊞" : "⌬"}
+            </span>
+            <span className="as-chip__name">{a.name}</span>
+          </button>
+        ))}
+        <span className="as-meta">
+          {agent.archetype} · {agent.arch_profile.num_blocks} block{agent.arch_profile.num_blocks > 1 ? "s" : ""}
+          {agent.arch_profile.num_tools ? ` · ${agent.arch_profile.num_tools} tools` : ""}
+        </span>
+        <span style={{ flex: 1 }} />
+        <span className="as-meta">speed</span>
+        <select
+          className="select-lab as-select"
+          value={speed}
+          onChange={(e) => setSpeed(+e.target.value)}
+          disabled={sim.running}
+        >
+          <option value="0.3">3× fast</option>
+          <option value="0.6">2×</option>
+          <option value="1">1× realtime</option>
+        </select>
         <div className="sim-controls">
-          <label className="sim-speed">
-            <span>speed</span>
-            <select value={speed} onChange={(e) => setSpeed(+e.target.value)} disabled={sim.running}>
-              <option value="0.3">3× fast</option>
-              <option value="0.6">2×</option>
-              <option value="1">1× realtime</option>
-            </select>
-          </label>
           {!sim.running && !sim.done && (
-            <button className="btn-primary lg" onClick={sim.start}>
-              <span>▶ run optimization</span>
-            </button>
+            <button className="btn-primary lg" onClick={sim.start}>▶ RUN</button>
           )}
           {sim.running && (
             <button className="btn-ghost lg" onClick={sim.stop}>■ stop</button>
@@ -128,28 +151,45 @@ export default function RunSimPage() {
         </div>
       </div>
 
-      <div className="pipeline-rail">
-        {PIPELINE_STEPS.map((s, i) => {
-          const status = sim.steps[s.id];
-          return (
-            <div key={s.id} style={{ display: "contents" }}>
-              <div className={`pipeline-step ${status || "pending"}`}>
-                <div className="num">{i + 1}</div>
-                <div className="lbl">
-                  <div className="name">{s.label}</div>
-                  <div className="desc">{s.desc}</div>
+      {(() => {
+        const currentStep = PIPELINE_STEPS.find((s) => sim.steps[s.id] === "running");
+        const bannerLabel = currentStep ? currentStep.label : sim.done ? "done" : "ready";
+        const bannerMeta = currentStep ? currentStep.desc : sim.done ? "optimization complete" : "awaiting run";
+        return (
+          <div className="sim-stage-banner">
+            <span className="sim-stage-banner__step">{bannerLabel}</span>
+            <span className="sim-stage-banner__meta">{bannerMeta}</span>
+          </div>
+        );
+      })()}
+
+      <div className="pipeline-rail-wrap">
+        <div className="pipeline-rail" ref={pipelineRailRef}>
+          {PIPELINE_STEPS.map((s, i) => {
+            const status = sim.steps[s.id];
+            return (
+              <div key={s.id} style={{ display: "contents" }}>
+                <div className={`pipeline-step ${status || "pending"}`}>
+                  <div className="num">{i + 1}</div>
+                  <div className="lbl">
+                    <div className="name">{s.label}</div>
+                    <div className="desc">{s.desc}</div>
+                  </div>
+                  {status === "running" && <span className="spinner-dot" />}
+                  {status === "done" && <span className="check">✓</span>}
                 </div>
-                {status === "running" && <span className="spinner-dot" />}
-                {status === "done" && <span className="check">✓</span>}
+                {i < PIPELINE_STEPS.length - 1 && <div className={`pipeline-link ${status === "done" ? "done" : ""}`} />}
               </div>
-              {i < PIPELINE_STEPS.length - 1 && <div className={`pipeline-link ${status === "done" ? "done" : ""}`} />}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        <div className="pipeline-fade-right" />
+        <div className="pipeline-scroll-hint">→</div>
       </div>
 
-      <div className="sim-grid">
-        <div className="sim-col">
+      <div className="sim-bento">
+        {/* Column 1 — agent context */}
+        <div className="sim-bento-col">
           <SimPanel title="agent profile" kicker="introspect">
             <ArchProfileBlock agent={agent} />
           </SimPanel>
@@ -163,74 +203,117 @@ export default function RunSimPage() {
               <BaselineSample key={i} ev={ev} />
             ))}
           </SimPanel>
-
-          {failureModes.length > 0 && (
-            <SimPanel title="diagnosis" kicker={agent.diagnosis.root_cause}>
-              {failureModes.map((ev, i) => <FailureModeRow key={i} fm={ev.fm} />)}
-              <div className="block-blame">
-                <div className="bb-label">block blame:</div>
-                {agent.diagnosis.block_blame.map((bb) => (
-                  <div key={bb.block_id} className="bb-row">
-                    <span className="bb-name">{bb.block_id}</span>
-                    <div className="bb-bar"><div className="bb-fill" style={{ width: `${bb.rank_share * 100}%` }} /></div>
-                    <span className="bb-pct">{(bb.rank_share * 100).toFixed(0)}%</span>
-                  </div>
-                ))}
-              </div>
-            </SimPanel>
-          )}
-
-          {selectorChecks.length > 0 && (
-            <SimPanel title="★ meta-selector" kicker={`task props: ${[...infer_task_properties(agent)].join(", ") || "—"}`}>
-              {selectorChecks.map((ev, i) => (
-                <div key={i} className={`selector-row ${ev.allowed ? "ok" : "veto"}`}>
-                  <span className="sym">{ev.allowed ? "✓" : "✗"}</span>
-                  <span className="strat">{ev.strategy}</span>
-                  <span className="reason">{ev.allowed ? "ok" : `vetoed · ${ev.tag}`}</span>
-                </div>
-              ))}
-              {selectorReasoning && (
-                <div className="selector-reasoning">
-                  <div className="sr-eyebrow">selector reasoning</div>
-                  <p>{selectorReasoning.text}</p>
-                </div>
-              )}
-              {strategiesPicked.length > 0 && (
-                <div className="picks-final">
-                  {strategiesPicked.map((ev, i) => (
-                    <div key={i} className="pick-card">
-                      <div className="row">
-                        <span className="glyph">{STRATEGY_CATALOG[ev.pick.strategy]?.glyph || "•"}</span>
-                        <span className="name">{ev.pick.strategy}</span>
-                        <span className="arrow">→</span>
-                        <span className="target">{ev.pick.target}</span>
-                      </div>
-                      <div className="rationale">{ev.pick.rationale}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SimPanel>
-          )}
         </div>
 
-        <div className="sim-col">
-          <SimPanel title="event stream" kicker={`${sim.events.length} events`} fill>
+        {/* Column 2 — live feed + reasoning (event stream above diagnosis) */}
+        <div className="sim-bento-col">
+          <SimPanel title="event stream" kicker={`${sim.events.length} events`}>
             <div className="event-stream" ref={streamRef}>
               {sim.events.map((ev, i) => <EventRow key={i} ev={ev} />)}
               {sim.running && <div className="event-row live"><span className="dot" />live</div>}
               {sim.events.length === 0 && (
                 <div className="empty-stream">
                   <div className="big-glyph">▶</div>
-                  <div>press <span className="kbd-inline">run optimization</span> to start the simulation</div>
-                  <div className="muted">9 steps · ~{Math.round(45 * speed)}s · streams real SSE-style events</div>
+                  <div>press <span className="kbd-inline">run optimization</span> to start</div>
+                  <div className="muted">9 steps · ~{Math.round(45 * speed)}s · cmd+enter to run</div>
                 </div>
               )}
             </div>
           </SimPanel>
+
+          {/* Diagnosis — single slot, branches between ghost (pre-run) and real */}
+          <SimPanel
+            title="diagnosis"
+            kicker={failureModes.length > 0 ? agent.diagnosis.root_cause : "ghost preview · awaiting run"}
+          >
+            {failureModes.length > 0 ? (
+              <>
+                {failureModes.map((ev, i) => <FailureModeRow key={i} fm={ev.fm} />)}
+                <div className="block-blame">
+                  <div className="bb-label">block blame:</div>
+                  {agent.diagnosis.block_blame.map((bb) => (
+                    <div key={bb.block_id} className="bb-row">
+                      <span className="bb-name">{bb.block_id}</span>
+                      <div className="bb-bar"><div className="bb-fill" style={{ width: `${bb.rank_share * 100}%` }} /></div>
+                      <span className="bb-pct">{(bb.rank_share * 100).toFixed(0)}%</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="ghost-preview">
+                {[1, 2].map((i) => (
+                  <div key={i} className="ghost-fm-row">
+                    <span className="ghost-fm-name">RF-?? failure mode</span>
+                    <span className="ghost-fm-sev">—</span>
+                  </div>
+                ))}
+                <div className="ghost-block-blame">
+                  <div className="ghost-bb-label">block blame · pending</div>
+                  {agent.blocks.map((b) => (
+                    <div key={b} className="ghost-bb-row">
+                      <span className="ghost-bb-name">{b}</span>
+                      <div className="ghost-bb-bar"><div className="ghost-bb-fill" /></div>
+                      <span className="ghost-bb-pct">—</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </SimPanel>
+
+          {/* Meta-selector — single slot, branches ghost vs real */}
+          <SimPanel
+            title="★ meta-selector"
+            kicker={selectorChecks.length > 0 ? `task props: ${[...infer_task_properties(agent)].join(", ") || "—"}` : "ghost · awaiting task analysis"}
+          >
+            {selectorChecks.length > 0 ? (
+              <>
+                {selectorChecks.map((ev, i) => (
+                  <div key={i} className={`selector-row ${ev.allowed ? "ok" : "veto"}`}>
+                    <span className="sym">{ev.allowed ? "✓" : "✗"}</span>
+                    <span className="strat">{ev.strategy}</span>
+                    <span className="reason">{ev.allowed ? "ok" : `vetoed · ${ev.tag}`}</span>
+                  </div>
+                ))}
+                {selectorReasoning && (
+                  <div className="selector-reasoning">
+                    <div className="sr-eyebrow">selector reasoning</div>
+                    <p>{selectorReasoning.text}</p>
+                  </div>
+                )}
+                {strategiesPicked.length > 0 && (
+                  <div className="picks-final">
+                    {strategiesPicked.map((ev, i) => (
+                      <div key={i} className="pick-card">
+                        <div className="row">
+                          <span className="glyph">{STRATEGY_CATALOG[ev.pick.strategy]?.glyph || "•"}</span>
+                          <span className="name">{ev.pick.strategy}</span>
+                          <span className="arrow">→</span>
+                          <span className="target">{ev.pick.target}</span>
+                        </div>
+                        <div className="rationale">{ev.pick.rationale}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="ghost-preview">
+                {["prompt-rewrite", "critic-insert", "self-consistency", "self-refine", "context-compress"].map((s) => (
+                  <div key={s} className="ghost-selector-row">
+                    <span className="ghost-sym">?</span>
+                    <span className="ghost-strat">{s}</span>
+                    <span className="ghost-reason">unevaluated</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SimPanel>
         </div>
 
-        <div className="sim-col">
+        {/* Column 3 — judges, cost, results */}
+        <div className="sim-bento-col">
           <SimPanel title="judge panel" kicker="JAF · 3 families">
             <div className="judge-list">
               {JUDGE_PANEL.map((j) => (
@@ -255,12 +338,27 @@ export default function RunSimPage() {
             </div>
           </SimPanel>
 
-          {Object.keys(variantsByStrat).length > 0 && (
+          {Object.keys(variantsByStrat).length > 0 ? (
             <SimPanel title="variant tournament" kicker={`${Object.keys(variantsByStrat).length} variants`}>
               {Object.values(variantsByStrat).map((v) => (
                 <VariantRow key={v.name} v={v} baseline={agent.baseline_score} />
               ))}
             </SimPanel>
+          ) : (
+            !sim.running && !sim.done && (
+              <SimPanel title="variant tournament" kicker="ghost · 3 slots">
+                <div className="ghost-preview">
+                  {[1, 2, 3].map((n) => (
+                    <div key={n} className="ghost-variant-row">
+                      <span className="ghost-variant-name">v{n}</span>
+                      <span className="ghost-variant-strat">strategy → target</span>
+                      <span className="ghost-variant-score">score —</span>
+                      <span className="ghost-variant-delta">δ —</span>
+                    </div>
+                  ))}
+                </div>
+              </SimPanel>
+            )
           )}
 
           {(winner || noImp) && (
@@ -300,14 +398,33 @@ export default function RunSimPage() {
 
 // helpers ─────────────────────────────────────────────────────────────
 
-function SimPanel({ title, kicker, children, fill }: { title: string; kicker?: string; children: React.ReactNode; fill?: boolean }) {
+function SimPanel({
+  title,
+  kicker,
+  children,
+  fill,
+  defaultOpen = true,
+}: {
+  title: string;
+  kicker?: string;
+  children: React.ReactNode;
+  fill?: boolean;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className={`sim-panel${fill ? " fill" : ""}`}>
-      <div className="sim-panel-head">
+    <section className={`sim-panel${fill ? " fill" : ""}${open ? "" : " collapsed"}`}>
+      <button
+        type="button"
+        className="sim-panel-head"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
+        <span className={`sim-panel-chevron ${open ? "open" : "closed"}`} aria-hidden>▸</span>
         <span className="sim-panel-title">{title}</span>
         {kicker && <span className="sim-panel-kicker">{kicker}</span>}
-      </div>
-      <div className="sim-panel-body">{children}</div>
+      </button>
+      {open && <div className="sim-panel-body">{children}</div>}
     </section>
   );
 }
