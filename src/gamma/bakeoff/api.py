@@ -9,6 +9,7 @@ from gamma.bakeoff.config import (
     Bakeoff, BakeoffTask, BakeoffCreateRequest,
 )
 from gamma.bakeoff.explorer import explore_repo
+from gamma.bakeoff.intent_expander import expand_intent_to_tasks
 from gamma.bakeoff.proposer import propose_tasks
 from gamma.bakeoff.storage import BakeoffStorage
 from gamma.eval.openrouter_client import OpenRouterClient
@@ -59,24 +60,70 @@ async def _propose_in_background(bakeoff_id: str, repo_url: str | None, repo_pat
         storage.update_bakeoff_status(bakeoff_id, status="error", error=str(e)[:500])
 
 
+async def _expand_intent_in_background(
+    bakeoff_id: str, description: str, values_text: str | None, max_tasks: int,
+) -> None:
+    """Background task: expand intent → tasks via LLM, persist, mark ready."""
+    storage = get_storage()
+    try:
+        client = OpenRouterClient()
+        tasks = await expand_intent_to_tasks(
+            description=description,
+            values_text=values_text,
+            n=max_tasks,
+            client=client,
+        )
+        storage.insert_tasks(bakeoff_id, tasks)
+        storage.update_bakeoff_status(bakeoff_id, status="ready")
+    except Exception as e:  # noqa: BLE001
+        storage.update_bakeoff_status(bakeoff_id, status="error", error=str(e)[:500])
+
+
 @router.post("", status_code=201)
 async def create_bakeoff(req: BakeoffCreateRequest, background_tasks: BackgroundTasks):
-    if not req.repo_url and not req.repo_path:
-        raise HTTPException(status_code=400, detail="repo_url or repo_path required")
+    """POST /api/bakeoffs — create a bake-off from one of three sources.
 
+    Spec §4.12. Validation of source-specific fields happens in
+    BakeoffCreateRequest.model_validator (see config.py).
+    """
     storage = get_storage()
     bakeoff_id = f"bakeoff-{uuid.uuid4().hex[:12]}"
-    bakeoff = Bakeoff(
-        id=bakeoff_id, repo_url=req.repo_url, repo_path=req.repo_path,
-        models=req.models, evaluator=req.evaluator, status="proposing",
-    )
-    storage.insert_bakeoff(bakeoff)
 
-    background_tasks.add_task(
-        _propose_in_background, bakeoff_id, req.repo_url, req.repo_path, req.max_tasks,
-    )
+    if req.source == "codebase":
+        bakeoff = Bakeoff(
+            id=bakeoff_id, repo_url=req.repo_url, repo_path=req.repo_path,
+            models=req.models, evaluator=req.evaluator, status="proposing",
+        )
+        storage.insert_bakeoff(bakeoff)
+        background_tasks.add_task(
+            _propose_in_background, bakeoff_id, req.repo_url, req.repo_path, req.max_tasks,
+        )
+        return {"id": bakeoff_id, "status": "proposing"}
 
-    return {"id": bakeoff_id, "status": "proposing"}
+    if req.source == "task_list":
+        # User supplied tasks directly. Persist and mark ready synchronously.
+        bakeoff = Bakeoff(
+            id=bakeoff_id, repo_url=None, repo_path=None,
+            models=req.models, evaluator=req.evaluator, status="ready",
+        )
+        storage.insert_bakeoff(bakeoff)
+        storage.insert_tasks(bakeoff_id, req.tasks or [])
+        return {"id": bakeoff_id, "status": "ready"}
+
+    if req.source == "intent":
+        bakeoff = Bakeoff(
+            id=bakeoff_id, repo_url=None, repo_path=None,
+            models=req.models, evaluator=req.evaluator, status="proposing",
+        )
+        storage.insert_bakeoff(bakeoff)
+        background_tasks.add_task(
+            _expand_intent_in_background, bakeoff_id,
+            req.description or "", req.values_text, req.max_tasks,
+        )
+        return {"id": bakeoff_id, "status": "proposing"}
+
+    # Should be unreachable — validator constrains source to the literal union.
+    raise HTTPException(status_code=400, detail=f"unknown source: {req.source}")
 
 
 @router.get("/{bakeoff_id}")

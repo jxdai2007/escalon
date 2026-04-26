@@ -8,6 +8,10 @@ from fastapi import APIRouter, Body
 from pydantic import BaseModel, Field
 
 from ..intake.spec_inference import infer_spec_and_rubric
+from gamma.bakeoff.intent_expander import (
+    DEFAULT_N_TASKS,
+    expand_intent_to_tasks,
+)
 
 router = APIRouter(prefix="/api/intake", tags=["intake"])
 
@@ -40,3 +44,29 @@ async def post_infer(req: InferRequest = Body(...)) -> InferResponse:
         calibration_seed_intermediates=payload.calibration_seed_intermediates,
         warnings=payload.warnings,
     )
+
+
+class ExpandTasksRequest(BaseModel):
+    description: str = Field(..., description="user's free-text description")
+    values_text: str | None = Field(None, description="optional V-A values")
+    n: int | None = Field(None, description="task count; defaults to expander DEFAULT_N_TASKS")
+
+
+class ExpandTasksResponse(BaseModel):
+    tasks: list[dict]  # serialized BakeoffTask via .model_dump()
+
+
+@router.post("/expand-tasks", response_model=ExpandTasksResponse)
+async def post_expand_tasks(req: ExpandTasksRequest = Body(...)) -> ExpandTasksResponse:
+    """Transient task expansion — does NOT persist a bake-off.
+
+    Used by the T1.2 (intent, compare) wizard preview to surface LLM-proposed
+    tasks the user can accept/reject before the final bake-off submission.
+    """
+    n = req.n if req.n is not None else DEFAULT_N_TASKS
+    tasks = await expand_intent_to_tasks(
+        description=req.description,
+        values_text=req.values_text,
+        n=n,
+    )
+    return ExpandTasksResponse(tasks=[t.model_dump() for t in tasks])
