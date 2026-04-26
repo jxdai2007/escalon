@@ -63,48 +63,54 @@ export default function Step1Agent({ onChange }: Props) {
   return (
     <>
       {/* Rubric preset picker */}
-      <div className="rubric-preset-picker" style={{ marginTop: 16 }}>
-        <strong>Rubric</strong>
-        <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-            <input
-              type="radio"
-              name="rubric-mode"
-              checked={rubricMode === "auto"}
-              onChange={() => setRubricMode("auto")}
-            />
-            Auto-generate from task description
-          </label>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-            <input
-              type="radio"
-              name="rubric-mode"
-              checked={rubricMode === "6dim"}
-              onChange={() => setRubricMode("6dim")}
-            />
-            6-dim preset (Impact / Depth / Usability / Creativity / Demo / Feasibility)
-          </label>
+      <div className="field">
+        <div className="field-label">rubric</div>
+        <div className="radio-grid radio-grid--2">
+          <div
+            className={`radio-card ${rubricMode === "auto" ? "selected" : ""}`}
+            onClick={() => setRubricMode("auto")}
+          >
+            <div className="top">
+              <div className="icon">A</div>
+              {rubricMode === "auto" && <span style={{ color: "var(--color-accent)", fontSize: 14 }}>✓</span>}
+            </div>
+            <div className="name">auto-generate</div>
+            <div className="desc">derived from task description, cached per agent</div>
+          </div>
+          <div
+            className={`radio-card ${rubricMode === "6dim" ? "selected" : ""}`}
+            onClick={() => setRubricMode("6dim")}
+          >
+            <div className="top">
+              <div className="icon">6</div>
+              {rubricMode === "6dim" && <span style={{ color: "var(--color-accent)", fontSize: 14 }}>✓</span>}
+            </div>
+            <div className="name">6-dim preset</div>
+            <div className="desc">impact, depth, usability, creativity, demo, feasibility</div>
+          </div>
         </div>
       </div>
 
       {/* Per-role model picker */}
-      <div className="model-picker" style={{ marginTop: 16, display: "grid", gap: 8 }}>
-        <strong>Models</strong>
-        {(["executor", "judge", "mutator"] as const).map((role) => (
-          <div key={role} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <label style={{ minWidth: 80 }}>{role}</label>
-            <select
-              value={models[role]}
-              disabled={catalogLoading}
-              onChange={(e) => setModels((m) => ({ ...m, [role]: e.target.value }))}
-              style={{ flex: 1 }}
-            >
-              {(catalog ?? []).map((m) => (
-                <option key={m.id} value={m.id}>{m.id}</option>
-              ))}
-            </select>
-          </div>
-        ))}
+      <div className="field">
+        <div className="field-label">models</div>
+        <div className="model-grid">
+          {(["executor", "judge", "mutator"] as const).map((role) => (
+            <div key={role} className="model-row">
+              <span className="model-role">{role}</span>
+              <select
+                className="select-lab"
+                value={models[role]}
+                disabled={catalogLoading}
+                onChange={(e) => setModels((m) => ({ ...m, [role]: e.target.value }))}
+              >
+                {(catalog ?? []).map((m) => (
+                  <option key={m.id} value={m.id}>{m.id}</option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
       </div>
     </>
   );

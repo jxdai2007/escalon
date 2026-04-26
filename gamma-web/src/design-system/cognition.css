@@ -725,6 +725,54 @@ body {
   color: var(--color-accent);
   background: rgba(110,136,232,0.10);
 }
+.radio-grid--2 { grid-template-columns: repeat(2, 1fr); }
+
+/* model picker — per-role select rows */
+.model-grid {
+  display: flex; flex-direction: column; gap: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  padding: 10px 12px;
+  background: var(--color-bg);
+}
+.model-row {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.model-role {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* Lab-instrument styled native select. Use for any <select> that should
+   match the wizard / sim aesthetic instead of browser default. */
+.select-lab {
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+  padding: 7px 28px 7px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  width: 100%;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' stroke='%239aa9c8' stroke-width='1.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.select-lab:hover { border-color: var(--color-border-strong); background-color: var(--color-surface-hover); }
+.select-lab:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-glow); }
+.select-lab:disabled { opacity: 0.5; cursor: not-allowed; }
+.select-lab option { background: var(--color-surface); color: var(--color-text-primary); }
 
 /* code block */
 .code-block {
