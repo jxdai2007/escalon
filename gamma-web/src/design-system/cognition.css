@@ -501,39 +501,56 @@ body {
   font-family: var(--font-sans);
 }
 
-/* STATS */
+/* STATS — KPI strip (Braintrust-inspired): 4 numbers + delta line */
 .stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0;
-  border-top: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  background: var(--color-surface);
+  margin: 0 0 16px;
 }
 .stat {
-  padding: 16px 22px;
+  padding: 14px 20px 12px;
   border-right: 1px solid var(--color-border);
   display: flex; flex-direction: column; gap: 4px;
   position: relative;
 }
 .stat:last-child { border-right: 0; }
 .stat .label {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.18em;
-  text-transform: none;
-  color: var(--color-text-faint);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: capitalize;
+  color: var(--color-text-muted);
+  display: flex; align-items: center; gap: 6px;
 }
 .stat .value {
-  font-family: var(--font-display);
-  font-size: 28px;
+  font-family: var(--font-mono);
+  font-size: 24px;
   font-weight: 500;
   color: var(--color-text-primary);
   display: flex; align-items: baseline; gap: 6px;
   letter-spacing: -0.01em;
+  line-height: 1.1;
+  margin-top: 2px;
 }
-.stat .value .unit { font-size: 11px; color: var(--color-text-muted); font-family: var(--font-mono); font-weight: 400; }
-.stat .delta { font-family: var(--font-mono); font-size: 10px; color: var(--color-status-accepted); letter-spacing: 0.06em; }
+.stat .value .unit {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.stat .delta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-mint);
+  letter-spacing: 0.02em;
+  margin-top: 2px;
+}
 
 /* TOOLBAR */
 .toolbar {
