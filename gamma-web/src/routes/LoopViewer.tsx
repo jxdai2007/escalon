@@ -27,6 +27,7 @@ import {
   type LineageNode,
   type LoopEvent,
 } from "@/lib/types";
+import { ResearchNotesRail } from "../components/viewer/ResearchNotesRail";
 import { useUIStore } from "@/store/useUIStore";
 
 interface NodeCircleProps {
@@ -470,6 +471,8 @@ export default function LoopViewerPage() {
               })}
             </div>
           </div>
+
+          <ResearchNotesRail events={events} />
 
           <div className="rail-section">
             <h3 className="title">current best <span className="count">{bestNode ? `L${bestNode.layer}` : "—"}</span></h3>
