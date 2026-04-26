@@ -41,43 +41,47 @@ export function StepInput({ state, dispatch }: Props) {
         <p>pick a source. you can mix-and-match later.</p>
       </div>
 
-      <div className="field">
-        <span className="field-label">goal</span>
-        <div className="goal-row">
-          {(["compare", "optimize"] as const).map((g) => (
-            <button
-              key={g}
-              type="button"
-              className={`radio-card goal-card ${state.goal === g ? "active" : ""}`}
-              onClick={() => dispatch({ type: "SET_GOAL", goal: g })}
-            >
-              {g === "compare" ? "compare models" : "optimize agent"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div role="tablist" className="wizard-tabs">
-        {visibleTabs.map((t) => (
-          <button
-            key={t.source}
-            role="tab"
-            type="button"
-            aria-selected={state.source === t.source}
-            onClick={() => dispatch({ type: "SET_SOURCE", source: t.source })}
-            className={`wizard-tab ${state.source === t.source ? "active" : ""}`}
-            title={t.sub}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
       <div className="wizard-card-body">
-        {state.source === "codebase" && <CodebasePanel state={state} dispatch={dispatch} />}
-        {state.source === "task_list" && <TaskListPanel state={state} dispatch={dispatch} />}
-        {state.source === "intent" && <IntentPanel state={state} dispatch={dispatch} />}
-        {state.source === "agent" && <AgentSpecPanel state={state} dispatch={dispatch} />}
+        <div className="field">
+          <span className="field-label">goal</span>
+          <div className="goal-row">
+            {(["compare", "optimize"] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                className={`goal-card ${state.goal === g ? "active" : ""}`}
+                onClick={() => dispatch({ type: "SET_GOAL", goal: g })}
+              >
+                {g === "compare" ? "compare models" : "optimize agent"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="wizard-source">
+          <div role="tablist" className="wizard-tabs">
+            {visibleTabs.map((t) => (
+              <button
+                key={t.source}
+                role="tab"
+                type="button"
+                aria-selected={state.source === t.source}
+                onClick={() => dispatch({ type: "SET_SOURCE", source: t.source })}
+                className={`wizard-tab ${state.source === t.source ? "active" : ""}`}
+                title={t.sub}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="wizard-source-panel">
+            {state.source === "codebase" && <CodebasePanel state={state} dispatch={dispatch} />}
+            {state.source === "task_list" && <TaskListPanel state={state} dispatch={dispatch} />}
+            {state.source === "intent" && <IntentPanel state={state} dispatch={dispatch} />}
+            {state.source === "agent" && <AgentSpecPanel state={state} dispatch={dispatch} />}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -160,9 +164,9 @@ function TaskListPanel({ state, dispatch }: Props) {
         {state.tasks.length} tasks · {state.tasks.filter((t) => t.accepted).length} accepted
       </div>
       {state.goal === "optimize" && (
-        <div className="field" style={{ marginTop: 12 }}>
+        <div className="field">
           <label className="field-label">agent description (optional)</label>
-          <p className="muted" style={{ fontSize: 11 }}>if empty, we synthesize from tasks</p>
+          <p className="field-help">if empty, we synthesize from tasks</p>
           <textarea
             className="input"
             rows={2}
@@ -243,15 +247,14 @@ function AgentSpecPanel({ state, dispatch }: Props) {
   return (
     <div>
       <div className="field">
-        <label className="field-label">AgentSpec JSON</label>
-        <p className="muted" style={{ fontSize: 11 }}>
+        <label className="field-label">agentspec json</label>
+        <p className="field-help">
           paste a full AgentSpec (must have <code>blocks</code> array).
           multi-block specs run as a pipeline.
         </p>
         <textarea
-          className="input"
+          className="textarea code-input"
           rows={12}
-          style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}
           value={state.agent_spec_json}
           onChange={(e) => dispatch({ type: "SET_AGENT_SPEC_JSON", value: e.target.value })}
           placeholder={`{\n  "task_description": "caption images humorously",\n  "blocks": [{\n    "id": "block0",\n    "name": "captioner",\n    "prompt": "You are a funny writer.",\n    "model": "openrouter/anthropic/claude-haiku-4-5",\n    "max_tokens": 80,\n    "temperature": 0.9\n  }]\n}`}
@@ -259,12 +262,9 @@ function AgentSpecPanel({ state, dispatch }: Props) {
       </div>
       {validation && (
         <p
-          className={
-            validation === "invalid JSON" || validation.startsWith("missing")
-              ? "error"
-              : "muted"
-          }
-          style={{ fontSize: 11 }}
+          className={`field-help ${
+            validation === "invalid JSON" || validation.startsWith("missing") ? "error" : ""
+          }`}
         >
           {validation}
         </p>
