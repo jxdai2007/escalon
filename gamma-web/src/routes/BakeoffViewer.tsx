@@ -1,7 +1,7 @@
 import React from "react";
 import { useParams } from "react-router-dom";
 import { useBakeoff } from "../lib/bakeoff";
-import { BakeoffMatrix } from "../components/bakeoff/BakeoffMatrix";
+import { Matrix } from "../components/viewer/Matrix";
 
 export function BakeoffViewer() {
   const { bakeoffId } = useParams<{ bakeoffId: string }>();
@@ -16,7 +16,7 @@ export function BakeoffViewer() {
       <p>Status: <strong>{bakeoff.status}</strong>{" "}
         {bakeoff.progress.total ? `(${bakeoff.progress.completed}/${bakeoff.progress.total})` : null}
       </p>
-      {bakeoff.status === "complete" && <BakeoffMatrix bakeoffId={bakeoffId} />}
+      {bakeoff.status === "complete" && <Matrix bakeoffId={bakeoffId} />}
       {bakeoff.status === "running" && <p>Running… matrix appears when complete.</p>}
       {bakeoff.status === "error" && <p style={{ color: "red" }}>{bakeoff.error}</p>}
     </div>
