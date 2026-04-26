@@ -262,6 +262,16 @@ def insert_lineage_node(
     )
 
 
+def get_baseline_node(
+    conn: sqlite3.Connection, *, loop_id: str
+) -> sqlite3.Row | None:
+    """Return the layer-0 (root) lineage node for a loop, or None if absent."""
+    return conn.execute(
+        "SELECT * FROM lineage_nodes WHERE loop_id=? AND layer=0 ORDER BY ts ASC LIMIT 1",
+        (loop_id,),
+    ).fetchone()
+
+
 def load_lineage_nodes(
     conn: sqlite3.Connection, *, loop_id: str
 ) -> list[dict[str, Any]]:
