@@ -1,15 +1,23 @@
-import { useReducer } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import AppHeader from "@/components/AppHeader";
+import { InferLoadingRail } from "@/components/wizard/InferLoadingRail";
 import { StepInput } from "@/components/wizard/StepInput";
 import { StepRubric } from "@/components/wizard/StepRubric";
 import { StepCalibrate } from "@/components/wizard/StepCalibrate";
 import { StepConfirm } from "@/components/wizard/StepConfirm";
+import { inferRubric } from "@/lib/intake-infer";
 import {
   initialUnifiedWizardState,
   unifiedWizardReducer,
   validateUnifiedStep,
   type UnifiedStep,
 } from "@/components/wizard/wizard-state";
+import {
+  buildInferRequestFromState,
+  shouldShowInferRail,
+  startInferRun,
+  type InferStage,
+} from "./RunsNew.infer";
 
 const STEPS: { n: UnifiedStep; label: string }[] = [
   { n: 1, label: "input" },
@@ -20,9 +28,44 @@ const STEPS: { n: UnifiedStep; label: string }[] = [
 
 export default function RunsNew() {
   const [state, dispatch] = useReducer(unifiedWizardReducer, undefined, () => initialUnifiedWizardState());
+  const [inferStage, setInferStage] = useState<InferStage>("parse");
+  const inferRunRef = useRef(0);
 
   const v = validateUnifiedStep(state, state.step);
   const canAdvance = v.ok;
+  const showInferRail = shouldShowInferRail(state);
+  const canGoBack = state.step > 1 && !(state.step === 2 && state.inferring);
+
+  const inferRequest = useMemo(() => buildInferRequestFromState(state), [state]);
+
+  useEffect(() => {
+    if (state.step !== 2 || !state.inferring || !inferRequest) return;
+    return startInferRun({
+      request: inferRequest,
+      runRef: inferRunRef,
+      infer: inferRubric,
+      setStage: setInferStage,
+      onSuccess: (payload) => dispatch({ type: "INFER_SUCCESS", payload }),
+      onFailure: (error) => dispatch({ type: "INFER_FAILURE", error }),
+    });
+  }, [dispatch, inferRequest, state.inferring, state.step]);
+
+  useEffect(() => {
+    if (!state.inferring && !state.inferError) {
+      setInferStage("parse");
+    } else if (state.inferError) {
+      setInferStage("error");
+    }
+  }, [state.inferError, state.inferring]);
+
+  const handleAdvance = () => {
+    if (state.step === 1) {
+      dispatch({ type: "GOTO_STEP", step: 2 });
+      dispatch({ type: "INFER_START" });
+      return;
+    }
+    dispatch({ type: "GOTO_STEP", step: (state.step + 1) as UnifiedStep });
+  };
 
   return (
     <main className="main">
@@ -44,13 +87,26 @@ export default function RunsNew() {
           </div>
 
           {state.step === 1 && <StepInput state={state} dispatch={dispatch} />}
-          {state.step === 2 && <StepRubric state={state} dispatch={dispatch} />}
+          {state.step === 2 &&
+            (showInferRail ? (
+              <InferLoadingRail
+                stage={inferStage}
+                error={state.inferError}
+                onRetry={() => {
+                  setInferStage("parse");
+                  dispatch({ type: "RETRY_INFER" });
+                }}
+                onContinue={() => dispatch({ type: "USE_DEFAULT_RUBRIC" })}
+              />
+            ) : (
+              <StepRubric state={state} dispatch={dispatch} />
+            ))}
           {state.step === 3 && <StepCalibrate state={state} dispatch={dispatch} />}
           {state.step === 4 && <StepConfirm state={state} dispatch={dispatch} />}
 
           {state.step < 4 && (
             <div className="wizard-nav">
-              {state.step > 1 && (
+              {canGoBack && (
                 <button
                   type="button"
                   className="btn-ghost"
@@ -63,7 +119,7 @@ export default function RunsNew() {
                 type="button"
                 className="btn-primary"
                 disabled={!canAdvance}
-                onClick={() => dispatch({ type: "GOTO_STEP", step: (state.step + 1) as UnifiedStep })}
+                onClick={handleAdvance}
               >
                 next →
               </button>

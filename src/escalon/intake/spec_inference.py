@@ -67,8 +67,6 @@ Constraints:
 
 
 _CODE_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL)
-_JSON_OBJ_RE = re.compile(r"\{.*\}", re.DOTALL)
-
 _RUBRIC_V2_SYSTEM = (
     "You are an evaluation expert. Generate AdaRubric-style evaluation metadata as strict JSON only. "
     "No markdown, no code fences, no commentary."
@@ -180,6 +178,16 @@ def _normalize_weights_exact(criteria: list[dict[str, Any]]) -> list[dict[str, A
     ]
 
 
+def _sanitize_repo_identifier(repo_path: str | None, repo_url: str | None) -> str | None:
+    if repo_url:
+        return repo_url
+    if not repo_path:
+        return None
+    path = Path(repo_path)
+    name = path.name.strip()
+    return name or "local-repo"
+
+
 def _build_codebase_task_signal(repo_path: str | None, repo_url: str | None) -> str:
     repo_root = Path(repo_path) if repo_path else None
     representative_files: list[str] = []
@@ -197,7 +205,7 @@ def _build_codebase_task_signal(repo_path: str | None, repo_url: str | None) -> 
         parts.append(
             "Representative codebase files: " + ", ".join(representative_files) + "."
         )
-    repo_signal = repo_path or repo_url
+    repo_signal = _sanitize_repo_identifier(repo_path, repo_url)
     if repo_signal:
         parts.append(f"Repository signal: {repo_signal}.")
     parts.append(
@@ -242,16 +250,7 @@ def _build_inference_messages(
 
 def _parse_inference_response(raw: str) -> InferredOnboardingPayload:
     """Extract and validate the structured payload. Raises ValueError on unfixable parse issues."""
-    fence_match = _CODE_FENCE_RE.search(raw)
-    text = fence_match.group(1) if fence_match else raw
-
-    obj_match = _JSON_OBJ_RE.search(text)
-    if not obj_match:
-        raise ValueError("no JSON object found in response")
-    try:
-        data = json.loads(obj_match.group(0))
-    except json.JSONDecodeError as e:
-        raise ValueError(f"invalid JSON: {e}") from e
+    data = _extract_json_value(raw)
 
     if not isinstance(data.get("spec"), dict):
         raise ValueError("missing or invalid 'spec' key")
@@ -334,13 +333,17 @@ def _fallback_payload(description: str) -> InferredOnboardingPayload:
 def _extract_json_value(raw: str) -> Any:
     fence_match = _CODE_FENCE_RE.search(raw)
     text = fence_match.group(1) if fence_match else raw
-    obj_match = _JSON_OBJ_RE.search(text)
-    if not obj_match:
-        raise ValueError("no JSON object found in response")
-    try:
-        return json.loads(obj_match.group(0))
-    except json.JSONDecodeError as e:
-        raise ValueError(f"invalid JSON: {e}") from e
+    decoder = json.JSONDecoder()
+    for idx, ch in enumerate(text):
+        if ch != "{":
+            continue
+        try:
+            value, _ = decoder.raw_decode(text, idx)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            return value
+    raise ValueError("no JSON object found in response")
 
 
 def _normalize_levels(raw_levels: Any) -> list[dict[str, Any]]:
