@@ -31,7 +31,7 @@ import os as _os
 from typing import Any
 
 from ..agents.base import AgentSpec, Trace, get_runner
-from ..api.models import ArchProfile, Diagnosis, Rubric, RubricCriterion, StrategyPick
+from ..api.models import ArchProfile, AtomicMove, ComposedPick, Diagnosis, Rubric, RubricCriterion, StrategyPick
 from .config import AgentVersion
 from .cost_meter import CostMeter
 from .strategy_adapter import apply_strategy
@@ -256,31 +256,31 @@ def build_real_pipeline(
                 except Exception as tel_err:  # noqa: BLE001
                     logging.debug("telemetry persist skipped: %s", tel_err)
 
-            # Convert result.picks (list of dicts) → list[StrategyPick]
-            # Engine only understands StrategyPick (.strategy, .target, .rationale,
-            # .expected_gain). Composed picks are flattened to their first atomic move.
-            engine_picks: list[StrategyPick] = []
+            # Convert result.picks (list of dicts) → list[StrategyPick | ComposedPick]
+            # Atomic picks become StrategyPick; composed picks become ComposedPick
+            # so apply_composed can execute the full plan.
+            engine_picks: list[StrategyPick | ComposedPick] = []
             for p in result.picks:
                 kind = p.get("kind", "atomic")
                 if kind == "atomic":
                     engine_picks.append(StrategyPick(
-                        strategy=p.get("strategy", "prompt-rewrite"),
-                        target=p.get("target", "whole_agent"),
+                        strategy=p["strategy"], target=p["target"],
                         rationale=p.get("rationale", ""),
                         expected_gain=float(p.get("expected_gain", 0.0)),
                         expected_cost=0,
                     ))
                 elif kind == "composed":
-                    # Flatten composed pick: use first atomic move for strategy/target,
-                    # carry through rationale and expected_gain
-                    plan = p.get("plan") or []
-                    first = plan[0] if plan else {}
-                    engine_picks.append(StrategyPick(
-                        strategy=first.get("strategy", "prompt-rewrite"),
-                        target=first.get("target", "whole_agent"),
-                        rationale=p.get("rationale", p.get("name", "composed")),
+                    moves = [
+                        AtomicMove(
+                            strategy=m["strategy"], target=m["target"],
+                            hyperparams=m.get("hyperparams", {}) or {},
+                        )
+                        for m in p.get("plan", [])
+                    ]
+                    engine_picks.append(ComposedPick(
+                        plan=moves,
+                        composition_rationale=p.get("rationale", p.get("name", "composed")),
                         expected_gain=float(p.get("expected_gain", 0.0)),
-                        expected_cost=0,
                     ))
 
             if not engine_picks:
@@ -297,15 +297,20 @@ def build_real_pipeline(
 
     async def real_apply_strategy_fn(
         agent: AgentVersion,
-        pick: StrategyPick,
+        pick,  # StrategyPick | ComposedPick — engine passes both
         failure_examples: list[Trace],
         rubric: Any,
     ) -> AgentVersion:
+        from .strategy_adapter import apply_composed as _apply_composed
+
+        if isinstance(pick, ComposedPick):
+            return await _apply_composed(
+                agent=agent, pick=pick,
+                failure_examples=failure_examples, rubric=rubric,
+            )
         return await apply_strategy(
-            agent=agent,
-            pick=pick,
-            failure_examples=failure_examples,
-            rubric=rubric,
+            agent=agent, pick=pick,
+            failure_examples=failure_examples, rubric=rubric,
         )
 
     return {

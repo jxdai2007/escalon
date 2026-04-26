@@ -543,11 +543,26 @@ async def run_loop(
             continue
 
         for _p in picks:
-            emit.emit("strategy_picked", {
-                "strategy": _p.strategy, "target": _p.target,
-                "rationale": _p.rationale, "expected_gain": _p.expected_gain,
-                "source": "auto",
-            })
+            from ..api.models import ComposedPick as _CP
+            if isinstance(_p, _CP):
+                emit.emit("strategy_picked", {
+                    "strategy": f"composed:{'+'.join(m.strategy for m in _p.plan)}",
+                    "target": "+".join(m.target for m in _p.plan),
+                    "rationale": _p.composition_rationale,
+                    "expected_gain": _p.expected_gain,
+                    "source": "auto",
+                    "plan": [
+                        {"strategy": m.strategy, "target": m.target,
+                         "hyperparams": m.hyperparams or {}}
+                        for m in _p.plan
+                    ],
+                })
+            else:
+                emit.emit("strategy_picked", {
+                    "strategy": _p.strategy, "target": _p.target,
+                    "rationale": _p.rationale, "expected_gain": _p.expected_gain,
+                    "source": "auto",
+                })
 
         # Build + score K variants in parallel
         async def _build_and_score(p: StrategyPick):
@@ -558,7 +573,13 @@ async def run_loop(
                     cfg.rubric,
                 )
             except BuildError as e:
-                emit.emit("variant_build_failed", {"strategy": p.strategy, "error": str(e)})
+                from ..api.models import ComposedPick as _CP2
+                strat_name = (
+                    f"composed:{'+'.join(m.strategy for m in p.plan)}"
+                    if isinstance(p, _CP2)
+                    else p.strategy
+                )
+                emit.emit("variant_build_failed", {"strategy": strat_name, "error": str(e)})
                 return None
             if lineage.has_canonical(v):
                 emit.emit("variant_rejected", {
@@ -591,10 +612,19 @@ async def run_loop(
 
         # Persist all candidates to lineage (in-memory; accepted=False until advance_spine)
         for (_p, _v, _tv, _sv, _dv, _pc, _em) in candidates:
+            from ..api.models import ComposedPick as _CP3
+            if isinstance(_p, _CP3):
+                _pick_strategy = f"composed:{'+'.join(m.strategy for m in _p.plan)}"
+                _pick_target = "+".join(m.target for m in _p.plan)
+                _pick_rationale = _p.composition_rationale
+            else:
+                _pick_strategy = _p.strategy
+                _pick_target = _p.target
+                _pick_rationale = _p.rationale
             _node = lineage.add(
                 variant=_v, parent=parent_node, score=_sv, traces=_tv,
-                pick_strategy=_p.strategy, pick_target=_p.target,
-                rationale=_p.rationale, source="auto", delta=_dv,
+                pick_strategy=_pick_strategy, pick_target=_pick_target,
+                rationale=_pick_rationale, source="auto", delta=_dv,
                 per_criterion=_pc, eval_metadata=_em,
             )
             # Attach traces/scores to node for metric aggregation in _persist_node.
@@ -781,11 +811,20 @@ async def run_loop(
                 n.strategy for n in list(lineage.nodes.values())[-5:]
                 if getattr(n, "strategy", None)
             ]
+            from ..api.models import ComposedPick as _CP4
+            if isinstance(pick, _CP4):
+                _last_pick_strat = f"composed:{'+'.join(m.strategy for m in pick.plan)}"
+                _last_pick_target = "+".join(m.target for m in pick.plan)
+                _last_pick_rationale = pick.composition_rationale
+            else:
+                _last_pick_strat = pick.strategy
+                _last_pick_target = pick.target
+                _last_pick_rationale = pick.rationale
             _note = synthesize_reflection(
                 iter_n=state.iter_n,
                 diagnosis_root_cause=diagnosis.root_cause,
-                last_pick={"strategy": pick.strategy, "target": pick.target,
-                           "rationale": pick.rationale},
+                last_pick={"strategy": _last_pick_strat, "target": _last_pick_target,
+                           "rationale": _last_pick_rationale},
                 last_delta=float(delta),
                 accepted=_accepted,
                 plateau_counter=state.plateau_counter,
