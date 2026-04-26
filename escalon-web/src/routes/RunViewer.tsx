@@ -215,6 +215,7 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
             meta={metaPeriodsFromEvents(events)}
             labels={lineageLabelsFromTree(lineageTree.data)}
             initialSelected={null}
+            loopId={run.loop_id}
           />
         )}
       </div>
@@ -234,6 +235,7 @@ function RunRail({
   exportOpen: boolean;
   onCloseExport: () => void;
 }) {
+  const isLive = run.phase === "loop_running";
   return (
     <aside className="run-rail">
       {exportOpen && run.loop_id && (
@@ -249,9 +251,9 @@ function RunRail({
           <ExportPanel loopId={run.loop_id} />
         </div>
       )}
-      <EventTicker events={events} />
+      <EventTicker events={events} live={isLive} />
       {run.loop_id && <RubricRail loopId={run.loop_id} events={events} />}
-      {run.loop_id && <ResearchNotesRail events={events} />}
+      {run.loop_id && <ResearchNotesRail events={events} live={isLive} />}
     </aside>
   );
 }

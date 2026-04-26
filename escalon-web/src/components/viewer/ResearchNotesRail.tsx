@@ -13,6 +13,17 @@ import type {
 
 interface Props {
   events: LoopEvent[];
+  /** True while the loop is still actively producing events. Drives empty-state copy. */
+  live?: boolean;
+}
+
+// Empty-state copy varies based on whether more events could still arrive.
+// Past completed runs say "for this run", live runs say "yet".
+export function noteEmptyCopy(kind: "reflections" | "discoveries" | "proposals", live: boolean): string {
+  const subject = kind === "reflections" ? "reflections"
+    : kind === "discoveries" ? "discovery findings"
+    : "proposals";
+  return live ? `no ${subject} yet` : `no ${subject} for this run`;
 }
 
 interface DiscoveryGroup {
@@ -22,7 +33,7 @@ interface DiscoveryGroup {
   completed: boolean;
 }
 
-export function ResearchNotesRail({ events }: Props) {
+export function ResearchNotesRail({ events, live = true }: Props) {
   const reflections: { ts: string; payload: ReflectionNotePayload }[] = [];
   const discoveryGroups: DiscoveryGroup[] = [];
   const proposals: { ts: string; payload: StrategyProposalPayload }[] = [];
@@ -79,7 +90,7 @@ export function ResearchNotesRail({ events }: Props) {
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, color: "var(--color-text-muted)", marginBottom: 4, letterSpacing: 0.4 }}>REFLECTIONS</div>
         {reflections.length === 0 ? (
-          <div style={muted}>no reflections yet</div>
+          <div style={muted}>{noteEmptyCopy("reflections", live)}</div>
         ) : (
           reflections.map((r, i) => (
             <details key={i} style={{ marginBottom: 6 }}>
@@ -105,7 +116,7 @@ export function ResearchNotesRail({ events }: Props) {
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, color: "var(--color-text-muted)", marginBottom: 4, letterSpacing: 0.4 }}>DISCOVERIES</div>
         {groupsRev.length === 0 ? (
-          <div style={muted}>no discovery findings yet</div>
+          <div style={muted}>{noteEmptyCopy("discoveries", live)}</div>
         ) : (
           groupsRev.map((g, i) => (
             <details key={i} style={{ marginBottom: 8 }} open={!g.completed}>
@@ -142,7 +153,7 @@ export function ResearchNotesRail({ events }: Props) {
       <div>
         <div style={{ fontSize: 10, color: "var(--color-text-muted)", marginBottom: 4, letterSpacing: 0.4 }}>PROPOSALS</div>
         {proposals.length === 0 ? (
-          <div style={muted}>no proposals yet</div>
+          <div style={muted}>{noteEmptyCopy("proposals", live)}</div>
         ) : (
           proposals.map((p, i) => (
             <details key={i} style={{ marginBottom: 6 }}>

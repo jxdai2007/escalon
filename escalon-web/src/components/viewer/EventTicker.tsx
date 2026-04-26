@@ -9,6 +9,13 @@ interface Props {
   live?: boolean;
 }
 
+// Public for testing: empty-state copy depends on whether the run is still
+// streaming or has already halted. For halted runs with no recorded events we
+// say so explicitly instead of hinting that more will arrive.
+export function emptyStateCopy(live: boolean): string {
+  return live ? "waiting for first event…" : "no events recorded for this run";
+}
+
 const KIND_GLYPH: Record<string, { glyph: string; tone: "mint" | "rose" | "amber" | "accent" | "muted" }> = {
   variant_accepted:  { glyph: "●", tone: "mint" },
   variant_scored:    { glyph: "↑", tone: "mint" },
@@ -47,7 +54,7 @@ export function EventTicker({ events, limit = 50, live = true }: Props) {
       {live && <div className="lvr-et-live">live</div>}
       <div className="lvr-et" role="log" aria-live="polite">
         {rows.length === 0 && (
-          <div className="lvr-et-empty">waiting for first event…</div>
+          <div className="lvr-et-empty">{emptyStateCopy(live)}</div>
         )}
         {rows.map((e) => {
           const meta = KIND_GLYPH[e.kind] ?? { glyph: "·", tone: "muted" as const };

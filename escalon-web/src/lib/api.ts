@@ -68,6 +68,39 @@ export async function http<T>(
   return parsed as T;
 }
 
+// Parse a Server-Sent Events response body into LoopEvent objects.
+// Handles `data:` lines (concatenated by `\n` per spec when multiple in one
+// event), ignores comments (`:`-prefixed) and other field names. Tolerates
+// `\r\n` and `\n` line endings.
+export function parseSseEvents(body: string): LoopEvent[] {
+  const out: LoopEvent[] = [];
+  // Normalise line endings then split on blank line (event delimiter).
+  const blocks = body.replace(/\r\n/g, "\n").split(/\n\n+/);
+  for (const block of blocks) {
+    if (!block) continue;
+    const dataLines: string[] = [];
+    for (const rawLine of block.split("\n")) {
+      const line = rawLine.startsWith("﻿") ? rawLine.slice(1) : rawLine;
+      if (!line || line.startsWith(":")) continue;
+      const colon = line.indexOf(":");
+      const field = colon === -1 ? line : line.slice(0, colon);
+      // Per spec: a single space after the colon is stripped.
+      let value = colon === -1 ? "" : line.slice(colon + 1);
+      if (value.startsWith(" ")) value = value.slice(1);
+      if (field === "data") dataLines.push(value);
+    }
+    if (dataLines.length === 0) continue;
+    const payload = dataLines.join("\n");
+    try {
+      const parsed = JSON.parse(payload) as LoopEvent;
+      out.push(parsed);
+    } catch {
+      // Skip malformed event blocks rather than failing the whole load.
+    }
+  }
+  return out;
+}
+
 export function buildInferRequest(req: IntakeInferRequest): IntakeInferRequest {
   // Trim user-supplied strings; convert empty arrays to null so the server can
   // treat "user provided no examples" identically to "field omitted".
@@ -170,14 +203,22 @@ export const api = {
   },
 
   // ── events (non-SSE fallback for paginated read) ───────
-  listEvents(loopId: string, sinceSeq?: number) {
+  // Backend serves /events as a Server-Sent Events stream that closes after
+  // emitting the stored history (replay-only mode). For history loads (past
+  // completed runs) we fetch the body and parse SSE wire-format manually.
+  async listEvents(loopId: string, sinceSeq?: number): Promise<{ events: LoopEvent[] }> {
     const params = new URLSearchParams();
     if (sinceSeq != null) params.set("since_seq", String(sinceSeq));
     const qs = params.toString();
-    return http<{ events: LoopEvent[] }>(
-      "GET",
-      `/api/loops/${loopId}/events${qs ? `?${qs}` : ""}`,
-    );
+    const url = `/api/loops/${loopId}/events${qs ? `?${qs}` : ""}`;
+    const res = await fetch(url, {
+      headers: { Accept: "text/event-stream" },
+    });
+    if (!res.ok) {
+      throw new ApiError(res.status, res.statusText || `HTTP ${res.status}`);
+    }
+    const text = await res.text();
+    return { events: parseSseEvents(text) };
   },
 
   // ── intake (wizard inference) ──────────────────────────
