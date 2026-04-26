@@ -2,10 +2,12 @@
 // Spec §4.10, §4.11. Reads from the live event stream passed down from LoopViewer.
 
 import { Pill } from "../primitives";
+import { SelectorThoughtCard } from "./research/SelectorThoughtCard";
 import type {
   DiscoveryFindingPayload,
   LoopEvent,
   ReflectionNotePayload,
+  SelectorThoughtPayload,
   StrategyProposalPayload,
 } from "../../lib/types";
 
@@ -24,6 +26,7 @@ export function ResearchNotesRail({ events }: Props) {
   const reflections: { ts: string; payload: ReflectionNotePayload }[] = [];
   const discoveryGroups: DiscoveryGroup[] = [];
   const proposals: { ts: string; payload: StrategyProposalPayload }[] = [];
+  const thoughts: { ts: string; payload: SelectorThoughtPayload }[] = [];
 
   for (const e of events) {
     if (e.kind === "reflection_emitted") {
@@ -43,6 +46,8 @@ export function ResearchNotesRail({ events }: Props) {
       if (last) last.completed = true;
     } else if (e.kind === "strategy_proposed") {
       proposals.push({ ts: e.ts, payload: e.data as unknown as StrategyProposalPayload });
+    } else if (e.kind === "selector_thought") {
+      thoughts.push({ ts: e.ts, payload: e.data as unknown as SelectorThoughtPayload });
     }
   }
 
@@ -50,6 +55,7 @@ export function ResearchNotesRail({ events }: Props) {
   reflections.reverse();
   const groupsRev = [...discoveryGroups].reverse();
   proposals.reverse();
+  thoughts.reverse();
 
   const muted: React.CSSProperties = {
     color: "var(--color-text-faint)",
@@ -59,7 +65,16 @@ export function ResearchNotesRail({ events }: Props) {
 
   return (
     <div className="rail-section">
-      <h3 className="title">research notes <span className="count">{reflections.length + groupsRev.length + proposals.length}</span></h3>
+      <h3 className="title">research notes <span className="count">{reflections.length + groupsRev.length + proposals.length + thoughts.length}</span></h3>
+
+      {thoughts.length > 0 && (
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ fontSize: 10, color: "var(--color-text-muted)", marginBottom: 4, letterSpacing: 0.4 }}>SELECTOR THOUGHTS</div>
+          {thoughts.map((t, i) => (
+            <SelectorThoughtCard key={i} payload={t.payload} />
+          ))}
+        </div>
+      )}
 
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, color: "var(--color-text-muted)", marginBottom: 4, letterSpacing: 0.4 }}>REFLECTIONS</div>
