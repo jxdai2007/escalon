@@ -23,6 +23,7 @@ from .base import AgentSpec, Block, Trace, TraceStep, register_runner
 from .executor import execute_block
 
 GENERIC_SOLO_AGENT_ID = "solo_generic"
+GENERIC_PIPELINE_AGENT_ID = "pipeline_generic"
 
 
 def build_generic_solo_spec(
@@ -156,6 +157,39 @@ async def run_generic_solo(spec: AgentSpec, input_row: dict[str, Any]) -> Trace:
     )
 
 
+@register_runner(GENERIC_PIPELINE_AGENT_ID)
+async def run_generic_pipeline(spec: AgentSpec, input_row: dict[str, Any]) -> Trace:
+    """Execute a user-defined multi-block pipeline on one row.
+
+    Block 0 receives original input (+ style examples prepended).
+    Block N (N>0) receives block N-1's output as user content.
+    Unlike run_generic_solo, no special-casing of is_summarizer/is_critic.
+    """
+    client = LLMClient()
+    style_examples = spec.meta.get("style_examples") if isinstance(spec.meta, dict) else None
+    steps: list[TraceStep] = []
+    last_output = ""
+
+    for i, block in enumerate(spec.blocks):
+        content = _format_input(input_row, style_examples) if i == 0 else last_output
+        res = await execute_block(
+            block, content, client=client,
+            task_description=spec.task_description,
+        )
+        steps.append(TraceStep(
+            block.id, block.name, content[:240], res.output[:240],
+        ))
+        last_output = res.output
+
+    return Trace(
+        agent_id=spec.agent_id,
+        input=input_row,
+        steps=steps,
+        final_output=last_output,
+        meta={},
+    )
+
+
 def spec_to_dict(spec: AgentSpec) -> dict[str, Any]:
     """Encode an AgentSpec -> JSON-serializable dict (round-trips with spec_from_dict)."""
     return {
@@ -187,9 +221,9 @@ def spec_from_dict(data: dict[str, Any]) -> AgentSpec:
         for b in data.get("blocks", [])
     ]
     return AgentSpec(
-        agent_id=data["agent_id"],
-        archetype=data["archetype"],
-        task_description=data["task_description"],
+        agent_id=data.get("agent_id", GENERIC_PIPELINE_AGENT_ID),
+        archetype=data.get("archetype", "solo"),
+        task_description=data.get("task_description", ""),
         blocks=blocks,
         tools=list(data.get("tools", [])),
         meta=dict(data.get("meta", {})),
