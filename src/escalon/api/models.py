@@ -25,10 +25,18 @@ class ArchProfile(BaseModel):
     avg_turns: int = 0
 
 
+class RubricLevel(BaseModel):
+    score: int = Field(..., ge=1, le=5)
+    label: str
+    example: str
+
+
 class RubricCriterion(BaseModel):
     name: str
     description: str
     weight: float = 1.0
+    levels: list[RubricLevel] | None = None
+    rationale: str | None = None
 
 
 class Rubric(BaseModel):

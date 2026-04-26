@@ -11,6 +11,8 @@ import type {
   DirectiveSubmit,
   ExpandTasksRequest,
   ExpandTasksResponse,
+  InferRubricRequest,
+  InferRubricResponse,
   IntakeInferRequest,
   IntakeInferResponse,
   LineageNode,
@@ -37,7 +39,7 @@ export class ApiError extends Error {
   }
 }
 
-async function http<T>(
+export async function http<T>(
   method: string,
   path: string,
   body?: unknown,
@@ -80,6 +82,20 @@ export function buildInferRequest(req: IntakeInferRequest): IntakeInferRequest {
     values_text: trim(req.values_text) || null,
     good_examples: cleanArr(req.good_examples),
     bad_examples: cleanArr(req.bad_examples),
+  };
+}
+
+function buildInferRubricRequest(req: InferRubricRequest): InferRubricRequest {
+  const trim = (value: string | undefined) =>
+    value === undefined ? undefined : value.trim();
+
+  return {
+    source: req.source,
+    description: trim(req.description),
+    values_text: trim(req.values_text),
+    tasks: req.tasks,
+    repo_url: trim(req.repo_url),
+    repo_path: trim(req.repo_path),
   };
 }
 
@@ -165,6 +181,13 @@ export const api = {
   intake: {
     infer(req: IntakeInferRequest) {
       return http<IntakeInferResponse>("POST", `/api/intake/infer`, buildInferRequest(req));
+    },
+    inferRubricV2(req: InferRubricRequest) {
+      return http<InferRubricResponse>(
+        "POST",
+        `/api/intake/infer-rubric-v2`,
+        buildInferRubricRequest(req),
+      );
     },
   },
 

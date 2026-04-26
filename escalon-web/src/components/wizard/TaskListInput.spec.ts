@@ -1,7 +1,10 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
-import { parseTaskBlob } from "./TaskListInput.parser";
+import {
+  DEFAULT_QUALITY_CRITERION_WITH_LEVELS,
+  parseTaskBlob,
+} from "./TaskListInput.parser";
 
 test("parseTaskBlob splits on blank lines and trims", () => {
   const text = "  task one  \n\n task two \n\n\ntask three\n";
@@ -30,6 +33,15 @@ test("parseTaskBlob always assigns the default quality rubric", () => {
   const out = parseTaskBlob("a\n\nb");
   assert.equal(out[0].rubric.criteria[0].name, "quality");
   assert.equal(out[1].rubric.criteria.length, 1);
+});
+
+test("parseTaskBlob seeds each task with the shared default 5-level rubric", () => {
+  const out = parseTaskBlob("a\n\nb");
+
+  assert.ok(DEFAULT_QUALITY_CRITERION_WITH_LEVELS.levels);
+  assert.equal(DEFAULT_QUALITY_CRITERION_WITH_LEVELS.levels.length, 5);
+  assert.equal(out[0].rubric.criteria[0], DEFAULT_QUALITY_CRITERION_WITH_LEVELS);
+  assert.equal(out[1].rubric.criteria[0], DEFAULT_QUALITY_CRITERION_WITH_LEVELS);
 });
 
 test("parseTaskBlob marks accepted=true and ideal_output_source='user'", () => {

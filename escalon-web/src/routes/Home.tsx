@@ -1,151 +1,78 @@
-// Home — hero + lede + CTA + How It Works + Papers
+// Home — entry: title + lede + CTA + pipeline + references
 // Route: /
 
 import { Link } from "react-router-dom";
 import AppHeader from "@/components/AppHeader";
 
-// Inline copy of HeroTreesBackdrop from LoopList.tsx. Local to this file only.
-function HeroTreesBackdrop() {
-  // Background nodes — three rows, hairline edges, faint
-  const bgNodes: { x: number; y: number }[] = [
-    { x: 60, y: 110 }, { x: 60, y: 200 }, { x: 60, y: 290 },
-    { x: 220, y: 60 }, { x: 220, y: 160 }, { x: 220, y: 250 }, { x: 220, y: 340 },
-    { x: 380, y: 100 }, { x: 380, y: 200 }, { x: 380, y: 300 },
-    { x: 540, y: 60 }, { x: 540, y: 160 }, { x: 540, y: 260 }, { x: 540, y: 340 },
-    { x: 700, y: 110 }, { x: 700, y: 220 }, { x: 700, y: 320 },
-    { x: 860, y: 70 },  { x: 860, y: 180 }, { x: 860, y: 290 },
-    { x: 1020, y: 110 },{ x: 1020, y: 230 },
-  ];
-  const bgEdges = [
-    [0, 4], [1, 4], [1, 5], [2, 5], [2, 6],
-    [3, 7], [4, 7], [4, 8], [5, 8], [5, 9], [6, 9],
-    [7, 10], [7, 11], [8, 11], [8, 12], [9, 12], [9, 13],
-    [10, 14], [11, 14], [11, 15], [12, 15], [12, 16], [13, 16],
-    [14, 17], [15, 17], [15, 18], [16, 18], [16, 19],
-    [17, 20], [18, 20], [18, 21], [19, 21],
-  ] as const;
-
-  // Optimal path — mint sweep, score labels along the way
-  const path = [
-    { x: 60,   y: 200, label: null },
-    { x: 220,  y: 160, label: null },
-    { x: 380,  y: 200, label: "0.55" },
-    { x: 540,  y: 160, label: "0.61" },
-    { x: 700,  y: 110, label: "0.68" },
-    { x: 860,  y: 70,  label: "0.69" },
-    { x: 1020, y: 110, label: null },
-  ];
-  const pathD = path
-    .map((p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`))
-    .join(" ");
-
+// Tree backdrop — winnowing search forming left → right behind the hero text.
+// Each layer fans 3 candidates from the prior winner; 2 die, 1 advances with a score.
+// Final winner pulses on the right. ~7s cycle, opacity 0.3 via .tree-backdrop wrapper.
+function TreeBackdrop() {
   return (
     <svg
-      className="hero-trees"
-      viewBox="0 0 1080 400"
-      preserveAspectRatio="xMidYMid slice"
+      className="tree-backdrop"
+      viewBox="0 0 720 320"
+      preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
-      {/* background lineage (faint) */}
-      {bgEdges.map(([a, b], i) => (
-        <line
-          key={`e-${i}`}
-          x1={bgNodes[a].x} y1={bgNodes[a].y}
-          x2={bgNodes[b].x} y2={bgNodes[b].y}
-          stroke="var(--color-border-strong)"
-          strokeOpacity="0.35"
-          strokeWidth="1"
-        />
-      ))}
-      {bgNodes.map((n, i) => (
-        <circle
-          key={`n-${i}`}
-          cx={n.x} cy={n.y} r="4"
-          fill="var(--color-bg)"
-          stroke="var(--color-border-strong)"
-          strokeWidth="1"
-          opacity="0.5"
-        />
-      ))}
+      <circle className="tb-root" cx="20" cy="160" r="4" />
 
-      {/* optimal path — mint draw-on, looping */}
-      <path
-        d={pathD}
-        fill="none"
-        stroke="var(--color-mint)"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeOpacity="0.85"
-        className="hero-path"
-      />
-      {path.map((p, i) =>
-        p.label ? (
-          <g key={`pl-${i}`} className="hero-path-node" style={{ animationDelay: `${i * 0.35}s` }}>
-            <circle cx={p.x} cy={p.y} r="5" fill="var(--color-bg)" stroke="var(--color-mint)" strokeWidth="1.4"/>
-            <text
-              x={p.x + 12}
-              y={p.y - 10}
-              fill="var(--color-mint)"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize="13"
-              letterSpacing="0.04em"
-            >
-              {p.label}
-            </text>
-          </g>
-        ) : (
-          <circle
-            key={`pn-${i}`}
-            cx={p.x} cy={p.y} r="4"
-            fill="var(--color-bg)"
-            stroke="var(--color-mint)"
-            strokeOpacity="0.7"
-            strokeWidth="1.2"
-          />
-        ),
-      )}
+      <g className="tb-l1">
+        <line className="tb-edge tb-edge-loser"  x1="20" y1="160" x2="180" y2="40" />
+        <line className="tb-edge tb-edge-winner" x1="20" y1="160" x2="180" y2="100" />
+        <line className="tb-edge tb-edge-loser"  x1="20" y1="160" x2="180" y2="220" />
+        <circle className="tb-node tb-node-loser"  cx="180" cy="40"  r="3" />
+        <circle className="tb-node tb-node-winner" cx="180" cy="100" r="4.5" />
+        <circle className="tb-node tb-node-loser"  cx="180" cy="220" r="3" />
+        <text className="tb-score" x="195" y="95">0.55</text>
+      </g>
+
+      <g className="tb-l2">
+        <line className="tb-edge tb-edge-loser"  x1="180" y1="100" x2="340" y2="40" />
+        <line className="tb-edge tb-edge-loser"  x1="180" y1="100" x2="340" y2="120" />
+        <line className="tb-edge tb-edge-winner" x1="180" y1="100" x2="340" y2="190" />
+        <circle className="tb-node tb-node-loser"  cx="340" cy="40"  r="3" />
+        <circle className="tb-node tb-node-loser"  cx="340" cy="120" r="3" />
+        <circle className="tb-node tb-node-winner" cx="340" cy="190" r="4.5" />
+        <text className="tb-score" x="355" y="185">0.61</text>
+      </g>
+
+      <g className="tb-l3">
+        <line className="tb-edge tb-edge-loser"  x1="340" y1="190" x2="500" y2="240" />
+        <line className="tb-edge tb-edge-winner" x1="340" y1="190" x2="500" y2="100" />
+        <line className="tb-edge tb-edge-loser"  x1="340" y1="190" x2="500" y2="280" />
+        <circle className="tb-node tb-node-loser"  cx="500" cy="240" r="3" />
+        <circle className="tb-node tb-node-winner" cx="500" cy="100" r="4.5" />
+        <circle className="tb-node tb-node-loser"  cx="500" cy="280" r="3" />
+        <text className="tb-score" x="515" y="95">0.68</text>
+      </g>
+
+      <g className="tb-l4">
+        <line className="tb-edge tb-edge-winner" x1="500" y1="100" x2="660" y2="160" />
+        <circle className="tb-node-final" cx="660" cy="160" r="6" />
+        <circle className="tb-node-final-glow" cx="660" cy="160" r="11" />
+        <text className="tb-score tb-score-final" x="678" y="156">0.72</text>
+      </g>
     </svg>
   );
 }
 
-const PAPERS = [
-  {
-    ref: "DSPy",
-    arxiv: "2310.03714",
-    title: "DSPy: Compiling Declarative Language Model Calls into Self-Improving Pipelines",
-    note: "bootstrapping few-shot baseline",
-  },
-  {
-    ref: "TextGrad",
-    arxiv: "2406.07496",
-    title: "TextGrad: Automatic 'Differentiation' via Text",
-    note: "user-defined gradient graph",
-  },
-  {
-    ref: "OPRO",
-    arxiv: "2309.03409",
-    title: "Large Language Models as Optimizers",
-    note: "prompt evolution",
-  },
-  {
-    ref: "PromptBreeder",
-    arxiv: "2309.16797",
-    title: "Promptbreeder: Self-Referential Self-Improvement via Prompt Evolution",
-    note: "evolutionary prompts",
-  },
-  {
-    ref: "JudgeFlow",
-    arxiv: "2310.04408",
-    title: "JudgeFlow: Block-level blame attribution in pipelines",
-    note: "block-blame inspiration",
-  },
-  {
-    ref: "Self-Consistency",
-    arxiv: "2203.11171",
-    title: "Self-Consistency Improves Chain of Thought Reasoning in Language Models",
-    note: "majority-vote aggregation in judge panel",
-  },
+const STEPS: ReadonlyArray<readonly [string, string]> = [
+  ["INTROSPECT", "classify archetype, extract block-level architecture."],
+  ["BASELINE",   "score the agent on an eval batch with a task-tailored AdaRubric."],
+  ["DIAGNOSE",   "rank failure modes per block."],
+  ["SELECT",     "veto by paper-cited rules, pick 2 to 3 strategies most likely to win."],
+  ["EXECUTE",    "run in parallel; three-family judge panel (Anthropic, Google, OpenAI)."],
+  ["COMPARE",    "tournament against the rubric; surface the winner with full lineage."],
+];
+
+const PAPERS: ReadonlyArray<{ ref: string; arxiv: string; title: string }> = [
+  { ref: "DSPy",             arxiv: "2310.03714", title: "compiling declarative LM calls into self-improving pipelines" },
+  { ref: "TextGrad",         arxiv: "2406.07496", title: "automatic differentiation via text" },
+  { ref: "OPRO",             arxiv: "2309.03409", title: "LLMs as optimizers" },
+  { ref: "PromptBreeder",    arxiv: "2309.16797", title: "self-referential self-improvement via prompt evolution" },
+  { ref: "JudgeFlow",        arxiv: "2310.04408", title: "block-level blame attribution in pipelines" },
+  { ref: "Self-Consistency", arxiv: "2203.11171", title: "majority-vote aggregation for chain-of-thought" },
 ];
 
 export default function Home() {
@@ -154,66 +81,46 @@ export default function Home() {
       <AppHeader crumbs={["workspace"]} />
       <div className="real-page home-page">
         <header className="home-hero">
-          <HeroTreesBackdrop />
-          <div className="home-hero-text">
-            <h1>Escalon</h1>
-            <p className="lede">
-              Architecture-aware meta-optimizer for LLM agents. Drop in any agent, classify its
-              archetype, diagnose where it&apos;s failing at the block level, and run 2 to 3 most-likely-to-win
-              optimization strategies in parallel. Returns the winner with full lineage.
-            </p>
-            <Link to="/runs/new" className="btn-primary home-cta">
-              &#9654; start new run
-            </Link>
-          </div>
+          <TreeBackdrop />
+          <span className="home-kicker">// architecture-aware meta-optimizer</span>
+          <h1 className="home-title">escalon</h1>
+          <p className="home-lede">
+            drop in any LLM agent. it diagnoses where the agent fails, runs the 2 to 3
+            strategies most likely to fix it, and returns the winner with full lineage.
+          </p>
+          <Link to="/runs/new" className="btn-primary home-cta">
+            start new run
+          </Link>
         </header>
 
         <section className="home-section">
-          <h2>How It Works</h2>
-          <ol className="about-list">
-            <li>
-              <strong>Introspect.</strong> Read the agent (code or trace), classify the archetype
-              (solo, multi-agent, tool-heavy, RAG-heavy, hybrid), extract block-level architecture.
-            </li>
-            <li>
-              <strong>Baseline.</strong> Run the agent on an evaluation batch. Score each sample
-              with an AdaRubric tailored to the task description.
-            </li>
-            <li>
-              <strong>Diagnose.</strong> Surface failure modes per block. Compute block-blame
-              ranking so the meta-selector knows where to apply pressure.
-            </li>
-            <li>
-              <strong>Select.</strong> Veto inappropriate strategies via paper-cited rules
-              (e.g. self-consistency vetoed when no verifiable signal). Pick 2 to 3 most-likely-to-win.
-            </li>
-            <li>
-              <strong>Execute.</strong> Run picked strategies in parallel. Each variant is judged
-              by a panel of three families (Anthropic, Google, OpenAI) per the JAF protocol.
-            </li>
-            <li>
-              <strong>Compare.</strong> Tournament the variants against the rubric. Surface the
-              winner with full lineage and per-judge votes.
-            </li>
+          <h2 className="home-section-head">// pipeline</h2>
+          <ol className="home-pipeline">
+            {STEPS.map(([label, body], i) => (
+              <li key={label}>
+                <span className="hp-idx">{String(i + 1).padStart(2, "0")}</span>
+                <span className="hp-label">{label}</span>
+                <span className="hp-body">{body}</span>
+              </li>
+            ))}
           </ol>
         </section>
 
         <section className="home-section">
-          <h2>Papers</h2>
-          <ul className="paper-list">
+          <h2 className="home-section-head">// references</h2>
+          <ul className="home-papers">
             {PAPERS.map((p) => (
-              <li key={p.ref} className="paper-row">
-                <span className="paper-ref">{p.ref}</span>
+              <li key={p.ref}>
+                <span className="hp-ref">{p.ref}</span>
                 <a
-                  className="paper-title"
+                  className="hp-title"
                   href={`https://arxiv.org/abs/${p.arxiv}`}
                   target="_blank"
                   rel="noreferrer"
                 >
                   {p.title}
                 </a>
-                <span className="paper-arxiv">arXiv:{p.arxiv}</span>
-                <span className="paper-note">{p.note}</span>
+                <span className="hp-arxiv">arXiv:{p.arxiv}</span>
               </li>
             ))}
           </ul>

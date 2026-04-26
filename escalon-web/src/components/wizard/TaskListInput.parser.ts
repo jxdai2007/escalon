@@ -1,8 +1,41 @@
-import type { BakeoffTaskInput } from "../../lib/types";
+import type { BakeoffTaskInput, RubricCriterion } from "../../lib/types";
+
+export const DEFAULT_QUALITY_CRITERION_WITH_LEVELS: RubricCriterion = {
+  name: "quality",
+  description: "overall output quality",
+  weight: 1.0,
+  levels: [
+    {
+      score: 1,
+      label: "broken",
+      example: "output is empty, irrelevant, or fails the task entirely",
+    },
+    {
+      score: 2,
+      label: "weak",
+      example: "addresses the task but with major flaws or omissions",
+    },
+    {
+      score: 3,
+      label: "acceptable",
+      example: "meets the basic requirement; serviceable but unremarkable",
+    },
+    {
+      score: 4,
+      label: "strong",
+      example: "addresses the task well with minor room to improve",
+    },
+    {
+      score: 5,
+      label: "exemplary",
+      example: "outstanding, complete, no obvious flaws",
+    },
+  ],
+};
 
 const DEFAULT_RUBRIC = {
   criteria: [
-    { name: "quality", description: "overall output quality", weight: 1.0 },
+    DEFAULT_QUALITY_CRITERION_WITH_LEVELS,
   ],
 };
 

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { fmtTokens, fmtUsd, fmtMs, fmtScore, fmtPct } from "./MetricsBanner.format";
+import { fmtTokens, fmtUsd, fmtMs, fmtScore } from "./MetricsBanner.format";
 
 interface MetricsBannerProps {
   loopId: string;
@@ -14,7 +14,7 @@ export function MetricsBanner({ loopId }: MetricsBannerProps) {
   });
 
   if (isLoading || !data) {
-    return <div className="metrics-banner metrics-banner--loading" />;
+    return <div className="metrics-banner metrics-banner-loading" />;
   }
 
   const totalTokens = data.tokens_in_total + data.tokens_out_total;
@@ -25,25 +25,25 @@ export function MetricsBanner({ loopId }: MetricsBannerProps) {
 
   return (
     <div className="metrics-banner">
-      <div className="metrics-banner__atom">
-        <span className="metrics-banner__label">tokens</span>
-        <span className="metrics-banner__value">{fmtTokens(totalTokens)}</span>
+      <div className="metrics-banner-atom">
+        <span className="metrics-banner-label">tokens</span>
+        <span className="metrics-banner-value">{fmtTokens(totalTokens)}</span>
       </div>
-      <div className="metrics-banner__atom">
-        <span className="metrics-banner__label">cost</span>
-        <span className="metrics-banner__value">{fmtUsd(data.cost_usd)}</span>
+      <div className="metrics-banner-atom">
+        <span className="metrics-banner-label">cost</span>
+        <span className="metrics-banner-value">{fmtUsd(data.cost_usd)}</span>
       </div>
-      <div className="metrics-banner__atom">
-        <span className="metrics-banner__label">p50</span>
-        <span className="metrics-banner__value">{fmtMs(data.latency_ms_p50)}</span>
+      <div className="metrics-banner-atom">
+        <span className="metrics-banner-label">p50</span>
+        <span className="metrics-banner-value">{fmtMs(data.latency_ms_p50)}</span>
       </div>
-      <div className="metrics-banner__atom">
-        <span className="metrics-banner__label">p95</span>
-        <span className="metrics-banner__value">{fmtMs(data.latency_ms_p95)}</span>
+      <div className="metrics-banner-atom">
+        <span className="metrics-banner-label">p95</span>
+        <span className="metrics-banner-value">{fmtMs(data.latency_ms_p95)}</span>
       </div>
-      <div className="metrics-banner__atom">
-        <span className="metrics-banner__label">score 95% CI</span>
-        <span className="metrics-banner__value">{scoreRange}</span>
+      <div className="metrics-banner-atom">
+        <span className="metrics-banner-label">score 95% CI</span>
+        <span className="metrics-banner-value">{scoreRange}</span>
       </div>
     </div>
   );

@@ -46,10 +46,8 @@ export default function RunsList() {
     ? (loops.reduce((s, l) => s + l.delta, 0) / loops.length).toFixed(2)
     : "0";
   const totalIters = loops.reduce((s, l) => s + l.iters, 0);
-  // Metric atoms — cost_usd and token totals are not yet on LoopListEntry;
-  // cast via unknown to avoid TS error while preserving runtime 0 fallback.
-  const totalCostUsd = loops.reduce((s, l) => s + ((l as unknown as { cost_usd?: number }).cost_usd ?? 0), 0);
-  const totalTokens = loops.reduce((s, l) => s + ((l as unknown as { tokens_total?: number }).tokens_total ?? 0), 0);
+  const totalCostUsd = loops.reduce((s, l) => s + (l.cost_usd ?? 0), 0);
+  const totalTokens = loops.reduce((s, l) => s + (l.tokens_total ?? 0), 0);
   const bestLoop = loops.reduce<LoopListEntry | null>(
     (a, b) => (!a || b.delta > a.delta ? b : a),
     null,

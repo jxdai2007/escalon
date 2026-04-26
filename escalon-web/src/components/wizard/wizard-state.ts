@@ -7,6 +7,7 @@ import type {
   LoopConfig,
   ManualRow,
 } from "../../lib/types";
+import { DEFAULT_QUALITY_CRITERION_WITH_LEVELS } from "./TaskListInput.parser.ts";
 
 // ──────────────────────────────────────────────────────────────────────────
 // Domain types
@@ -317,6 +318,8 @@ import type {
   BakeoffCreateRequestV2,
   BakeoffSource,
   BakeoffTaskInput,
+  InferProvenance,
+  InferRubricResponse,
   RubricCriterion,
 } from "../../lib/types";
 
@@ -342,6 +345,10 @@ export interface UnifiedWizardState {
   tasks: BakeoffTaskInput[];
   rubric: UnifiedRubric;
   calibration: UnifiedCalibrationRow[];
+  inferring: boolean;
+  inferError: string | null;
+  inferProvenance: InferProvenance | null;
+  inferEdited: boolean;
   models: string[];
   evaluator: "rubric" | "council";
   submitting: boolean;
@@ -361,6 +368,10 @@ export function initialUnifiedWizardState(
     tasks: [],
     rubric: { criteria: [] },
     calibration: [],
+    inferring: false,
+    inferError: null,
+    inferProvenance: null,
+    inferEdited: false,
     models: [],
     evaluator: "rubric",
     submitting: false,
@@ -375,6 +386,12 @@ export type UnifiedAction =
   | { type: "SET_VALUES_TEXT"; values_text: string }
   | { type: "SET_REPO"; repo_url?: string; repo_path?: string }
   | { type: "SET_TASKS"; tasks: BakeoffTaskInput[] }
+  | { type: "INFER_START" }
+  | { type: "INFER_SUCCESS"; payload: InferRubricResponse }
+  | { type: "INFER_FAILURE"; error: string }
+  | { type: "RETRY_INFER" }
+  | { type: "USE_DEFAULT_RUBRIC" }
+  | { type: "MARK_INFER_EDITED" }
   | { type: "SET_RUBRIC_CRITERIA"; criteria: RubricCriterion[] }
   | { type: "SET_CALIBRATION"; calibration: UnifiedCalibrationRow[] }
   | { type: "SET_MODELS"; models: string[] }
@@ -403,10 +420,66 @@ export function unifiedWizardReducer(
       };
     case "SET_TASKS":
       return { ...state, tasks: action.tasks };
+    case "INFER_START":
+      return { ...state, inferring: true, inferError: null };
+    case "RETRY_INFER":
+      return {
+        ...state,
+        rubric: { criteria: [] },
+        calibration: [],
+        inferring: true,
+        inferError: null,
+        inferProvenance: null,
+        inferEdited: false,
+      };
+    case "INFER_SUCCESS":
+      return {
+        ...state,
+        step: 2,
+        rubric: { criteria: action.payload.rubric.criteria },
+        calibration: action.payload.calibration,
+        inferring: false,
+        inferError: null,
+        inferProvenance: {
+          task_family: action.payload.task_family,
+          family_rationale: action.payload.provenance.family_rationale,
+        },
+        inferEdited: false,
+      };
+    case "INFER_FAILURE":
+      return {
+        ...state,
+        rubric: { criteria: [] },
+        calibration: [],
+        inferring: false,
+        inferError: action.error,
+        inferProvenance: null,
+        inferEdited: false,
+      };
+    case "USE_DEFAULT_RUBRIC":
+      return {
+        ...state,
+        step: 2,
+        rubric: { criteria: [DEFAULT_QUALITY_CRITERION_WITH_LEVELS] },
+        calibration: [],
+        inferring: false,
+        inferProvenance: null,
+        inferEdited: false,
+      };
+    case "MARK_INFER_EDITED":
+      return { ...state, inferEdited: true };
     case "SET_RUBRIC_CRITERIA":
-      return { ...state, rubric: { criteria: action.criteria } };
+      return {
+        ...state,
+        rubric: { criteria: action.criteria },
+        inferEdited: state.inferProvenance && !state.inferEdited ? true : state.inferEdited,
+      };
     case "SET_CALIBRATION":
-      return { ...state, calibration: action.calibration };
+      return {
+        ...state,
+        calibration: action.calibration,
+        inferEdited: state.inferProvenance && !state.inferEdited ? true : state.inferEdited,
+      };
     case "SET_MODELS":
       return { ...state, models: action.models };
     case "SET_EVALUATOR":

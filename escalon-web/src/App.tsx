@@ -8,6 +8,8 @@ import RunsList from "./routes/RunsList";
 import RunsHistory from "./routes/RunsHistory";
 import RunsNew from "./routes/RunsNew";
 import RunViewer from "./routes/RunViewer";
+import RunsListSim from "./routes/RunsListSim";
+import RunViewerSim from "./routes/RunViewerSim";
 import AgentsPage from "./routes/Agents";
 
 function RedirectBakeoffToRun() {
@@ -40,6 +42,8 @@ export default function App() {
         <Route path="/runs" element={<RunsList />} />
         <Route path="/runs/past" element={<RunsHistory />} />
         <Route path="/runs/new" element={<RunsNew />} />
+        <Route path="/runs/sim" element={<RunsListSim />} />
+        <Route path="/runs/sim/loop" element={<RunViewerSim />} />
         <Route path="/runs/:id" element={<RunViewer />} />
         <Route path="/agents" element={<AgentsPage />} />
 
