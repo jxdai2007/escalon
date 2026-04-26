@@ -411,6 +411,14 @@ export const PIPELINE_STEPS: PipelineStep[] = [
   { id: "return", label: "return", desc: "improved agent + before/after" },
 ];
 
+// Step metadata keyed by step id. The chip stream uses this to look up label/desc per chip.
+export const STEP_META: Record<string, PipelineStep> = Object.fromEntries(
+  PIPELINE_STEPS.map((s) => [s.id, s]),
+);
+
+// Trailing cap step when a loop terminates (idempotent — return is already in PIPELINE_STEPS).
+STEP_META["return"] = { id: "return", label: "return", desc: "improved agent + before/after" };
+
 export const RF_TAXONOMY: Record<string, string> = {
   "RF-01": "Fabricated evidence",
   "RF-08": "Evidential insufficiency",
