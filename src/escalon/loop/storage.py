@@ -59,6 +59,21 @@ def init_schema(conn: sqlite3.Connection) -> None:
         except sqlite3.OperationalError:
             pass
 
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS proposal_library (
+            loop_id           TEXT NOT NULL,
+            name              TEXT NOT NULL,
+            description       TEXT,
+            plan_json         TEXT NOT NULL,
+            source_urls_json  TEXT,
+            rationale         TEXT,
+            created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            pick_count        INTEGER NOT NULL DEFAULT 0,
+            win_count         INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (loop_id, name)
+        )
+    """)
+
 
 def insert_loop(
     conn: sqlite3.Connection,
