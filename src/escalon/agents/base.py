@@ -120,6 +120,8 @@ class TraceStep:
     output: str
     tokens_in: int = 0
     tokens_out: int = 0
+    reasoning_tokens: int = 0      # NEW — provider thinking tokens
+    latency_ms: int = 0            # NEW — wall-clock ms for this block
     meta: dict[str, Any] = field(default_factory=dict)
 
 
