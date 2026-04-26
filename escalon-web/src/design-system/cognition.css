@@ -4070,3 +4070,243 @@ h2 {
     stroke-dashoffset: 0 !important;
   }
 }
+
+/* ── EventTicker (loop viewer redesign) ──────────────────── */
+.lvr-et {
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0 -18px;
+  padding: 0 18px;
+}
+.lvr-et-row {
+  display: grid;
+  grid-template-columns: 50px 14px 1fr;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 11px;
+  align-items: baseline;
+  line-height: 1.3;
+}
+.lvr-et-ts    { color: var(--color-text-faint); font-size: 10px; font-family: var(--font-mono); }
+.lvr-et-glyph { width: 12px; text-align: center; font-size: 10px; }
+.lvr-et-glyph.mint   { color: var(--color-mint); }
+.lvr-et-glyph.rose   { color: var(--color-status-rejected); }
+.lvr-et-glyph.amber  { color: var(--color-amber, #d9a557); }
+.lvr-et-glyph.accent { color: var(--color-accent); }
+.lvr-et-glyph.muted  { color: var(--color-text-faint); }
+.lvr-et-kind  { color: var(--color-text-secondary); font-family: var(--font-mono); }
+.lvr-et-empty {
+  padding: 16px 0;
+  text-align: center;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.lvr-et-live {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 0 8px;
+  font-size: 10px;
+  color: var(--color-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 4px;
+}
+.lvr-et-live::before {
+  content: '';
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--color-accent);
+  animation: lvr-pulse-dot 1.2s infinite;
+}
+
+/* ── PaperCard ───────────────────────────────────────────── */
+.lvr-paper-card {
+  display: block;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lvr-paper-card:hover { border-color: var(--color-mint); }
+.lvr-paper-tags {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.lvr-tag {
+  font-family: var(--font-mono);
+  font-size: 9px; padding: 2px 6px; border-radius: 2px;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+.lvr-tag.arxiv {
+  background: color-mix(in oklab, var(--color-mint) 12%, transparent);
+  border-color: color-mix(in oklab, var(--color-mint) 40%, var(--color-border));
+  color: var(--color-mint);
+}
+.lvr-tag.venue {
+  color: var(--color-accent);
+  border-color: color-mix(in oklab, var(--color-accent) 40%, var(--color-border));
+}
+.lvr-paper-title {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px; color: var(--color-text-primary);
+  font-weight: 500; line-height: 1.35;
+  margin-bottom: 8px;
+}
+.lvr-paper-authority {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px; align-items: center;
+  font-size: 10px; color: var(--color-text-muted);
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  background: var(--color-canvas);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+}
+.lvr-paper-authority .lab { letter-spacing: 0.1em; }
+.lvr-paper-authority .bar {
+  height: 4px; background: var(--color-border); border-radius: 2px; overflow: hidden;
+}
+.lvr-paper-authority .bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-accent), var(--color-mint));
+}
+.lvr-paper-authority .num { color: var(--color-mint); }
+.lvr-paper-excerpt {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 11.5px; color: var(--color-text-secondary);
+  line-height: 1.5; margin-bottom: 8px;
+}
+.lvr-paper-cite {
+  font-family: var(--font-mono);
+  font-size: 10px; color: var(--color-text-faint);
+  letter-spacing: 0.04em;
+  display: flex; gap: 12px;
+}
+.lvr-paper-cite span strong {
+  color: var(--color-text-secondary); font-weight: 500;
+}
+
+/* ── ReflectionCard (no side-stripe) ─────────────────────── */
+.lvr-reflect {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+}
+.lvr-reflect-head {
+  display: flex; gap: 8px; align-items: baseline;
+  margin-bottom: 8px;
+}
+.lvr-iter {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-accent);
+  letter-spacing: 0.14em;
+}
+.lvr-iter::before {
+  content: 'iter ';
+  color: var(--color-text-faint);
+}
+.lvr-delta {
+  font-size: 11px;
+  margin-left: auto;
+  font-family: var(--font-mono);
+}
+.lvr-reflect-body {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.lvr-hypo {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+  border-top: 1px solid var(--color-border);
+  padding-top: 8px;
+  font-family: var(--font-mono);
+}
+.lvr-hypo strong {
+  color: var(--color-accent);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 9px;
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* ── ProposalCard (amber CTA) ────────────────────────────── */
+.lvr-proposal {
+  background: var(--color-surface);
+  border: 1px solid var(--color-amber, #d9a557);
+  border-radius: 4px;
+  padding: 14px;
+  margin-bottom: 8px;
+}
+.lvr-proposal-head {
+  display: flex; gap: 8px; align-items: baseline; margin-bottom: 8px;
+}
+.lvr-proposal-glyph {
+  font-size: 18px; color: var(--color-amber, #d9a557); line-height: 1;
+}
+.lvr-proposal-name {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px; color: var(--color-text-primary); font-weight: 500;
+}
+.lvr-proposal-meta {
+  margin-left: auto;
+  font-size: 9px; color: var(--color-amber, #d9a557);
+  letter-spacing: 0.16em; text-transform: uppercase;
+  border: 1px solid var(--color-amber, #d9a557);
+  padding: 2px 6px; border-radius: 2px;
+  font-family: var(--font-mono);
+}
+.lvr-proposal-desc {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px; color: var(--color-text-secondary);
+  line-height: 1.5; margin-bottom: 10px;
+}
+.lvr-proposal-foot {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 10px; color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+  margin-bottom: 10px;
+  font-family: var(--font-mono);
+}
+.lvr-proposal-foot .auth { color: var(--color-mint); }
+.lvr-proposal-actions {
+  display: flex; gap: 8px;
+}
+.lvr-btn {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 10px; letter-spacing: 0.1em;
+  padding: 7px 10px; border-radius: 2px; cursor: pointer;
+  text-transform: lowercase; text-align: center;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms;
+}
+.lvr-btn:active { transform: scale(0.97); }
+.lvr-btn.primary {
+  background: var(--color-accent);
+  color: var(--color-bg);
+  border: 1px solid var(--color-accent);
+}
+.lvr-btn.primary:hover {
+  background: color-mix(in oklab, var(--color-accent) 90%, white);
+}
+.lvr-btn.ghost {
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-strong);
+}
