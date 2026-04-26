@@ -1352,6 +1352,7 @@ input[type="range"]::-moz-range-thumb {
   margin-left: auto; animation: pulse 1s infinite;
 }
 @keyframes pulse { 0%,100% { opacity: .3; } 50% { opacity: 1; } }
+.pipeline-step-wrap { flex-shrink: 0; }
 .pipeline-link { width: 12px; height: 1px; background: var(--color-border); flex-shrink: 0; }
 .pipeline-link.done { background: var(--color-mint); }
 

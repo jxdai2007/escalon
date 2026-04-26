@@ -1,4 +1,4 @@
-type InferStage = "parse" | "synthesise" | "score" | "done" | "error";
+import type { InferStage } from "@/routes/RunsNew.infer";
 
 interface Props {
   stage: InferStage;

@@ -28,7 +28,7 @@ test("api.intake.inferRubricV2 posts to /api/intake/infer-rubric-v2 and returns 
 
   try {
     const out = await api.intake.inferRubricV2({
-      source: "intent",
+      source: "describe",
       description: "  build an API agent  ",
       values_text: " correctness ",
       repo_url: " https://example.com/repo.git ",
@@ -39,7 +39,7 @@ test("api.intake.inferRubricV2 posts to /api/intake/infer-rubric-v2 and returns 
     assert.equal(capturedInput, "/api/intake/infer-rubric-v2");
     assert.equal(capturedInit?.method, "POST");
     assert.deepEqual(JSON.parse(String(capturedInit?.body)), {
-      source: "intent",
+      source: "describe",
       description: "build an API agent",
       values_text: "correctness",
       repo_url: "https://example.com/repo.git",
@@ -74,7 +74,7 @@ test("api.intake.inferRubricV2 trims whitespace without changing string field pr
 
   try {
     await api.intake.inferRubricV2({
-      source: "repo",
+      source: "codebase",
       description: "   ",
       values_text: "  ",
       repo_url: " ",
@@ -82,7 +82,7 @@ test("api.intake.inferRubricV2 trims whitespace without changing string field pr
     });
 
     assert.deepEqual(JSON.parse(String(capturedInit?.body)), {
-      source: "repo",
+      source: "codebase",
       description: "",
       values_text: "",
       repo_url: "",
