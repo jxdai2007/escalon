@@ -30,6 +30,29 @@ if TYPE_CHECKING:
 Provider = Literal["anthropic", "openrouter", "gemini", "openai"]
 
 
+@dataclass
+class ToolCall:
+    """A single tool call requested by the model."""
+
+    id: str
+    name: str
+    arguments: dict
+
+
+@dataclass
+class ToolCallResult:
+    """Result of a tool-calling chat completion: either text content or tool calls.
+
+    `content` is None when the model emitted tool calls (and vice versa).
+    """
+
+    content: str | None
+    tool_calls: list[ToolCall]
+    tokens_in: int = 0
+    tokens_out: int = 0
+    reasoning_tokens: int = 0
+
+
 def _extract_reasoning_tokens(usage: Any) -> int:
     """Extract provider-specific reasoning/thinking tokens from a usage object.
 
@@ -216,6 +239,86 @@ class LLMClient:
         # Should be unreachable; satisfy type-checker.
         raise RuntimeError("complete() exhausted retry loop without returning")  # pragma: no cover
 
+    async def complete_with_tools(
+        self,
+        model: ModelSpec | str,
+        messages: list[dict],
+        *,
+        tools: list[dict],
+        tool_choice: str | dict = "auto",
+        max_tokens: int = 4000,
+        temperature: float = 0.0,
+        system: str | None = None,
+    ) -> ToolCallResult:
+        """Tool-using chat completion. Returns either content text OR tool_calls.
+
+        OpenAI/OpenRouter tool-calling spec. Reasoning_effort=high is auto-applied
+        for gpt-5* models per the existing _openai_raw wiring.
+        Anthropic provider is not supported — raise NotImplementedError.
+        """
+        import json as _json
+
+        m = model if isinstance(model, ModelSpec) else ModelSpec.parse(model)
+        if m.provider == "anthropic":
+            raise NotImplementedError(
+                "complete_with_tools requires an OpenAI-compatible provider "
+                "(openrouter/openai/gemini); anthropic is not supported"
+            )
+
+        async with self._sem:
+            for attempt in range(self._retry_max):
+                try:
+                    resp = await self._raw_call(
+                        model,
+                        messages,
+                        timeout=self._timeout,
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                        system=system,
+                    )
+
+                    msg = resp.choices[0].message
+                    raw_calls = getattr(msg, "tool_calls", None) or []
+                    parsed_calls: list[ToolCall] = []
+                    for tc in raw_calls:
+                        try:
+                            args = (
+                                _json.loads(tc.function.arguments)
+                                if tc.function.arguments
+                                else {}
+                            )
+                        except Exception:
+                            args = {}
+                        parsed_calls.append(
+                            ToolCall(id=tc.id, name=tc.function.name, arguments=args)
+                        )
+
+                    u = getattr(resp, "usage", None)
+                    tokens_in = getattr(u, "prompt_tokens", 0) if u else 0
+                    tokens_out = getattr(u, "completion_tokens", 0) if u else 0
+                    reasoning_tokens = _extract_reasoning_tokens(u)
+
+                    self._cost_meter.record(
+                        provider=str(model),
+                        tokens_in=int(tokens_in),
+                        tokens_out=int(tokens_out),
+                    )
+
+                    return ToolCallResult(
+                        content=msg.content,
+                        tool_calls=parsed_calls,
+                        tokens_in=int(tokens_in),
+                        tokens_out=int(tokens_out),
+                        reasoning_tokens=reasoning_tokens,
+                    )
+                except self._rate_limit_exc_types:
+                    if attempt == self._retry_max - 1:
+                        raise
+                    await asyncio.sleep(2**attempt)
+        raise RuntimeError(  # pragma: no cover
+            "complete_with_tools() exhausted retries without returning"
+        )
+
     def _extract_text(self, resp: Any) -> str:
         """Extract text string from a raw provider response."""
         # Anthropic SDK: resp.content is list of ContentBlock
@@ -290,9 +393,14 @@ class LLMClient:
         msgs = list(messages)
         if system:
             msgs = [{"role": "system", "content": system}, *msgs]
-        return await client.chat.completions.create(
-            model=spec.model,
-            messages=msgs,  # type: ignore[arg-type]
-            max_tokens=max_tokens,
-            temperature=temperature,
-        )
+        kwargs: dict[str, Any] = {
+            "model": spec.model,
+            "messages": msgs,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+        # Tier A orchestration: GPT-5+ models get reasoning_effort=high via OpenRouter.
+        # spec.model is e.g. "openai/gpt-5.5" when provider="openrouter".
+        if "gpt-5" in spec.model:
+            kwargs["extra_body"] = {"reasoning": {"effort": "high"}}
+        return await client.chat.completions.create(**kwargs)  # type: ignore[arg-type]
