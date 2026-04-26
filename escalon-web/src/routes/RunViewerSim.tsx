@@ -22,45 +22,78 @@ import type { LoopEvent, LoopMetrics, LoopListEntry } from "@/lib/types";
 
 const SIM_LOOP_ID = "sim-loop-coder";
 const SIM_BAKEOFF_ID = "sim-bakeoff-coder";
-const EVENT_INTERVAL_MS = 4_000;
+const REPLAY_HISTORY_MS = 600;   // fast catch-up while replaying history
+const REPLAY_LIVE_MS = 4_000;    // realistic live cadence afterwards
 
 export default function RunViewerSim() {
-  const [events, setEvents] = useState<LoopEvent[]>(() =>
-    MOCK_EVENT_HISTORY.map((e) => ({ ...e })),
-  );
-  const futureRef = useRef([...MOCK_EVENT_FUTURE]);
+  const [runKey, setRunKey] = useState(0);
+  const [events, setEvents] = useState<LoopEvent[]>([]);
+  const queueRef = useRef<LoopEvent[]>([]);
+  const historyLeftRef = useRef(0);
 
   useEffect(() => {
-    const id = setInterval(() => {
-      const next = futureRef.current.shift();
+    setEvents([]);
+    queueRef.current = [
+      ...MOCK_EVENT_HISTORY.map((e) => ({ ...e })),
+      ...MOCK_EVENT_FUTURE.map((e) => ({ ...e, ts: new Date().toISOString() }) as LoopEvent),
+    ];
+    historyLeftRef.current = MOCK_EVENT_HISTORY.length;
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    function tick() {
+      if (cancelled) return;
+      const next = queueRef.current.shift();
       if (!next) {
-        futureRef.current = MOCK_EVENT_FUTURE.map((e) => ({
+        // Loop: requeue future segment so the sim never goes silent
+        queueRef.current = MOCK_EVENT_FUTURE.map((e) => ({
           ...e,
           sequence_id: e.sequence_id + 100,
-        }));
-        return;
+          ts: new Date().toISOString(),
+        }) as LoopEvent);
+      } else {
+        setEvents((es) => [...es, { ...next, ts: new Date().toISOString() }]);
+        if (historyLeftRef.current > 0) historyLeftRef.current -= 1;
       }
-      setEvents((es) => [...es, { ...next, ts: new Date().toISOString() }]);
-    }, EVENT_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, []);
+      const delay = historyLeftRef.current > 0 ? REPLAY_HISTORY_MS : REPLAY_LIVE_MS;
+      timer = setTimeout(tick, delay);
+    }
+    timer = setTimeout(tick, REPLAY_HISTORY_MS);
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [runKey]);
+
+  const restart = () => setRunKey((k) => k + 1);
 
   return (
     <main className="main">
       <AppHeader crumbs={["workspace", "runs", SIM_BAKEOFF_ID]} />
       <div className="run-shell">
         <header className="run-top-bar">
-          <span className="status-pill">loop_running</span>
+          <span className="status-pill status-pill-live">loop_running</span>
           <span className="run-id">{SIM_BAKEOFF_ID}</span>
-          <span className="muted">loop: {SIM_LOOP_ID}</span>
-          <span style={{
-            marginLeft: "auto",
-            fontSize: 11,
-            color: "var(--color-text-faint)",
-            fontFamily: "var(--font-mono)",
-            letterSpacing: "0.08em",
-          }}>
-            ◉ sim
+          <span className="run-top-bar-actions">
+            <span style={{
+              fontSize: 11,
+              color: "var(--color-text-faint)",
+              fontFamily: "var(--font-mono)",
+              letterSpacing: "0.08em",
+              marginRight: 12,
+            }}>
+              ◉ sim
+            </span>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={restart}
+              title="replay the simulation from the beginning"
+            >
+              ↺ restart
+            </button>
           </span>
         </header>
 
