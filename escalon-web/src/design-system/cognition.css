@@ -4529,6 +4529,55 @@ h2 {
   color: var(--color-text-secondary);
 }
 
+/* Stream layout for the chip rail (replaces the fixed grid). */
+.lvr-pipeline-stream-scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.lvr-pipeline-stream-scroller::-webkit-scrollbar { display: none; }
+.lvr-pipeline-stream {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  position: relative;
+  z-index: 1;
+  padding-top: 14px;
+}
+.lvr-pipeline-group {
+  display: flex;
+  align-items: stretch;
+  position: relative;
+}
+.lvr-pipeline-iter-tag {
+  position: absolute;
+  top: -10px;
+  left: 8px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+.lvr-pipeline-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--color-border);
+  opacity: 0.6;
+  margin: 4px 8px 0;
+  min-height: 36px;
+}
+.lvr-pipeline-group-chips {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 0 8px;
+}
+.lvr-pipeline-group-chips .lvr-pipeline-step {
+  min-width: 64px;
+}
+
 /* ── LineageDetailPanel ──────────────────────────────────── */
 .lvr-detail {
   margin-top: 24px;
@@ -4620,33 +4669,24 @@ h2 {
 
 /* ── LineageTreeLive ─────────────────────────────────────── */
 .lvr-tree-wrap { position: relative; }
-.lvr-hscroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-behavior: smooth;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+/* Pan surface for LineageTreeLive — replaces nested h+v scroll containers. */
+.lvr-pan-viewport {
+  position: relative;
+  overflow: hidden;
+  height: 360px;
   background:
     linear-gradient(var(--paper-line) 1px, transparent 1px) 0 0/100% 50px,
     linear-gradient(90deg, var(--paper-line) 1px, transparent 1px) 0 0/50px 100%,
     var(--color-canvas);
-  cursor: grab;
   border: 1px solid var(--color-border);
   border-radius: 2px;
+  touch-action: none;
+  user-select: none;
 }
-.lvr-hscroll:active { cursor: grabbing; }
-.lvr-hscroll::-webkit-scrollbar { display: none; }
-
-.lvr-vscroll {
-  overflow-y: auto;
-  overflow-x: hidden;
-  scroll-behavior: smooth;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  border-top: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
+.lvr-pan-stage {
+  position: relative;
+  will-change: transform;
 }
-.lvr-vscroll::-webkit-scrollbar { display: none; }
 
 .lvr-chart, .lvr-labels { display: block; }
 
