@@ -262,16 +262,33 @@ def _read_council_def() -> dict:
 
 
 async def _read_council_handler(arguments: dict, context: dict) -> dict:
-    """Reads council scoring data persisted alongside the variant."""
+    """Reads council scoring data persisted alongside the variant.
+
+    Council persistence is opportunistic — the column doesn't exist in the
+    base lineage_nodes schema. We probe for it and return a clean error if
+    absent so the agent can adapt instead of crashing the loop.
+    """
     import json as _json
+    import sqlite3 as _sqlite3
+
     conn = context.get("conn")
     if conn is None:
         return {"error": "no conn in context"}
     variant_id = arguments.get("variant_id", "")
-    row = conn.execute(
-        "SELECT council_scores_json FROM lineage_nodes WHERE id = ?",
-        (variant_id,),
-    ).fetchone()
+
+    # Probe column presence — graceful when the schema doesn't include it.
+    cols = {c[1] for c in conn.execute("PRAGMA table_info(lineage_nodes)").fetchall()}
+    if "council_scores_json" not in cols:
+        return {"error": "council_scores_json not persisted on lineage_nodes (schema does not record per-variant council breakdowns yet)"}
+
+    try:
+        row = conn.execute(
+            "SELECT council_scores_json FROM lineage_nodes WHERE id = ?",
+            (variant_id,),
+        ).fetchone()
+    except _sqlite3.OperationalError as e:
+        return {"error": f"sqlite error: {e}"}
+
     if row is None or not row["council_scores_json"]:
         return {"error": f"no council data for {variant_id!r}"}
     return {"council": _json.loads(row["council_scores_json"]), "variant_id": variant_id}
@@ -409,7 +426,18 @@ def _final_picks_def() -> dict:
                                 "rationale": {"type": "string"},
                                 "hyperparams": {"type": "object"},
                                 "name": {"type": "string"},
-                                "plan": {"type": "array"},
+                                "plan": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "strategy": {"type": "string"},
+                                            "target": {"type": "string"},
+                                            "hyperparams": {"type": "object"},
+                                        },
+                                        "required": ["strategy", "target"],
+                                    },
+                                },
                                 "source_urls": {"type": "array", "items": {"type": "string"}},
                                 "expected_gain": {"type": "number"},
                             },
@@ -420,7 +448,16 @@ def _final_picks_def() -> dict:
                         "type": "object",
                         "properties": {
                             "queries_run": {"type": "array", "items": {"type": "string"}},
-                            "papers_read": {"type": "array"},
+                            "papers_read": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "url": {"type": "string"},
+                                        "key_insight": {"type": "string"},
+                                    },
+                                },
+                            },
                             "library_proposals_consulted": {"type": "array", "items": {"type": "string"}},
                             "synthesis_reasoning": {"type": "string"},
                         },
