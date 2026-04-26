@@ -2572,3 +2572,24 @@ input[type="range"]::-moz-range-thumb    { width: 18px; height: 18px; }
   color: var(--color-text-secondary);
   line-height: 1.2;
 }
+
+/* Phase 12 — ModelPicker */
+.model-picker { margin: 12px 0; }
+.model-picker-grid { display: flex; flex-direction: column; gap: 6px; }
+.model-picker-row {
+  display: grid; grid-template-columns: 24px 1fr 70px;
+  align-items: center; gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border); border-radius: 4px;
+  cursor: pointer; font-size: 13px;
+}
+.model-picker-row.selected { border-color: var(--color-accent); }
+.model-picker-row input[type="checkbox"] { accent-color: var(--color-accent); }
+.model-picker-id { font-family: var(--font-mono); }
+.model-picker-tier {
+  font-size: 10px; text-align: center; padding: 2px 6px; border-radius: 3px;
+  text-transform: lowercase;
+}
+.model-picker-tier-cheap { background: color-mix(in srgb, #4caf50 25%, transparent); color: #4caf50; }
+.model-picker-tier-mid { background: color-mix(in srgb, var(--color-accent) 25%, transparent); color: var(--color-accent); }
+.model-picker-tier-pricey { background: color-mix(in srgb, #ffaa00 25%, transparent); color: #ffaa00; }
