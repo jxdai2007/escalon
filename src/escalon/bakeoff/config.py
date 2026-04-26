@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
@@ -58,7 +59,7 @@ class Bakeoff(BaseModel):
     budget_per_item_tokens: int = 2048
 
 
-BakeoffSource = Literal["codebase", "task_list", "intent"]
+BakeoffSource = Literal["codebase", "task_list", "intent", "agent_spec"]
 
 
 class BakeoffCreateRequest(BaseModel):
@@ -81,6 +82,7 @@ class BakeoffCreateRequest(BaseModel):
     repo_path: str | None = None
     tasks: list[BakeoffTask] | None = None
     description: str | None = None
+    spec_json_content: str | None = None
     values_text: str | None = None
     models: list[str]
     evaluator: str | dict = "rubric"
@@ -106,4 +108,15 @@ class BakeoffCreateRequest(BaseModel):
         elif self.source == "intent":
             if not self.description:
                 raise ValueError("source=intent requires description")
+        elif self.source == "agent_spec":
+            if not self.spec_json_content:
+                raise ValueError("source=agent_spec requires spec_json_content")
+            try:
+                parsed = json.loads(self.spec_json_content)
+            except Exception:
+                raise ValueError("spec_json_content must be valid JSON")
+            if not isinstance(parsed.get("blocks"), list) or len(parsed["blocks"]) == 0:
+                raise ValueError("spec_json_content.blocks must be a non-empty array")
+            if not parsed.get("task_description"):
+                raise ValueError("spec_json_content.task_description is required")
         return self
