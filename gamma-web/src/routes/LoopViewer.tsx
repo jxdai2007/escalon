@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
@@ -38,14 +38,17 @@ interface NodeCircleProps {
   node: PositionedNode;
   current: string | null;
   inAncestry: boolean;
+  isWinner: boolean;
+  isPrevWinner: boolean;
+  vbW: number;
   onClick: (id: string) => void;
   onHover: (id: string | null) => void;
 }
-function NodeCircle({ node, current, inAncestry, onClick, onHover }: NodeCircleProps) {
+function NodeCircle({ node, current, inAncestry, isWinner, isPrevWinner, vbW, onClick, onHover }: NodeCircleProps) {
   const isCurrent = node.id === current;
   const isRunning = !node.accepted && node.score === 0;
   const isRejected = !node.accepted && node.failure_reason != null;
-  const r = isCurrent ? 18 : 14;
+  const r = isCurrent ? 28 : 14;
   const fill = isRunning ? "rgba(240, 184, 108, 0.15)"
     : isRejected ? "rgba(255, 107, 138, 0.10)"
     : isCurrent ? "rgba(110, 136, 232, 0.22)"
@@ -53,25 +56,64 @@ function NodeCircle({ node, current, inAncestry, onClick, onHover }: NodeCircleP
     : "rgba(110, 136, 232, 0.08)";
   const stroke = isRunning ? "var(--color-status-running)"
     : isRejected ? "var(--color-status-rejected)"
-    : isCurrent ? "var(--color-accent)"
+    : isCurrent ? "var(--color-mint)"
     : inAncestry ? "var(--color-mint)"
     : "var(--color-accent-soft)";
+
+  // Floating detail chip on selected node — flips to left when near right edge.
+  const chipText = `${strategyDisplay(node.strategy)} → ${node.target}`;
+  const chipScore = node.score > 0 ? node.score.toFixed(3) : "…";
+  const chipDelta = node.delta_from_parent !== 0
+    ? `${node.delta_from_parent >= 0 ? "+" : ""}${node.delta_from_parent.toFixed(3)}`
+    : "";
+  const chipW = Math.max(140, chipText.length * 6.6);
+  const flipLeft = node.x + r + 10 + chipW > vbW - 8;
+  const chipX = flipLeft ? Math.max(8, node.x - r - 10 - chipW) : node.x + r + 10;
+  const chipY = node.y - r - 36;
+
   return (
     <g
+      className={isCurrent ? "lineage-node--selected" : undefined}
       style={{cursor: "pointer"}}
       onClick={() => onClick(node.id)}
       onMouseEnter={() => onHover(node.id)}
       onMouseLeave={() => onHover(null)}
     >
-      {isCurrent && <circle cx={node.x} cy={node.y} r={r + 8} fill="none" stroke="var(--color-accent)" strokeOpacity="0.3" strokeWidth="1"/>}
+      {isCurrent && <circle cx={node.x} cy={node.y} r={r + 8} fill="none" stroke="var(--color-mint)" strokeOpacity="0.3" strokeWidth="1"/>}
+
+      {/* Running: two concentric pulses, mint+amber phased */}
       {isRunning && (
-        <circle cx={node.x} cy={node.y} r={r + 4} fill="none" stroke="var(--color-status-running)" strokeOpacity="0.3" strokeWidth="1">
-          <animate attributeName="r" from={r} to={r + 8} dur="1.4s" repeatCount="indefinite"/>
-          <animate attributeName="stroke-opacity" from="0.4" to="0" dur="1.4s" repeatCount="indefinite"/>
-        </circle>
+        <>
+          <circle cx={node.x} cy={node.y} r={r + 2} fill="none" stroke="var(--color-status-running)" strokeOpacity="0.5" strokeWidth="1.5">
+            <animate attributeName="r" from={r} to={r + 12} dur="1.6s" repeatCount="indefinite"/>
+            <animate attributeName="stroke-opacity" from="0.55" to="0" dur="1.6s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx={node.x} cy={node.y} r={r + 2} fill="none" stroke="var(--color-mint)" strokeOpacity="0.4" strokeWidth="1">
+            <animate attributeName="r" from={r} to={r + 18} dur="1.6s" begin="0.8s" repeatCount="indefinite"/>
+            <animate attributeName="stroke-opacity" from="0.4" to="0" dur="1.6s" begin="0.8s" repeatCount="indefinite"/>
+          </circle>
+        </>
       )}
-      <circle className="node-circle" cx={node.x} cy={node.y} r={r} fill={fill} stroke={stroke} strokeWidth="1.4"/>
-      <text x={node.x} y={node.y + 3} textAnchor="middle" className="node-label title" style={{pointerEvents: "none"}}>
+
+      {/* Previous winner: brief rose flash on overtake */}
+      {isPrevWinner && (
+        <circle cx={node.x} cy={node.y} r={r + 4} fill="none" stroke="var(--color-status-rejected)" strokeWidth="2" className="lineage-prev-winner-flash" />
+      )}
+
+      <circle className="node-circle" cx={node.x} cy={node.y} r={r} fill={fill} stroke={stroke} strokeWidth={isCurrent ? "4" : "1.4"}/>
+
+      {/* Winner crown — mint chevron above winner node */}
+      {isWinner && !isRunning && (
+        <g className="lineage-winner-crown">
+          <path
+            d={`M ${node.x - 7} ${node.y - r - 6} L ${node.x} ${node.y - r - 14} L ${node.x + 7} ${node.y - r - 6}`}
+            fill="none" stroke="var(--color-mint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+          />
+          <circle cx={node.x} cy={node.y - r - 14} r="1.5" fill="var(--color-mint)" />
+        </g>
+      )}
+
+      <text x={node.x} y={node.y + 3} textAnchor="middle" className="node-label title" style={{pointerEvents: "none", fontSize: isCurrent ? "16px" : undefined}}>
         {node.score > 0 ? node.score.toFixed(2) : "…"}
       </text>
       <text x={node.x} y={node.y + r + 14} textAnchor="middle" className="node-score" style={{pointerEvents: "none"}}>
@@ -80,6 +122,34 @@ function NodeCircle({ node, current, inAncestry, onClick, onHover }: NodeCircleP
       <text x={node.x} y={node.y + r + 26} textAnchor="middle" className="node-score" style={{fill: "var(--color-text-faint)", pointerEvents: "none"}}>
         {strategyDisplay(node.strategy)}
       </text>
+
+      {/* Floating detail chip on selected node */}
+      {isCurrent && (
+        <g className="lineage-chip" style={{pointerEvents: "none"}}>
+          <rect
+            x={chipX} y={chipY}
+            width={chipW} height="42"
+            rx="3" ry="3"
+            fill="var(--color-surface-2)"
+            stroke="var(--color-border-strong)"
+            strokeWidth="1"
+          />
+          <text x={chipX + 8} y={chipY + 14} className="lineage-chip__label">
+            {chipText}
+          </text>
+          <text x={chipX + 8} y={chipY + 32} className="lineage-chip__score">
+            score <tspan className="lineage-chip__num">{chipScore}</tspan>
+            {chipDelta && (
+              <>
+                <tspan dx="10">δ </tspan>
+                <tspan className={node.delta_from_parent >= 0 ? "lineage-chip__delta-up" : "lineage-chip__delta-down"}>
+                  {chipDelta}
+                </tspan>
+              </>
+            )}
+          </text>
+        </g>
+      )}
     </g>
   );
 }
@@ -96,7 +166,7 @@ function LineageTree({ tree, current, onSelect }: LineageTreeProps) {
   const vbW = Math.max(900, (layerXs[layerXs.length - 1] ?? LAYER_X_FIRST) + LAYER_X_TAIL_PAD);
   const vbH = LAYER_Y_BOT + LAYER_Y_TAIL_PAD;
   const [hovered, setHovered] = useState<string | null>(null);
-  // Compute ancestry chain (hovered → root) for delight: light up the lineage path
+  // Hover ancestry chain (hovered → root) lights up the lineage in mint.
   const ancestry = useMemo(() => {
     const s = new Set<string>();
     if (!hovered) return s;
@@ -108,6 +178,42 @@ function LineageTree({ tree, current, onSelect }: LineageTreeProps) {
     }
     return s;
   }, [hovered, tree]);
+  // Best-path (root → highest score node) — permanent mint trace.
+  const bestPathIds = useMemo(() => {
+    const s = new Set<string>();
+    const best = tree.reduce<PositionedNode | null>(
+      (a, b) => (b.score > 0 && (!a || b.score > a.score) ? b : a),
+      null,
+    );
+    if (!best) return s;
+    let cur: PositionedNode | undefined = best;
+    while (cur) {
+      s.add(cur.id);
+      const parentId: string | null = cur.parent_id;
+      cur = parentId ? tree.find((n) => n.id === parentId) : undefined;
+    }
+    return s;
+  }, [tree]);
+  // Winner = current best-score node. Track prev winner to flash on overtake.
+  const winnerId = useMemo(() => {
+    const best = tree.reduce<PositionedNode | null>(
+      (a, b) => (b.score > 0 && (!a || b.score > a.score) ? b : a),
+      null,
+    );
+    return best?.id ?? null;
+  }, [tree]);
+  const prevWinnerRef = useRef<string | null>(null);
+  const [prevWinnerId, setPrevWinnerId] = useState<string | null>(null);
+  useEffect(() => {
+    if (winnerId && prevWinnerRef.current && winnerId !== prevWinnerRef.current) {
+      const old = prevWinnerRef.current;
+      setPrevWinnerId(old);
+      const t = setTimeout(() => setPrevWinnerId((p) => (p === old ? null : p)), 1200);
+      return () => clearTimeout(t);
+    }
+    prevWinnerRef.current = winnerId;
+  }, [winnerId]);
+  useEffect(() => { prevWinnerRef.current = winnerId; }, [winnerId]);
   return (
     <svg width="100%" height="100%" viewBox={`0 0 ${vbW} ${vbH}`} preserveAspectRatio="xMidYMid meet">
       <defs>
@@ -129,14 +235,18 @@ function LineageTree({ tree, current, onSelect }: LineageTreeProps) {
         const path = `M ${a.x + 14} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x - 16} ${b.y}`;
         const onPath = current && (b.id === current || a.id === current);
         const inAncestry = ancestry.has(a.id) && ancestry.has(b.id);
-        const cls = inAncestry
-          ? "lineage-edge ancestry"
-          : onPath
-            ? "lineage-edge active"
-            : "lineage-edge";
-        const stroke = inAncestry
+        const isBestPath = bestPathIds.has(a.id) && bestPathIds.has(b.id);
+        const cls = [
+          "lineage-edge",
+          inAncestry ? "ancestry" : "",
+          onPath ? "active" : "",
+          isBestPath ? "lineage-edge--best-path" : "",
+        ].filter(Boolean).join(" ");
+        const stroke = isBestPath
           ? "var(--color-mint)"
-          : onPath ? "var(--color-accent)" : "var(--color-border-strong)";
+          : inAncestry
+            ? "var(--color-mint)"
+            : onPath ? "var(--color-accent)" : "var(--color-border-strong)";
         return (
           <path
             key={e.to}
@@ -144,8 +254,8 @@ function LineageTree({ tree, current, onSelect }: LineageTreeProps) {
             d={path}
             fill="none"
             stroke={stroke}
-            strokeWidth={inAncestry || onPath ? "1.4" : "1"}
-            strokeOpacity={inAncestry ? "0.9" : onPath ? "0.8" : "0.5"}
+            strokeWidth={isBestPath ? "2" : inAncestry || onPath ? "1.4" : "1"}
+            strokeOpacity={isBestPath ? "0.9" : inAncestry ? "0.9" : onPath ? "0.8" : "0.5"}
             markerEnd="url(#arr-c)"
           />
         );
@@ -156,6 +266,9 @@ function LineageTree({ tree, current, onSelect }: LineageTreeProps) {
           node={n}
           current={current}
           inAncestry={ancestry.has(n.id) && n.id !== hovered}
+          isWinner={n.id === winnerId}
+          isPrevWinner={n.id === prevWinnerId}
+          vbW={vbW}
           onClick={onSelect}
           onHover={setHovered}
         />
