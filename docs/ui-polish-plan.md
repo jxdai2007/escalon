@@ -4,16 +4,18 @@
 **Source of truth for design system**: `/DESIGN.md` (root) · bootstrapped from `cognition.css`.
 **Status**: under `/plan-design-review` — awaiting visual mockup phase.
 
+*Updated 2026-04-25 to match new IA — see `docs/superpowers/specs/2026-04-25-ui-simplification-design.md`.*
+
 ---
 
 ## 0. Goal (one sentence)
 
-Bring all 9 routes of `gamma-web` to ship-quality polish — intentional information hierarchy, complete interaction states, reusable token system, AA accessibility, and zero AI-slop patterns — without changing the lab/cognition aesthetic.
+Bring all 6 routes of `gamma-web` to ship-quality polish — intentional information hierarchy, complete interaction states, reusable token system, AA accessibility, and zero AI-slop patterns — without changing the lab/cognition aesthetic.
 
 ## 1. Scope
 
 ### In scope
-- 9 routes: `/loops` (LoopList), `/loops/new` (NewLoop), `/loops/:id` (LoopViewer), `/sim/:agentId` (RunSim), `/runs`, `/strategies`, `/rubrics`, `/agents`, `/bakeoff` *(if wired)*.
+- 6 routes: `/` (Home), `/runs` (RunsList), `/runs/past` (RunsHistory), `/runs/new` (RunsNew wizard), `/runs/:id` (RunViewer), `/agents` (AgentsList).
 - Components: `Sidebar`, `AppHeader`, `Toast`, `NodeDetailPanel`, `CouncilHistogram`, `primitives.tsx`, `bakeoff/*` (4 files).
 - Tokens: canonicalize spacing scale (currently irregular), formalize motion language, lock type scale, audit color usage.
 - Interaction states: loading / empty / error / success / partial — for every screen + component.
@@ -31,7 +33,7 @@ Bring all 9 routes of `gamma-web` to ship-quality polish — intentional informa
 
 ### Open scope decisions (resolved during review)
 - Do we generate fresh creative variants per route via the gstack designer, or polish-from-current?
-- Does `/bakeoff` ship in this PR or behind a flag?
+- Bake-off is now phase 1 of every run; no separate `/bakeoff/*` route.
 
 ## 2. Acceptance gates (every route must pass)
 
@@ -46,15 +48,12 @@ Bring all 9 routes of `gamma-web` to ship-quality polish — intentional informa
 
 | Route | IA | States | Journey | Slop | DesignSys | Resp+A11y | Decisions |
 |---|---|---|---|---|---|---|---|
-| `/loops` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
-| `/loops/new` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
-| `/loops/:id` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
-| `/sim/:agentId` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
+| `/` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
 | `/runs` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
-| `/strategies` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
-| `/rubrics` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
+| `/runs/past` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
+| `/runs/new` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
+| `/runs/:id` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
 | `/agents` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
-| `/bakeoff` | tbd | tbd | tbd | tbd | tbd | tbd | tbd |
 
 Cells filled in after each pass with `N/10 → M/10`.
 

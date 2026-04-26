@@ -14,8 +14,10 @@ Given `(agent, task)` → predict which optimization method wins. DSPy / TextGra
 
 The repo ships two related products that share the eval stack:
 
-1. **Loops** — single-agent optimize cycle (`/loops`). Pick a reference agent → run baseline → diagnose → pick strategies → execute → re-score → return winner. Streams events over SSE.
-2. **Bake-offs** — N×M matrix (`/bakeoff`). Auto-propose tasks from a codebase (clone + heuristic shortlist + LLM pick) → run every (task, model) cell in the background with progress + failure tolerance → score with the same judge panel → render heatmap with per-cell council histograms.
+1. **Bake-off** — N×M matrix (phase 1 of every run). Compare a set of LLMs across the user's tasks; pick the winning baseline.
+2. **Optimization loop** — single-agent optimize cycle (phase 2 of every run, runs against the bake-off winner). Run baseline → diagnose → pick strategies → execute → re-score → return winner. Streams events over SSE.
+
+Both phases live behind a single front-end URL (`/runs/:id`), which auto-advances bake-off → loop. The backend keeps the two entities (`/api/bakeoffs/*` and `/api/loops/*`) separate; the frontend wraps them into one `Run`.
 
 ## Pipeline (the loop path)
 
@@ -154,15 +156,14 @@ GET    /api/openrouter/models              # 1h TTL cache
 
 | Path | Purpose |
 |---|---|
-| `/loops` | List active + completed loops |
-| `/loops/new` | Wizard to start a new optimization loop |
-| `/loops/:id` | Live loop viewer — lineage tree + node detail panel + SSE events |
-| `/sim`, `/sim/:agentId` | Local sim engine (no backend) for design demos |
-| `/agents`, `/strategies`, `/rubrics`, `/runs` | Catalog + history pages |
-| `/bakeoff/new` | 4-step wizard: codebase → propose → review tasks → run |
-| `/bakeoff/:bakeoffId` | Heatmap matrix + cell modal with council histogram |
+| `/` | Home — project overview, papers, single CTA |
+| `/runs` | Live monitor — running + paused runs |
+| `/runs/past` | History — finished, halted, errored runs |
+| `/runs/new` | Unified 4-step wizard (input · rubric · calibrate · models+confirm) |
+| `/runs/:id` | Auto-advance viewer (phase 1 bake-off matrix → phase 2 optimization tree) |
+| `/agents` | Reference agent catalog |
 
-Default redirect is `/` → `/loops`.
+Old paths (`/loops/*`, `/sim/*`, `/strategies`, `/rubrics`, `/start`, `/about`, `/bakeoff/*`) redirect to the new IA. See `docs/superpowers/specs/2026-04-25-ui-simplification-design.md`.
 
 ## Setup
 
