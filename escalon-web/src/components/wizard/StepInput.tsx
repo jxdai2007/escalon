@@ -31,9 +31,7 @@ export function StepInput({ state, dispatch }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const visibleTabs = TABS.filter(
-    (t) => t.source !== "agent" || state.goal === "optimize"
-  );
+  const visibleTabs = TABS;
 
   return (
     <div className="wizard-card">
