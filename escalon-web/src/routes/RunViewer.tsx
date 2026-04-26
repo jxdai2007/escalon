@@ -49,6 +49,18 @@ function lineageLabelsFromTree(
   return out;
 }
 
+// ── Pure gate helper (testable, no React) ─────────────────────
+// Renders "run not found" only when there's an explicit error or
+// when BOTH bakeoff and loop are absent. A loop-only past run
+// (current optimize flow) has no parent bakeoff and must still render.
+export function shouldShowRunNotFound(run: {
+  error: unknown;
+  bakeoff: unknown;
+  loop: unknown;
+}): boolean {
+  return Boolean(run.error) || (!run.bakeoff && !run.loop);
+}
+
 function metaPeriodsFromEvents(_events: unknown[]): SimMetaPeriods {
   return {
     evaluator: [
@@ -98,7 +110,7 @@ export default function RunViewer() {
     );
   }
 
-  if (run.error || !run.bakeoff) {
+  if (shouldShowRunNotFound(run)) {
     return (
       <main className="main">
         <AppHeader crumbs={["workspace", "runs", urlId]} />
@@ -109,7 +121,7 @@ export default function RunViewer() {
 
   return (
     <main className="main">
-      <AppHeader crumbs={["workspace", "runs", run.bakeoff.id]} />
+      <AppHeader crumbs={["workspace", "runs", run.bakeoff?.id ?? run.bakeoff_id ?? urlId]} />
       <div className="run-shell">
         <RunTopBar
           run={run}
