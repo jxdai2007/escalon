@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
 import { Matrix } from "@/components/viewer/Matrix";
 import { RubricRail } from "@/components/viewer/RubricRail";
 import { ResearchNotesRail } from "@/components/viewer/ResearchNotesRail";
-import { NodeDetailPanel } from "@/components/NodeDetailPanel";
 import { MetricsBoard } from "@/components/viewer/MetricsBoard";
 import { PipelineProgress } from "@/components/viewer/PipelineProgress";
 import { LineageTreeLive } from "@/components/viewer/LineageTreeLive";
@@ -51,8 +50,6 @@ function lineageLabelsFromTree(
 }
 
 function metaPeriodsFromEvents(_events: unknown[]): SimMetaPeriods {
-  // Production stub: until explicit evaluator_changed/rubric_evolved events
-  // are wired through the API, render with single-period defaults.
   return {
     evaluator: [
       { from_layer: 0, to_layer: 999, label: "default evaluator", kind: "crowd" },
@@ -64,12 +61,27 @@ function metaPeriodsFromEvents(_events: unknown[]): SimMetaPeriods {
   };
 }
 
+function useResumeMutation(loopId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => loopId ? api.resume(loopId) : Promise.reject(new Error("no loop")),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["loops"] });
+      if (loopId) {
+        qc.invalidateQueries({ queryKey: ["loop-events", loopId] });
+        qc.invalidateQueries({ queryKey: ["loop", loopId, "tree"] });
+      }
+    },
+  });
+}
+
 export default function RunViewer() {
   const params = useParams();
-  const bakeoffId = params.id ?? "";
-  const run = useRun(bakeoffId);
+  const urlId = params.id ?? "";
+  const run = useRun(urlId);
+  const [exportOpen, setExportOpen] = useState(false);
+  const resumeMutation = useResumeMutation(run.loop_id);
 
-  // Loop event stream — only active when phase 2 is running and we have a loop_id
   const events = useQuery({
     queryKey: ["loop-events", run.loop_id],
     queryFn: () => (run.loop_id ? api.listEvents(run.loop_id) : Promise.resolve({ events: [] as LoopEvent[] })),
@@ -80,7 +92,7 @@ export default function RunViewer() {
   if (run.isLoading) {
     return (
       <main className="main">
-        <AppHeader crumbs={["workspace", "runs", bakeoffId]} />
+        <AppHeader crumbs={["workspace", "runs", urlId]} />
         <div className="real-page"><p className="muted">loading…</p></div>
       </main>
     );
@@ -89,7 +101,7 @@ export default function RunViewer() {
   if (run.error || !run.bakeoff) {
     return (
       <main className="main">
-        <AppHeader crumbs={["workspace", "runs", bakeoffId]} />
+        <AppHeader crumbs={["workspace", "runs", urlId]} />
         <div className="real-page"><p className="error">run not found</p></div>
       </main>
     );
@@ -99,40 +111,72 @@ export default function RunViewer() {
     <main className="main">
       <AppHeader crumbs={["workspace", "runs", run.bakeoff.id]} />
       <div className="run-shell">
-        <RunTopBar run={run} />
+        <RunTopBar
+          run={run}
+          onResume={() => resumeMutation.mutate()}
+          onToggleExport={() => setExportOpen((o) => !o)}
+          resumeBusy={resumeMutation.isPending}
+        />
         <div className="run-body">
           <RunMain run={run} events={events.data?.events ?? []} />
-          <RunRail run={run} events={events.data?.events ?? []} />
+          <RunRail
+            run={run}
+            events={events.data?.events ?? []}
+            exportOpen={exportOpen}
+            onCloseExport={() => setExportOpen(false)}
+          />
         </div>
       </div>
     </main>
   );
 }
 
-function RunTopBar({ run }: { run: ReturnType<typeof useRun> }) {
+function RunTopBar({
+  run,
+  onResume,
+  onToggleExport,
+  resumeBusy,
+}: {
+  run: ReturnType<typeof useRun>;
+  onResume: () => void;
+  onToggleExport: () => void;
+  resumeBusy: boolean;
+}) {
+  const isTerminal = run.phase === "loop_done";
+  const pillText = isTerminal && run.loop?.halt_reason ? run.loop.halt_reason : run.phase;
   return (
     <header className="run-top-bar">
-      <span className="status-pill">{run.phase}</span>
+      <span className="status-pill">{pillText}</span>
       <span className="run-id">{run.bakeoff_id}</span>
       {run.loop_id && <span className="muted">loop: {run.loop_id}</span>}
+      {isTerminal && run.loop_id && (
+        <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={onResume}
+            disabled={resumeBusy}
+            title="continue the loop from this lineage"
+          >
+            ↻ {resumeBusy ? "resuming…" : "resume"}
+          </button>
+          <button type="button" className="btn-ghost" onClick={onToggleExport}>
+            ⬇ export
+          </button>
+        </span>
+      )}
     </header>
   );
 }
 
 function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: LoopEvent[] }) {
-  const [selected, setSelected] = useState<string | null>(null);
-
-  const nodeDetailQ = useQuery({
-    queryKey: ["loop", run.loop_id, "node", selected],
-    queryFn: () => api.getNode(run.loop_id!, selected!),
-    enabled: !!run.loop_id && !!selected,
-  });
+  const isLive = run.phase === "loop_running";
 
   const lineageTree = useQuery({
     queryKey: ["loop", run.loop_id, "tree"],
     queryFn: () => api.getTree(run.loop_id!),
     enabled: !!run.loop_id && (run.phase === "loop_running" || run.phase === "loop_done"),
-    refetchInterval: run.phase === "loop_running" ? 5_000 : false,
+    refetchInterval: isLive ? 5_000 : false,
   });
 
   if (run.phase === "bakeoff_running") {
@@ -141,7 +185,7 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
   if (run.phase === "bakeoff_done") {
     return <BakeoffDoneCanvas run={run} />;
   }
-  if (run.phase === "loop_running") {
+  if (run.phase === "loop_running" || run.phase === "loop_done") {
     return (
       <div className="loop-running-canvas">
         {run.loop_id && (
@@ -152,37 +196,14 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
             sparkline={run.loop?.score_by_layer ?? []}
           />
         )}
-        <PipelineProgress events={events} />
+        <PipelineProgress events={events} halted={run.phase === "loop_done"} />
         {run.loop_id && (
           <LineageTreeLive
             nodes={lineageInputsFromTree(lineageTree.data)}
             meta={metaPeriodsFromEvents(events)}
             labels={lineageLabelsFromTree(lineageTree.data)}
-            initialSelected={selected}
+            initialSelected={null}
           />
-        )}
-      </div>
-    );
-  }
-  if (run.phase === "loop_done") {
-    if (!run.loop_id) return <p className="muted">loop not present</p>;
-    return (
-      <div className="loop-done">
-        <MetricsBoard
-          loopId={run.loop_id}
-          baselineScore={run.loop?.baseline_score}
-          costCap={20}
-          sparkline={run.loop?.score_by_layer ?? []}
-        />
-        <ExportPanel loopId={run.loop_id} />
-        <LineageTreeLive
-          nodes={lineageInputsFromTree(lineageTree.data)}
-          meta={metaPeriodsFromEvents(events)}
-          labels={lineageLabelsFromTree(lineageTree.data)}
-          initialSelected={selected}
-        />
-        {selected && nodeDetailQ.data && (
-          <NodeDetailPanel node={nodeDetailQ.data} loopId={run.loop_id} />
         )}
       </div>
     );
@@ -190,9 +211,32 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
   return <HaltedCanvas />;
 }
 
-function RunRail({ run, events }: { run: ReturnType<typeof useRun>; events: LoopEvent[] }) {
+function RunRail({
+  run,
+  events,
+  exportOpen,
+  onCloseExport,
+}: {
+  run: ReturnType<typeof useRun>;
+  events: LoopEvent[];
+  exportOpen: boolean;
+  onCloseExport: () => void;
+}) {
   return (
     <aside className="run-rail">
+      {exportOpen && run.loop_id && (
+        <div className="run-rail-export-panel">
+          <button
+            type="button"
+            className="run-rail-export-close"
+            onClick={onCloseExport}
+            aria-label="close export panel"
+          >
+            ×
+          </button>
+          <ExportPanel loopId={run.loop_id} />
+        </div>
+      )}
       <EventTicker events={events} />
       {run.loop_id && <RubricRail loopId={run.loop_id} events={events} />}
       {run.loop_id && <ResearchNotesRail events={events} />}
@@ -216,7 +260,6 @@ function BakeoffDoneCanvas({ run }: { run: ReturnType<typeof useRun> }) {
       } as any),
   });
 
-  // Auto-suggest winner: first model in the bake-off (real impl would aggregate matrix).
   const winner = run.bakeoff?.models[0] ?? null;
 
   return (
