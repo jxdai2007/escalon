@@ -28,6 +28,30 @@ if TYPE_CHECKING:
 
 Provider = Literal["anthropic", "openrouter", "gemini", "openai"]
 
+
+def _extract_reasoning_tokens(usage: Any) -> int:
+    """Extract provider-specific reasoning/thinking tokens from a usage object.
+
+    Handles:
+    - OpenAI o1: usage.completion_tokens_details.reasoning_tokens
+    - Gemini 2.5: usage.thoughts_token_count
+    - Anthropic: not yet surfaced → returns 0
+    """
+    if usage is None:
+        return 0
+    # Gemini 2.5 Flash thinking
+    thoughts = getattr(usage, "thoughts_token_count", None)
+    if thoughts is not None:
+        return int(thoughts)
+    # OpenAI o1-style
+    details = getattr(usage, "completion_tokens_details", None)
+    if details is not None:
+        rt = getattr(details, "reasoning_tokens", None)
+        if rt is not None:
+            return int(rt)
+    return 0
+
+
 _ANTHROPIC_BASE = "https://api.anthropic.com/v1"
 _OPENROUTER_BASE = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 _GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai/"
