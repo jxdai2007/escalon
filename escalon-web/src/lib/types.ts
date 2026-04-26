@@ -23,6 +23,8 @@ export interface LoopListEntry {
   started_at: string; // ISO
   halt_reason: string | null;
   score_by_layer: number[];
+  cost_usd?: number;
+  tokens_total?: number;
 }
 
 export type NodeSource = "auto" | "user" | "root";
@@ -270,6 +272,12 @@ export interface IntakeInferResponse {
 
 // ── Phase 11 viewer rail types ────────────────────────────────────
 
+export interface RubricLevel {
+  score: 1 | 2 | 3 | 4 | 5;
+  label: string;
+  example: string;
+}
+
 export interface LoopBlock {
   id: string;
 }
@@ -278,6 +286,37 @@ export interface RubricCriterion {
   name: string;
   description: string;
   weight: number;
+  levels?: RubricLevel[];
+  rationale?: string;
+}
+
+export interface InferRubricRequest {
+  source: BakeoffSource;
+  description?: string;
+  values_text?: string;
+  tasks?: { input: string; ideal_output: string }[];
+  repo_url?: string;
+  repo_path?: string;
+}
+
+export interface InferProvenance {
+  task_family: string;
+  family_rationale: string;
+}
+
+export interface InferRubricResponse {
+  task_family: string;
+  rubric: { criteria: RubricCriterion[] };
+  calibration: {
+    input: string;
+    output: string;
+    scores: Record<string, number>;
+  }[];
+  provenance: {
+    synthesised_task_description: string;
+    family_rationale: string;
+  };
+  warnings: string[];
 }
 
 export interface RubricVersion {
@@ -349,7 +388,7 @@ export interface AnchorUsage {
 
 // ── Phase 12 bake-off entry types ─────────────────────────────────
 
-export type BakeoffSource = "codebase" | "task_list" | "intent";
+export type BakeoffSource = "codebase" | "task_list" | "intent" | "repo";
 
 export interface BakeoffTaskInput {
   id: string;
@@ -358,7 +397,7 @@ export interface BakeoffTaskInput {
   input: string;
   ideal_output: string | null;
   ideal_output_source: "user" | "llm";
-  rubric: { criteria: { name: string; description: string; weight: number }[] };
+  rubric: { criteria: RubricCriterion[] };
   source_files: string[];
   accepted: boolean;
 }
