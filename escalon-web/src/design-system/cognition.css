@@ -3807,6 +3807,41 @@ h2 {
   0%, 100% { opacity: 0.35; }
   50%      { opacity: 0.85; }
 }
+
+/* Recommended-row highlight — same plateau-amber accent used in the loop
+   sim. Wraps the entire row in a glowing border so the call-out is visible
+   regardless of which sort is active. The pseudo-element overlay sits above
+   sibling cells so the border draws unbroken across td boundaries. */
+.bakeoff-table tbody tr.bk-row-recommended { position: relative; }
+.bakeoff-table tbody tr.bk-row-recommended td {
+  background: rgba(240, 184, 108, 0.08);
+  border-top:    1px solid var(--color-status-plateau);
+  border-bottom: 1px solid var(--color-status-plateau);
+  box-shadow: inset 0 0 14px rgba(240, 184, 108, 0.10);
+}
+.bakeoff-table tbody tr.bk-row-recommended td:first-child {
+  border-left: 1px solid var(--color-status-plateau);
+}
+.bakeoff-table tbody tr.bk-row-recommended td:last-child {
+  border-right: 1px solid var(--color-status-plateau);
+}
+.bakeoff-table tbody tr.bk-row-recommended .bk-row-label {
+  color: var(--color-status-plateau);
+  font-weight: 500;
+}
+.bk-row-rec-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-status-plateau);
+  border: 1px solid var(--color-status-plateau);
+  border-radius: 2px;
+  background: rgba(240, 184, 108, 0.06);
+}
 .bakeoff-table tbody td.bk-cell.lo { background: rgba(255, 107, 138, 0.04); }
 .bakeoff-table tbody td.bk-cell.mid { background: rgba(240, 184, 108, 0.04); }
 .bakeoff-table tbody td.bk-cell.hi { background: rgba(94, 207, 177, 0.05); }
@@ -4918,7 +4953,7 @@ h2 {
 .lvr-pan-viewport {
   position: relative;
   overflow: hidden;
-  height: 360px;
+  height: clamp(420px, 70vh, 780px);
   width: 100%;
   max-width: 820px;
   margin: 0 auto;

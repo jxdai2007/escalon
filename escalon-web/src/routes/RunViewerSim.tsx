@@ -5,7 +5,6 @@
 import { useState, useEffect, useRef } from "react";
 import AppHeader from "@/components/AppHeader";
 import { MetricsBoard } from "@/components/viewer/MetricsBoard";
-import { PipelineProgress } from "@/components/viewer/PipelineProgress";
 import { LineageTreeLive } from "@/components/viewer/LineageTreeLive";
 import { EventTicker } from "@/components/viewer/EventTicker";
 import { ResearchNotesRail } from "@/components/viewer/ResearchNotesRail";
@@ -109,7 +108,6 @@ export default function RunViewerSim() {
                 loopEntry: MOCK_LOOP_ENTRY as LoopListEntry,
               }}
             />
-            <PipelineProgress events={events} />
             <LineageTreeLive
               nodes={MOCK_LINEAGE_EXTENDED}
               meta={MOCK_META_PERIODS}

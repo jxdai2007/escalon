@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
 import { Matrix } from "@/components/viewer/Matrix";
 import { MetricsBoard } from "@/components/viewer/MetricsBoard";
-import { PipelineProgress } from "@/components/viewer/PipelineProgress";
 import { LineageTreeLive } from "@/components/viewer/LineageTreeLive";
 import { LineageDetailPanel } from "@/components/viewer/LineageDetailPanel";
 import { layoutLineage } from "@/lib/lineage-layout";
@@ -296,7 +295,6 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
               sparkline={run.loop?.score_by_layer ?? []}
             />
           )}
-          <PipelineProgress events={events} halted={run.phase === "loop_done"} iters={run.loop?.iters} />
           {run.loop_id && (
             <LineageTreeLive
               nodes={lineageInputs}
