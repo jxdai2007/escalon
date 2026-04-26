@@ -348,12 +348,34 @@ async def get_metrics(loop_id: str) -> dict:
         ).fetchone()
         best_score = best_row["best"] if best_row and best_row["best"] is not None else 0.0
 
-        # Baseline score (root node)
+        # Baseline score + per-sample tokens/turns (root node).
+        # Per-sample = (tokens_in + tokens_out) / n_samples; None if either is null/zero
+        # so the frontend renders an em-dash instead of a misleading 0.
         baseline_row = conn.execute(
-            "SELECT score FROM lineage_nodes WHERE loop_id = ? AND parent_id IS NULL LIMIT 1",
+            "SELECT score, tokens_in_total, tokens_out_total, n_samples, turns_avg "
+            "FROM lineage_nodes WHERE loop_id = ? AND parent_id IS NULL LIMIT 1",
             (loop_id,),
         ).fetchone()
         baseline_score = baseline_row["score"] if baseline_row else 0.0
+        baseline_tokens_per_sample = _per_sample_tokens(baseline_row)
+        baseline_turns_avg_field: float | None = (
+            baseline_row["turns_avg"] if baseline_row and baseline_row["turns_avg"] is not None else None
+        )
+
+        # Winning node: accepted-spine node (parent_id NOT NULL → exclude baseline)
+        # with the highest score. If no descendant has been accepted yet, optimized
+        # fields stay None so "savings vs baseline" reads as em-dash, not 0.
+        winner_row = conn.execute(
+            "SELECT score, tokens_in_total, tokens_out_total, n_samples, turns_avg "
+            "FROM lineage_nodes "
+            "WHERE loop_id = ? AND parent_id IS NOT NULL AND accepted = 1 "
+            "ORDER BY score DESC LIMIT 1",
+            (loop_id,),
+        ).fetchone()
+        optimized_tokens_per_sample = _per_sample_tokens(winner_row)
+        optimized_turns_avg_field: float | None = (
+            winner_row["turns_avg"] if winner_row and winner_row["turns_avg"] is not None else None
+        )
 
         # Selector telemetry from loop_iterations (Foxtrot's table)
         selector_rows = conn.execute(
@@ -410,9 +432,31 @@ async def get_metrics(loop_id: str) -> dict:
             "selector_steps_total": total_selector_steps,
             "selector_tools_called": merged_tools,
             "compositions_discovered": compositions_discovered,
+            # Savings UI (live + frozen dashboards): per-sample tokens & turns_avg
+            # for baseline vs winner. None when data is absent so the UI shows "—".
+            "baseline_tokens_per_sample": baseline_tokens_per_sample,
+            "optimized_tokens_per_sample": optimized_tokens_per_sample,
+            "baseline_turns_avg": baseline_turns_avg_field,
+            "optimized_turns_avg": optimized_turns_avg_field,
         }
     finally:
         conn.close()
+
+
+def _per_sample_tokens(row: sqlite3.Row | None) -> float | None:
+    """Compute (tokens_in + tokens_out) / n_samples for a lineage_nodes row.
+
+    Returns None if the row is missing, either token column is null, or n_samples
+    is null/zero. Frontend renders None as an em-dash (no misleading zero).
+    """
+    if row is None:
+        return None
+    tin = row["tokens_in_total"]
+    tout = row["tokens_out_total"]
+    n = row["n_samples"]
+    if tin is None or tout is None or not n:
+        return None
+    return (tin + tout) / n
 
 
 @router.get("/{loop_id}/result")
