@@ -265,6 +265,12 @@ class LLMClient:
                 "(openrouter/openai/gemini); anthropic is not supported"
             )
 
+        # Build gpt-5 reasoning extra_body here so it travels through _raw_call.
+        gpt5_extra_body: dict | None = None
+        _m = model if isinstance(model, ModelSpec) else ModelSpec.parse(model)
+        if "gpt-5" in _m.model:
+            gpt5_extra_body = {"reasoning": {"effort": "high"}}
+
         async with self._sem:
             for attempt in range(self._retry_max):
                 try:
@@ -275,6 +281,9 @@ class LLMClient:
                         max_tokens=max_tokens,
                         temperature=temperature,
                         system=system,
+                        tools=tools,
+                        tool_choice=tool_choice,
+                        extra_body=gpt5_extra_body,
                     )
 
                     msg = resp.choices[0].message
@@ -350,12 +359,18 @@ class LLMClient:
         max_tokens: int = 1024,
         temperature: float = 0.0,
         system: str | None = None,
+        **extra: Any,
     ) -> Any:
         """Execute the raw HTTP call and return the provider response object."""
         m = model if isinstance(model, ModelSpec) else ModelSpec.parse(model)
         if m.provider == "anthropic":
+            if extra.get("tools"):
+                raise NotImplementedError(
+                    "complete_with_tools requires an OpenAI-compatible provider "
+                    "(openrouter/openai/gemini); anthropic is not supported"
+                )
             return await self._anthropic_raw(m.model, messages, max_tokens, temperature, system, timeout)
-        return await self._openai_raw(m, messages, max_tokens, temperature, system, timeout)
+        return await self._openai_raw(m, messages, max_tokens, temperature, system, timeout, **extra)
 
     async def _anthropic_raw(
         self,
@@ -387,6 +402,10 @@ class LLMClient:
         temperature: float,
         system: str | None,
         timeout: float,
+        *,
+        tools: list[dict] | None = None,
+        tool_choice: str | dict | None = None,
+        extra_body: dict | None = None,
     ) -> Any:
         """Raw OpenAI-compatible SDK call — returns the chat.completions.create response."""
         client = self._openai_client(spec.provider)
@@ -401,6 +420,13 @@ class LLMClient:
         }
         # Tier A orchestration: GPT-5+ models get reasoning_effort=high via OpenRouter.
         # spec.model is e.g. "openai/gpt-5.5" when provider="openrouter".
-        if "gpt-5" in spec.model:
+        # Caller-supplied extra_body takes precedence; fall back to the gpt-5 default.
+        if extra_body is not None:
+            kwargs["extra_body"] = extra_body
+        elif "gpt-5" in spec.model:
             kwargs["extra_body"] = {"reasoning": {"effort": "high"}}
+        if tools is not None:
+            kwargs["tools"] = tools
+        if tool_choice is not None:
+            kwargs["tool_choice"] = tool_choice
         return await client.chat.completions.create(**kwargs)  # type: ignore[arg-type]

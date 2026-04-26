@@ -61,3 +61,57 @@ async def test_complete_with_tools_returns_tool_calls():
     assert result.tool_calls[0].id == "call_1"
     assert result.tool_calls[0].name == "web_search"
     assert result.tool_calls[0].arguments == {"query": "self-refine humor"}
+
+
+@pytest.mark.asyncio
+async def test_complete_with_tools_passes_kwargs_to_openai_create():
+    """Production-gap regression: tools/tool_choice must reach client.chat.completions.create.
+
+    Unlike the other tests this does NOT mock _raw_call — it mocks the OpenAI client
+    returned by LLMClient._openai_client so the full call path is exercised and we can
+    assert that tools + tool_choice arrive in the actual HTTP call kwargs.
+    """
+    # Build a fake chat.completions.create that returns a minimal tool-call response.
+    tc_msg = MagicMock()
+    tc_msg.id = "call_prod"
+    tc_msg.function.name = "lookup"
+    tc_msg.function.arguments = '{"id": 42}'
+    tc_msg.type = "function"
+
+    fake_resp = MagicMock()
+    fake_resp.choices = [MagicMock()]
+    fake_resp.choices[0].message.content = None
+    fake_resp.choices[0].message.tool_calls = [tc_msg]
+    fake_resp.usage = MagicMock(prompt_tokens=8, completion_tokens=12)
+    fake_resp.usage.completion_tokens_details = None
+
+    mock_openai = MagicMock()
+    mock_openai.chat.completions.create = AsyncMock(return_value=fake_resp)
+
+    tool_def = {"type": "function", "function": {
+        "name": "lookup", "description": "look up an id",
+        "parameters": {"type": "object", "properties": {"id": {"type": "integer"}}},
+    }}
+
+    client = LLMClient()
+    with patch.object(LLMClient, "_openai_client", return_value=mock_openai):
+        result = await client.complete_with_tools(
+            "openai/gpt-4o-mini",
+            messages=[{"role": "user", "content": "look up 42"}],
+            tools=[tool_def],
+            tool_choice="auto",
+        )
+
+    # Verify the production path: tools + tool_choice reached the HTTP layer.
+    call_kwargs = mock_openai.chat.completions.create.call_args
+    assert call_kwargs is not None, "create() was never called"
+    kwargs = call_kwargs.kwargs if call_kwargs.kwargs else call_kwargs[1]
+    assert "tools" in kwargs, "tools kwarg missing from create() — production gap!"
+    assert kwargs["tools"] == [tool_def]
+    assert "tool_choice" in kwargs, "tool_choice kwarg missing from create()"
+    assert kwargs["tool_choice"] == "auto"
+
+    # Sanity-check the parsed result.
+    assert len(result.tool_calls) == 1
+    assert result.tool_calls[0].name == "lookup"
+    assert result.tool_calls[0].arguments == {"id": 42}
