@@ -70,6 +70,9 @@ export default function RubricEditor({ criteria, onChange }: Props) {
         <button type="button" className="btn-secondary" onClick={add}>
           + add criterion
         </button>
+        <p className="wizard-helper" style={{fontSize: 11, color: "var(--color-text-muted)", marginTop: 8}}>
+          efficiency criteria (token usage, turn count) are auto-included by default — keeps the agent honest about not over-spending compute when quality is comparable.
+        </p>
         <span className={`rubric-sum ${weightWarn ? "warn" : ""}`}>
           weights sum: {sum.toFixed(2)}
           {weightWarn && (

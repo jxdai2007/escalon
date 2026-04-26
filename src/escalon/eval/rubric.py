@@ -251,7 +251,19 @@ class RubricEvaluator:
             )
         steps = [s.output for s in trace.steps] if trace.steps else [trace.final_output]
 
-        traj_eval = await self.evaluate_trajectory(task_description, rubric, steps)
+        # Surface efficiency signals to the judge so it can score token_efficiency
+        # and turn_efficiency criteria. tokens_in/tokens_out live directly on TraceStep.
+        n_turns = len(trace.steps) if trace.steps else 1
+        total_tokens = sum(
+            getattr(s, "tokens_in", 0) + getattr(s, "tokens_out", 0)
+            for s in (trace.steps or [])
+        )
+        efficiency_line = (
+            f"\n[efficiency metadata] turns={n_turns}, total_tokens={total_tokens}\n"
+        )
+        task_description_with_efficiency = efficiency_line + task_description
+
+        traj_eval = await self.evaluate_trajectory(task_description_with_efficiency, rubric, steps)
         latency_ms = int((time.perf_counter() - start) * 1000)
 
         normalized = traj_eval.total / 5.0

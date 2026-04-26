@@ -98,8 +98,21 @@ Return strict JSON with this exact shape:
   }}
 }}
 
+Always include these two efficiency criteria alongside the quality criteria.
+They reward the agent for being concise and not over-using tools when quality is comparable:
+
+  - name: "token_efficiency"
+    description: "Output achieves the goal without excessive token use. Penalize verbose padding, repeated context, or redundant reasoning. Score 5 = lean and efficient; 1 = wasteful with no quality benefit."
+    weight: 0.10
+
+  - name: "turn_efficiency"
+    description: "Agent reaches the answer in few turns / tool calls. Penalize unnecessary intermediate steps when fewer would suffice. Score 5 = direct path; 1 = circuitous."
+    weight: 0.10
+
+When you set weights for the OTHER criteria, scale them so the total still sums to ~1.0 with these two efficiency criteria included (e.g. if you'd normally have 3 quality criteria at 0.33 each, with efficiency they become ~0.267 each + 0.10 + 0.10 = 1.001). You must return exactly 5 criteria total including these two.
+
 Constraints:
-- Exactly 5 criteria.
+- Exactly 5 criteria total (including token_efficiency and turn_efficiency).
 - Each criterion must have exactly 5 levels with scores 1,2,3,4,5.
 - Use distinct, specific criteria tuned to the task description.
 - Weights should sum close to 1.0; we will normalize them.
@@ -301,6 +314,18 @@ def _parse_inference_response(raw: str) -> InferredOnboardingPayload:
     )
 
 
+# Exported so tests can assert efficiency criteria are present in the fallback.
+DEFAULT_FALLBACK_RUBRIC: dict[str, Any] = {
+    "criteria": [
+        {"name": "correctness",      "description": "Does the output address the input correctly and completely?", "weight": 0.32},
+        {"name": "clarity",          "description": "Is the output clear and unambiguous?", "weight": 0.24},
+        {"name": "appropriateness",  "description": "Is the tone and format appropriate for the task?", "weight": 0.24},
+        {"name": "token_efficiency", "description": "Output achieves the goal without excessive token use. Penalize verbose padding, repeated context, or redundant reasoning. Score 5 = lean and efficient; 1 = wasteful with no quality benefit.", "weight": 0.10},
+        {"name": "turn_efficiency",  "description": "Agent reaches the answer in few turns / tool calls. Penalize unnecessary intermediate steps when fewer would suffice. Score 5 = direct path; 1 = circuitous.", "weight": 0.10},
+    ]
+}
+
+
 def _fallback_payload(description: str) -> InferredOnboardingPayload:
     """Templated default when the LLM call fails or input is empty."""
     desc = description.strip() if description else "an assistant task"
@@ -315,13 +340,7 @@ def _fallback_payload(description: str) -> InferredOnboardingPayload:
             "temperature": 0.7,
             "task_description": desc,
         },
-        rubric={
-            "criteria": [
-                {"name": "correctness",      "description": "Does the output address the input correctly and completely?", "weight": 0.4},
-                {"name": "clarity",          "description": "Is the output clear and unambiguous?", "weight": 0.3},
-                {"name": "appropriateness",  "description": "Is the tone and format appropriate for the task?", "weight": 0.3},
-            ]
-        },
+        rubric=DEFAULT_FALLBACK_RUBRIC,
         calibration_seed_intermediates=[],
         warnings=[
             "spec inference fell back to a templated default — LLM call failed, "
