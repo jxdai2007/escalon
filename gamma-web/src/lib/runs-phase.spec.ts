@@ -1,33 +1,32 @@
-import { describe, it, expect } from "vitest";
-import { derivePhase } from "./runs-phase";
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { derivePhase } from "./runs-phase.ts";
 
-describe("derivePhase", () => {
-  it("bakeoff_running when bakeoff is running and no loop", () => {
-    expect(derivePhase({ status: "running" } as any, null)).toBe("bakeoff_running");
-    expect(derivePhase({ status: "proposing" } as any, null)).toBe("bakeoff_running");
-    expect(derivePhase({ status: "ready" } as any, null)).toBe("bakeoff_running");
-  });
+test("derivePhase: bakeoff_running when bakeoff is running and no loop", () => {
+  assert.equal(derivePhase({ status: "running" } as any, null), "bakeoff_running");
+  assert.equal(derivePhase({ status: "proposing" } as any, null), "bakeoff_running");
+  assert.equal(derivePhase({ status: "ready" } as any, null), "bakeoff_running");
+});
 
-  it("bakeoff_done when bakeoff complete and no loop yet", () => {
-    expect(derivePhase({ status: "complete" } as any, null)).toBe("bakeoff_done");
-  });
+test("derivePhase: bakeoff_done when bakeoff complete and no loop yet", () => {
+  assert.equal(derivePhase({ status: "complete" } as any, null), "bakeoff_done");
+});
 
-  it("loop_running when loop is in flight, regardless of bakeoff", () => {
-    expect(derivePhase({ status: "complete" } as any, { status: "running" } as any)).toBe("loop_running");
-    expect(derivePhase({ status: "complete" } as any, { status: "plateau" } as any)).toBe("loop_running");
-  });
+test("derivePhase: loop_running when loop in flight regardless of bakeoff", () => {
+  assert.equal(derivePhase({ status: "complete" } as any, { status: "running" } as any), "loop_running");
+  assert.equal(derivePhase({ status: "complete" } as any, { status: "plateau" } as any), "loop_running");
+});
 
-  it("loop_done when loop terminal (halted/error treated as halted, not done)", () => {
-    expect(derivePhase({ status: "complete" } as any, { status: "halted" } as any)).toBe("halted");
-    expect(derivePhase({ status: "complete" } as any, { status: "error" } as any)).toBe("halted");
-  });
+test("derivePhase: halted when loop terminal halted/error", () => {
+  assert.equal(derivePhase({ status: "complete" } as any, { status: "halted" } as any), "halted");
+  assert.equal(derivePhase({ status: "complete" } as any, { status: "error" } as any), "halted");
+});
 
-  it("halted when bakeoff halted at any point", () => {
-    expect(derivePhase({ status: "halted" } as any, null)).toBe("halted");
-    expect(derivePhase({ status: "halted" } as any, { status: "running" } as any)).toBe("halted");
-  });
+test("derivePhase: halted when bakeoff halted at any point", () => {
+  assert.equal(derivePhase({ status: "halted" } as any, null), "halted");
+  assert.equal(derivePhase({ status: "halted" } as any, { status: "running" } as any), "halted");
+});
 
-  it("treats bakeoff error as halted", () => {
-    expect(derivePhase({ status: "error" } as any, null)).toBe("halted");
-  });
+test("derivePhase: bakeoff error treated as halted", () => {
+  assert.equal(derivePhase({ status: "error" } as any, null), "halted");
 });
