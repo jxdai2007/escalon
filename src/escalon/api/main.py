@@ -5,6 +5,7 @@ from __future__ import annotations
 from dotenv import load_dotenv
 from fastapi import FastAPI
 
+from .export import router as export_router
 from .intake import router as intake_router
 from .loops import router as loops_router
 from .openrouter import router as openrouter_router
@@ -24,6 +25,7 @@ def create_app() -> FastAPI:
     _app.include_router(openrouter_router)
     _app.include_router(reference_agents_router)
     _app.include_router(bakeoff_router)
+    _app.include_router(export_router)
     return _app
 
 
