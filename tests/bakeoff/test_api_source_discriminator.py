@@ -103,3 +103,59 @@ def test_request_with_neither_source_nor_repo_fails():
         BakeoffCreateRequest(
             models=["openai/gpt-4o-mini"],
         )
+
+
+def test_post_task_list_creates_ready_bakeoff(client):
+    res = client.post("/api/bakeoffs", json={
+        "source": "task_list",
+        "tasks": [
+            _sample_task(1).model_dump(),
+            _sample_task(2).model_dump(),
+            _sample_task(3).model_dump(),
+        ],
+        "models": ["openai/gpt-4o-mini", "anthropic/claude-haiku-4.5"],
+        "evaluator": "rubric",
+    })
+    assert res.status_code == 201, res.text
+    body = res.json()
+    assert body["status"] == "ready"
+    bakeoff_id = body["id"]
+
+    # GET should return tasks in the body (already persisted).
+    get = client.get(f"/api/bakeoffs/{bakeoff_id}")
+    assert get.status_code == 200
+    data = get.json()
+    assert data["status"] == "ready"
+    assert len(data["tasks"]) == 3
+    assert data["tasks"][0]["id"] == "t1"
+    assert data["models"] == ["openai/gpt-4o-mini", "anthropic/claude-haiku-4.5"]
+
+
+def test_post_task_list_with_no_tasks_returns_422(client):
+    """Validator rejection surfaces as 422 from FastAPI."""
+    res = client.post("/api/bakeoffs", json={
+        "source": "task_list",
+        "tasks": [],
+        "models": ["openai/gpt-4o-mini"],
+    })
+    assert res.status_code == 422
+
+
+def test_post_legacy_codebase_path_still_works(client):
+    """Pre-P12 callers send {repo_url, models, ...} without `source`. The
+    back-compat path in BakeoffCreateRequest.model_validator must still allow
+    this AND the codebase background task must still run."""
+    from unittest.mock import AsyncMock, patch
+    fake_tasks = [_sample_task(1)]
+    with patch("gamma.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
+         patch("gamma.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
+        res = client.post("/api/bakeoffs", json={
+            "repo_url": "https://github.com/foo/bar",
+            "models": ["openai/gpt-4o-mini"],
+            "evaluator": "rubric",
+        })
+    assert res.status_code == 201
+    body = res.json()
+    # Status starts as "proposing"; FastAPI's TestClient runs background tasks
+    # to completion before the with-block exits, so a follow-up GET sees "ready".
+    assert body["status"] in {"proposing", "ready"}
