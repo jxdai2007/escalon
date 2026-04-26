@@ -152,7 +152,7 @@ export default function NewLoopPage() {
         <div className="wizard">
           <div className="wizard-header">
             <h1>new loop</h1>
-            <p>register an agent, point it at eval data, set a budget — gamma takes it from there.</p>
+            <p>register an agent, point it at eval data, set a budget. Escalon takes it from there.</p>
           </div>
 
           <div className="wizard-progress">
@@ -295,7 +295,7 @@ export default function NewLoopPage() {
                   <Pill variant="muted">{agentArchetype === "multi-agent" ? "multi-block pipeline" : "single block"}</Pill>
                 </div>
                 <h2>eval data &amp; rubric</h2>
-                <p>20 examples are enough for a stable signal. gamma will auto-generate the rubric.</p>
+                <p>20 examples are enough for a stable signal. Escalon will auto-generate the rubric.</p>
               </div>
 
               <div className="wizard-card-body">
@@ -387,7 +387,7 @@ export default function NewLoopPage() {
             <div className="wizard-card">
               <div className="wizard-card-head">
                 <h2>budget &amp; limits</h2>
-                <p>caps gamma will respect. the loop halts automatically if it hits any of them.</p>
+                <p>caps Escalon will respect. the loop halts automatically if it hits any of them.</p>
               </div>
               <div className="wizard-card-body">
                 <div className="budget-row">

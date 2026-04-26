@@ -226,7 +226,7 @@ export default function LoopListPage() {
             <text x="754" y="103" fill="var(--color-mint)" fontFamily="JetBrains Mono, monospace" fontSize="13" fontWeight="500">0.69</text>
           </g>
         </svg>
-        <div className="hero-eyebrow"><span className="bracket">[</span><span>gamma is an agent lab</span><span className="bracket">]</span></div>
+        <div className="hero-eyebrow"><span className="bracket">[</span><span>Escalon is an agent lab</span><span className="bracket">]</span></div>
         <h1 className="hero-title">
           <span className="hero-stage"><span className="bracket-wrap">[</span>classify<span className="bracket-wrap">]</span></span>
           <span className="hero-sep">·</span>
@@ -236,7 +236,7 @@ export default function LoopListPage() {
         </h1>
         <p className="hero-tagline">auto-optimizer for llm agents</p>
         <p className="hero-sub">
-          drop in any agent. gamma classifies its archetype, diagnoses where it's failing, and auto-picks 2 to 3 optimization strategies most likely to win, runs them in parallel, returns the winner.
+          drop in any agent. Escalon classifies its archetype, diagnoses where it's failing, and auto-picks 2 to 3 optimization strategies most likely to win, runs them in parallel, returns the winner.
         </p>
         {isEmpty && (
           <div style={{marginTop: 22, display: "flex", gap: 10, position: "relative", zIndex: 2}}>

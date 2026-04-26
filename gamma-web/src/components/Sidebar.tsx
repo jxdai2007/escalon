@@ -90,7 +90,7 @@ export default function Sidebar() {
       <div className="sidebar-brand">
         <div className="brand-mark"><CubeC size={28}/></div>
         <div className="brand-text">
-          <div className="name">[ gamma ]</div>
+          <div className="name">[ Escalon ]</div>
           <div className="ver">v0.3 · agent lab</div>
         </div>
       </div>

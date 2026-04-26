@@ -11,7 +11,7 @@ export default function AgentsPage() {
       <AppHeader crumbs={["workspace", "agents"]} />
       <div className="real-page">
         <h1>registered agents</h1>
-        <p className="lede">3 reference agents from the gamma codebase. Click any to launch a sim.</p>
+        <p className="lede">3 reference agents from the Escalon codebase. Click any to launch a sim.</p>
         <div className="strat-grid">
           {Object.values(REFERENCE_AGENTS).map((a) => (
             <div

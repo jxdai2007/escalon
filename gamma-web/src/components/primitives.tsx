@@ -53,13 +53,12 @@ export function AnimatedNumber({
 
 interface CubeCProps { size?: number }
 export function CubeC({ size = 28 }: CubeCProps) {
+  // Escalon mark: three ascending bars (light → accent → bright).
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <path d="M16 3 L28 9 L16 15 L4 9 Z" fill="#6e88e8"/>
-      <path d="M4 9 L16 15 L16 29 L4 23 Z" fill="#0d1626"/>
-      <path d="M28 9 L16 15 L16 29 L28 23 Z" fill="#1a2540"/>
-      <path d="M16 3 L28 9 L16 15 L4 9 Z" fill="none" stroke="#5ecfb1" strokeWidth="0.4" opacity="0.5"/>
-      <text x="16" y="11" textAnchor="middle" fontFamily="IBM Plex Sans Condensed" fontSize="7" fill="#06112a" fontWeight="700">γ</text>
+      <rect x="2"  y="20" width="9"  height="10" fill="#dde4fb" />
+      <rect x="11" y="11" width="9"  height="19" fill="#6e88e8" />
+      <rect x="20" y="2"  width="10" height="28" fill="#4945ff" />
     </svg>
   );
 }

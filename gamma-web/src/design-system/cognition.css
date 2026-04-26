@@ -119,7 +119,7 @@ body {
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--color-text-primary);
-  text-transform: lowercase;
+  text-transform: none;
 }
 .brand-text .ver {
   font-family: var(--font-mono);
