@@ -60,6 +60,10 @@ export default function RunsNew() {
 
   const handleAdvance = () => {
     if (state.step === 1) {
+      if (state.goal === "compare") {
+        dispatch({ type: "GOTO_STEP", step: 4 });
+        return;
+      }
       dispatch({ type: "GOTO_STEP", step: 2 });
       dispatch({ type: "INFER_START" });
       return;
