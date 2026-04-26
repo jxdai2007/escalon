@@ -259,7 +259,114 @@ Mock-first (TDD London) per CLAUDE.md.
 - **Integration:** bakeoff with stub executor → assert `tokens_used`, `cap_hit_pct`, `score_per_1k_tok` populated; assert ★ winner picks highest-score row.
 - **Frontend:** banner renders `±` and `Δ%` correctly with edge cases (N=1 → no CI; baseline absent → "—" rather than `Δ NaN%`).
 
-## 9 · Out of scope (explicit)
+## 9 · Integration with in-flight plans
+
+This spec touches files that P11 (frontend rails) and P12 (T1.2-T1.4 bakeoff entry) also touch. Sequencing and contract rules below.
+
+### 9.1 Sequence assumption
+
+Plans land in this order:
+
+1. **P9 discovery** — orthogonal, no contention.
+2. **P11 frontend rails** — modifies `LoopViewer.tsx`, adds research/rubric/plateau/anchor rails.
+3. **P12 bakeoff entry** — extends `BakeoffCreateRequest` with `source` discriminator, adds wizard branches.
+4. **THIS SPEC** — metrics work rebases onto whatever P11 + P12 leave behind.
+
+If sequence shifts, the rules below still hold; only the rebase target changes.
+
+### 9.2 Backend contracts
+
+**`src/gamma/bakeoff/config.py` — `BakeoffCreateRequest`:**
+P12 adds `source: Literal["codebase", "task_list", "intent"]` plus per-source fields. This spec adds `budget_per_item_tokens: int = 2048`. Both fields are additive on the same model; no rename, no reorder. The metrics field is independent of `source` and applies uniformly to all three branches.
+
+```python
+class BakeoffCreateRequest(BaseModel):
+    # P12 additions
+    source: Literal["codebase", "task_list", "intent"] = "codebase"
+    repo_url: str | None = None
+    repo_path: str | None = None
+    tasks: list[BakeoffTask] | None = None
+    description: str | None = None
+    # this spec
+    budget_per_item_tokens: int = 2048   # NEW
+    models: list[str]
+    evaluator: str | dict = "rubric"
+    max_tasks: int = 30
+```
+
+**`src/gamma/bakeoff/runner.py` — `OpenRouterExecutor.run`:**
+P12 routes all three sources (`codebase`, `task_list`, `intent`) through the existing `run_bakeoff` → `OpenRouterExecutor` chain unchanged. This spec's executor signature change must remain backwards compatible:
+
+- Keep `OpenRouterExecutor.run(model, prompt) -> str` as a thin wrapper that delegates to a new `run_with_metrics(model, prompt, max_tokens) -> ExecResult` (struct of `content, tokens_in, tokens_out, reasoning_tokens, cost_usd, latency_ms`).
+- `run_bakeoff` switches to `run_with_metrics` and propagates fields into `BakeoffResult`.
+- Anything else still calling `.run()` keeps working.
+
+**`src/gamma/loop/engine.py` — eager baseline:**
+T1.1 is shipped. Adding an L0 baseline node changes loop-start behavior. Mitigation:
+
+- Engine first checks `storage.get_baseline_node(loop_id)` — if a node with `parent_id IS NULL AND strategy IS NULL` exists, skip; else create.
+- Existing loops without an L0 baseline show banner Δ% as `—` (not `NaN%`).
+- Frontend handles missing baseline gracefully (atom shows μ only, no Δ).
+
+**Schema migration ordering:**
+Lineage-node columns are nullable. Existing rows get NULL on migration; new rows populate. Banner API checks for NULL and renders `—` instead of `Δ NaN%`.
+
+### 9.3 Frontend contracts
+
+**`gamma-web/src/routes/LoopViewer.tsx`:**
+P11 adds research/rubric/plateau rails. This spec adds:
+
+- `<MetricsBanner>` — a new top-of-page component sitting **above** P11's rails. Full-width, fixed height ~96px. Does not compete with the rails for vertical space; the rails sit beneath it.
+- Inline strip on lineage rows — extends whatever lineage row component is in place after P11. P11 adds a calibration anchor inspector triggered from the per-node row; the metric strip sits to the right of the existing score column, before the anchor-inspector trigger. Coordinates only on `font-variant-numeric: tabular-nums` for column alignment.
+
+**`gamma-web/src/lib/types.ts`:**
+P12 adds `BakeoffSource`, `BakeoffCreateRequestV2`. This spec adds:
+
+```ts
+export interface MetricAtom {
+  mu: number;
+  sigma?: number;
+  ci_low?: number;
+  ci_high?: number;
+  p50?: number;
+  p95?: number;
+  delta_abs?: number;
+  delta_pct?: number;
+  n?: number;
+}
+export interface LoopMetrics {
+  baseline: { lineage_node_id: string | null; atoms: Record<string, MetricAtom> };
+  winner:   { lineage_node_id: string | null; atoms: Record<string, MetricAtom> };
+  atoms: Record<"score" | "tokens" | "cost" | "latency" | "turns", MetricAtom>;
+}
+```
+
+All additive. No rename of P11/P12 types.
+
+**`gamma-web/src/components/bakeoff/BakeoffMatrix.tsx` (or replacement):**
+P12 reuses `BakeoffMatrix` unchanged across the three source branches. This spec extends the underlying `BakeoffResult` rendering to add `tokens_used`, `cap_hit_pct`, `model_cost_usd`, `score_per_1k_tok` columns. P12's matrix rendering is column-driven — adding columns is non-breaking.
+
+### 9.4 Event stream
+
+Existing event kinds emit at lineage-node finalization (e.g. `lineage_advanced`, `variant_scored` per phase 5). This spec extends the **payload** of `variant_scored` to include the 5 atoms; no new event kind. Frontend `<MetricsBanner>` subscribes to existing event stream, recomputes deltas client-side from the latest baseline + winner atoms.
+
+P11 declares `discovery_started`, `discovery_finding`, `discovery_completed`, `strategy_proposed` event kinds for P9. This spec does not touch those.
+
+### 9.5 Per-sample score persistence (already there)
+
+Bootstrap CI requires per-sample score arrays. Phase 3 council already persists `eval_metadata_json.per_sample_scores` on each lineage node (verify in implementation; if missing, add — it's a one-line write where the council scoring loop finalizes).
+
+### 9.6 Risks introduced by this integration
+
+| # | Risk | Mitigation |
+|---|------|------------|
+| I1 | P12 ships first and pins `BakeoffCreateRequest` shape; this spec's `budget_per_item_tokens` collides with a refactor | Field is purely additive; pin order in plan |
+| I2 | P11 reshapes lineage row component before metric strip lands | Strip implementation reads the row props; if P11 changes the props shape, rebase strip on new props in same PR |
+| I3 | Existing T1.1 loops lack L0 baseline; banner reads `—` and looks broken | Backfill script: for existing loops, run baseline at loop-resume or render explanatory text (`baseline not yet computed`) instead of `—` |
+| I4 | `OpenRouterExecutor.run` signature change breaks unknown call sites | Keep `.run()` as wrapper; deprecation, not deletion |
+| I5 | Council per-sample scores not persisted everywhere | Audit Phase 3 council write path; add per-sample persistence if missing before metrics aggregator runs |
+
+## 10 · Out of scope (explicit)
 
 - Paired bootstrap on Δ + p-values per atom (rigor level 3 from brainstorming) — defer; level 2 (CI on score only) ships now.
 - Cost-cap and time-cap bakeoff modes — defer; token-cap matches existing single-shot architecture and is the only one shipping.
@@ -268,7 +375,7 @@ Mock-first (TDD London) per CLAUDE.md.
 - Win-rate vs baseline atom (Arena-style) — defer.
 - Sparkline trend panel above lineage — defer; inline strip ships only.
 
-## 10 · Acceptance — judge-facing pitch
+## 11 · Acceptance — judge-facing pitch
 
 After this ships, a judge demo can include this exact statement, with every number traceable:
 
