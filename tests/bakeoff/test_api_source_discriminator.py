@@ -159,3 +159,37 @@ def test_post_legacy_codebase_path_still_works(client):
     # Status starts as "proposing"; FastAPI's TestClient runs background tasks
     # to completion before the with-block exits, so a follow-up GET sees "ready".
     assert body["status"] in {"proposing", "ready"}
+
+
+def test_post_intent_kicks_off_expansion(client, monkeypatch):
+    """source=intent triggers expand_intent_to_tasks in the background.
+    We patch the expander to a fast fake so the test is deterministic."""
+
+    fake_tasks = [_sample_task(1)]
+
+    async def fake_expand(**kwargs):
+        return fake_tasks
+
+    monkeypatch.setattr(
+        "gamma.bakeoff.api.expand_intent_to_tasks", fake_expand,
+    )
+
+    res = client.post("/api/bakeoffs", json={
+        "source": "intent",
+        "description": "tell short jokes",
+        "values_text": "brevity",
+        "models": ["openai/gpt-4o-mini"],
+    })
+    assert res.status_code == 201, res.text
+    body = res.json()
+    assert body["status"] == "proposing"
+    bakeoff_id = body["id"]
+
+    # FastAPI's TestClient flushes background tasks before the with-block
+    # exits, so a follow-up GET should see status="ready" and tasks present.
+    get = client.get(f"/api/bakeoffs/{bakeoff_id}")
+    assert get.status_code == 200
+    data = get.json()
+    assert data["status"] == "ready"
+    assert len(data["tasks"]) == 1
+    assert data["tasks"][0]["id"] == "t1"
