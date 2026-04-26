@@ -3603,9 +3603,11 @@ h2 {
   display: flex;
   flex: 1;
   min-height: 0;
+  min-width: 0;
 }
 .run-rail {
   width: var(--right-rail-w, 340px);
+  flex-shrink: 0;
   border-left: 1px solid var(--color-border);
   background: var(--color-canvas);
   overflow: auto;
@@ -3617,8 +3619,11 @@ h2 {
 .loop-running-canvas,
 .loop-done {
   flex: 1;
+  min-width: 0;
+  min-height: 0;
   padding: 24px 28px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 .halted-banner {
   flex: 1;
