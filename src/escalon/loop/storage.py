@@ -60,6 +60,18 @@ def init_schema(conn: sqlite3.Connection) -> None:
             pass
 
     conn.execute("""
+        CREATE TABLE IF NOT EXISTS loop_iterations (
+            loop_id                       TEXT NOT NULL,
+            iter_n                        INTEGER NOT NULL,
+            started_at                    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            iter_research_trace_json      TEXT,
+            selector_steps_used           INTEGER,
+            selector_tools_called_json    TEXT,
+            PRIMARY KEY (loop_id, iter_n)
+        )
+    """)
+
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS proposal_library (
             loop_id           TEXT NOT NULL,
             name              TEXT NOT NULL,
@@ -451,3 +463,27 @@ def update_strategy_proposal_status(
         (status, proposal_id),
     )
     return cur.rowcount > 0
+
+
+def upsert_loop_iteration(
+    conn: sqlite3.Connection,
+    *,
+    loop_id: str,
+    iter_n: int,
+    iter_research_trace_json: str | None = None,
+    selector_steps_used: int | None = None,
+    selector_tools_called_json: str | None = None,
+) -> None:
+    """Insert or update a loop_iterations row. Used by agentic_selector for telemetry."""
+    conn.execute(
+        """
+        INSERT INTO loop_iterations
+            (loop_id, iter_n, iter_research_trace_json, selector_steps_used, selector_tools_called_json)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(loop_id, iter_n) DO UPDATE SET
+            iter_research_trace_json = COALESCE(excluded.iter_research_trace_json, iter_research_trace_json),
+            selector_steps_used = COALESCE(excluded.selector_steps_used, selector_steps_used),
+            selector_tools_called_json = COALESCE(excluded.selector_tools_called_json, selector_tools_called_json)
+        """,
+        (loop_id, iter_n, iter_research_trace_json, selector_steps_used, selector_tools_called_json),
+    )
