@@ -18,6 +18,57 @@ from typing import Any, Callable
 from .. import tools as _tools_module
 
 
+ATOMIC_STRATEGIES = frozenset({
+    "prompt-rewrite", "critic-insert", "self-consistency", "self-refine", "context-compress",
+})
+
+ALLOWED_HYPERPARAMS: dict[str, dict] = {
+    # name -> {type: type-checker fn, max?: numeric_limit}
+    "max_iters":            {"type": int,   "max": 8},
+    "self_consistency_n":   {"type": int,   "max": 7},
+    "aggregator":           {"type": str,   "values": {"majority", "exact_match", "llm_vote"}},
+    "judge_model":          {"type": str,   "max_len": 200},
+    "critic_prompt":        {"type": str,   "max_len": 2000},
+    "new_prompt_directive": {"type": str,   "max_len": 2000},
+}
+
+
+def validate_composed_plan(
+    plan: list[dict],
+    *,
+    valid_block_ids: set[str],
+) -> tuple[bool, str]:
+    """Return (ok, error_message). Validates atomic-only rule + hyperparam allowlist."""
+    if not isinstance(plan, list) or not plan:
+        return False, "plan must be a non-empty list"
+    for i, move in enumerate(plan):
+        if not isinstance(move, dict):
+            return False, f"plan[{i}] must be a dict"
+        strat = move.get("strategy")
+        if strat not in ATOMIC_STRATEGIES:
+            return False, f"plan[{i}].strategy {strat!r} not in atomic library {sorted(ATOMIC_STRATEGIES)}"
+        target = move.get("target")
+        if target not in valid_block_ids:
+            return False, f"plan[{i}].target {target!r} not a valid block id; valid: {sorted(valid_block_ids)}"
+        hp = move.get("hyperparams") or {}
+        if not isinstance(hp, dict):
+            return False, f"plan[{i}].hyperparams must be a dict"
+        for k, v in hp.items():
+            spec = ALLOWED_HYPERPARAMS.get(k)
+            if spec is None:
+                return False, f"plan[{i}].hyperparams.{k} is not in allowlist {sorted(ALLOWED_HYPERPARAMS.keys())}"
+            t = spec["type"]
+            if not isinstance(v, t):
+                return False, f"plan[{i}].hyperparams.{k} must be {t.__name__}"
+            if "max" in spec and isinstance(v, (int, float)) and v > spec["max"]:
+                return False, f"plan[{i}].hyperparams.{k}={v} exceeds max {spec['max']}"
+            if "max_len" in spec and isinstance(v, str) and len(v) > spec["max_len"]:
+                return False, f"plan[{i}].hyperparams.{k} length {len(v)} exceeds max {spec['max_len']}"
+            if "values" in spec and v not in spec["values"]:
+                return False, f"plan[{i}].hyperparams.{k}={v!r} not in {sorted(spec['values'])}"
+    return True, "ok"
+
+
 @dataclass
 class RegisteredTool:
     """One tool available to the agentic selector."""
@@ -262,6 +313,155 @@ async def _read_proposal_library_handler(arguments: dict, context: dict) -> dict
 
 
 # ─────────────────────────────────────────────────────────────────────────
+# Output tools
+# ─────────────────────────────────────────────────────────────────────────
+
+def _propose_composition_def() -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": "propose_composition",
+            "description": "Register a NEW named composed strategy in this loop's proposal library so future iterations can pick it. Plan must use only atomic strategies with allowed hyperparams. Idempotent on name.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "short snake_case identifier"},
+                    "description": {"type": "string"},
+                    "plan": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "strategy": {"type": "string"},
+                                "target": {"type": "string"},
+                                "hyperparams": {"type": "object"},
+                            },
+                            "required": ["strategy", "target"],
+                        },
+                    },
+                    "source_urls": {"type": "array", "items": {"type": "string"}},
+                    "rationale": {"type": "string"},
+                },
+                "required": ["name", "description", "plan", "rationale"],
+            },
+        },
+    }
+
+
+async def _propose_composition_handler(arguments: dict, context: dict) -> dict:
+    """Validate plan, register in proposal library, emit strategy_proposed event."""
+    from ..loop.proposal_library import ProposalLibrary
+
+    valid_blocks = set(context.get("valid_block_ids", []))
+    plan = arguments.get("plan", [])
+    ok, err = validate_composed_plan(plan, valid_block_ids=valid_blocks)
+    if not ok:
+        return {"error": f"plan invalid: {err}"}
+
+    name = arguments.get("name", "")
+    description = arguments.get("description", "")
+    source_urls = arguments.get("source_urls", []) or []
+    rationale = arguments.get("rationale", "")
+
+    conn = context.get("conn")
+    loop_id = context.get("loop_id")
+    if conn is None or loop_id is None:
+        return {"error": "no conn/loop_id in context"}
+
+    lib = ProposalLibrary(conn=conn, loop_id=loop_id)
+    lib.register(
+        name=name, description=description, plan=plan,
+        source_urls=source_urls, rationale=rationale,
+    )
+
+    emit = context.get("emit")
+    if emit:
+        emit("strategy_proposed", {
+            "proposal_id": f"{loop_id}:{name}",
+            "name": name,
+            "description": description,
+            "estimated_effort": "composed",
+            "authority_score": 0.0,  # composed strategies don't have authority scores
+            "source_urls": source_urls,
+            "rationale": rationale,
+            "status": "auto_injected",
+        })
+    return {"registered": True, "name": name}
+
+
+def _final_picks_def() -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": "final_picks",
+            "description": "Terminate the agentic loop. Emit the picks for the engine to execute, plus a research_trace for telemetry. Each pick has kind='atomic' or kind='composed' (with inline plan). Composed picks are validated.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "picks": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "kind": {"type": "string", "enum": ["atomic", "composed"]},
+                                "strategy": {"type": "string"},
+                                "target": {"type": "string"},
+                                "rationale": {"type": "string"},
+                                "hyperparams": {"type": "object"},
+                                "name": {"type": "string"},
+                                "plan": {"type": "array"},
+                                "source_urls": {"type": "array", "items": {"type": "string"}},
+                                "expected_gain": {"type": "number"},
+                            },
+                            "required": ["kind"],
+                        },
+                    },
+                    "research_trace": {
+                        "type": "object",
+                        "properties": {
+                            "queries_run": {"type": "array", "items": {"type": "string"}},
+                            "papers_read": {"type": "array"},
+                            "library_proposals_consulted": {"type": "array", "items": {"type": "string"}},
+                            "synthesis_reasoning": {"type": "string"},
+                        },
+                    },
+                },
+                "required": ["picks", "research_trace"],
+            },
+        },
+    }
+
+
+async def _final_picks_handler(arguments: dict, context: dict) -> dict:
+    """Validate composed picks inline; mark loop as terminating."""
+    valid_blocks = set(context.get("valid_block_ids", []))
+    picks = arguments.get("picks", [])
+    if not isinstance(picks, list) or not picks:
+        return {"error": "picks must be a non-empty list"}
+
+    for i, p in enumerate(picks):
+        kind = p.get("kind")
+        if kind == "atomic":
+            strat = p.get("strategy")
+            if strat not in ATOMIC_STRATEGIES:
+                return {"error": f"picks[{i}].strategy {strat!r} not atomic"}
+            if p.get("target") not in valid_blocks:
+                return {"error": f"picks[{i}].target invalid"}
+        elif kind == "composed":
+            ok, err = validate_composed_plan(p.get("plan", []), valid_block_ids=valid_blocks)
+            if not ok:
+                return {"error": f"picks[{i}] composed plan invalid: {err}"}
+        else:
+            return {"error": f"picks[{i}].kind {kind!r} must be 'atomic' or 'composed'"}
+
+    return {
+        "terminating": True,
+        "picks": picks,
+        "research_trace": arguments.get("research_trace", {}),
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────
 # Registry construction
 # ─────────────────────────────────────────────────────────────────────────
 
@@ -325,6 +525,16 @@ def build_tool_registry(*, env: dict[str, str] | None = None) -> ToolRegistry:
     tools.append(RegisteredTool(
         name="read_proposal_library", definition=_read_proposal_library_def(),
         handler=_read_proposal_library_handler,
+    ))
+
+    # Output tools — always available
+    tools.append(RegisteredTool(
+        name="propose_composition", definition=_propose_composition_def(),
+        handler=_propose_composition_handler,
+    ))
+    tools.append(RegisteredTool(
+        name="final_picks", definition=_final_picks_def(),
+        handler=_final_picks_handler,
     ))
 
     return ToolRegistry(tools=tools)
