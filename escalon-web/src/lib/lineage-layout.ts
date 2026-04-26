@@ -88,3 +88,52 @@ export function layoutTree(nodes: LineageNode[]): PositionedNode[] {
 export function maxLayer(nodes: LineageNode[]): number {
   return nodes.reduce((m, n) => Math.max(m, n.layer), 0);
 }
+
+export type NodeKind = "root" | "spine" | "run" | "veto";
+
+export interface LineageInput {
+  id: string;
+  layer: number;
+  /** Final score; null for unscored running variants. */
+  score: number | null;
+  kind: NodeKind;
+  /** True when this spine node tied or under-performed its parent. */
+  plateau?: boolean;
+}
+
+export interface LineageNodePosition extends LineageInput {
+  x: number;
+  y: number;
+}
+
+export interface LayoutOpts extends ScoreYMapOpts {
+  /** X coordinate of layer 0. */
+  columnX: number;
+  /** X delta between adjacent layer columns. */
+  columnGap: number;
+  /** Pixels above topmost scored node to place the unscored running variant. */
+  runOffsetY?: number;
+}
+
+/**
+ * Position each input node at (columnX + layer * columnGap, score-y).
+ * Unscored running variants are placed `runOffsetY` (default 40) above
+ * the topmost scored node — they'll snap to their real y once scored.
+ */
+export function layoutLineage(
+  inputs: LineageInput[],
+  opts: LayoutOpts,
+): LineageNodePosition[] {
+  const runOffset = opts.runOffsetY ?? 40;
+  const scored = inputs
+    .map((n) => n.score)
+    .filter((s): s is number => s != null);
+  const yMap = computeScoreYMap(scored, opts);
+  const topY = scored.length > 0 ? Math.min(...Object.values(yMap)) : opts.topY;
+
+  return inputs.map((n) => ({
+    ...n,
+    x: opts.columnX + n.layer * opts.columnGap,
+    y: n.score == null ? topY - runOffset : yMap[n.score],
+  }));
+}
