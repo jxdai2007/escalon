@@ -15,7 +15,6 @@ import { BakeoffNew } from "./routes/BakeoffNew";
 import { BakeoffViewer } from "./routes/BakeoffViewer";
 import Start from "./routes/Start";
 import AboutPage from "./routes/About";
-import PdfMockups from "./routes/PdfMockups";
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -51,7 +50,6 @@ export default function App() {
         <Route path="/about" element={<AboutPage />} />
         <Route path="/bakeoff/new" element={<BakeoffNew />} />
         <Route path="/bakeoff/:bakeoffId" element={<BakeoffViewer />} />
-        <Route path="/_pdf-mockups" element={<PdfMockups />} />
         <Route path="*" element={<Navigate to="/loops" replace />} />
       </Routes>
       <Toast />
