@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   layoutLineage,
-  computeViewportScroll,
   type LineageInput,
   type LineageNodePosition,
 } from "@/lib/lineage-layout";
+import {
+  clampPan,
+  computeAutoScrollTarget,
+  DRAG_THRESHOLD_PX,
+  AUTO_SCROLL_LOCKOUT_MS,
+  type PanBounds,
+  type PanState,
+} from "@/lib/lineage-pan";
 import { LineageDetailPanel } from "./LineageDetailPanel";
 import { MetaStateBar } from "./MetaStateBar";
 import type { SimMetaPeriods } from "@/lib/sim-data";
@@ -21,8 +28,8 @@ const COL_GAP = 200;
 const TOP_Y = 80;
 const SCORE_GAP = 50;
 const RUN_OFFSET = 40;
-const VIEWPORT_OFFSET = 60;
-const VSCROLL_HEIGHT = 360;
+const VIEWPORT_OFFSET_X = 120;
+const VIEWPORT_OFFSET_Y = 60;
 
 function nodeHalfWidth(kind: LineageNodePosition["kind"]): number {
   switch (kind) {
@@ -57,8 +64,8 @@ export function LineageTreeLive({ nodes, meta, labels, initialSelected }: Props)
     [positioned],
   );
 
-  const totalWidth = COL_X + layerCount * COL_GAP + COL_GAP / 2;
-  const chartHeight = useMemo(
+  const stageWidth = COL_X + layerCount * COL_GAP + COL_GAP / 2;
+  const stageHeight = useMemo(
     () => Math.max(700, ...positioned.map((n) => n.y + 60)),
     [positioned],
   );
@@ -70,79 +77,156 @@ export function LineageTreeLive({ nodes, meta, labels, initialSelected }: Props)
     return ys.length > 0 ? Math.min(...ys) : TOP_Y;
   }, [positioned]);
 
+  const latestLayerX = COL_X + Math.max(0, layerCount - 1) * COL_GAP;
+
   const [selectedId, setSelectedId] = useState<string | null>(initialSelected ?? null);
   const selected = positioned.find((n) => n.id === selectedId) ?? null;
 
-  const hscrollRef = useRef<HTMLDivElement>(null);
-  const vscrollRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [viewportSize, setViewportSize] = useState({ w: 0, h: 0 });
+  const [pan, setPan] = useState<PanState>({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStart = useRef<{ pointerX: number; pointerY: number; panX: number; panY: number } | null>(null);
+  const dragMoved = useRef(false);
+  const lastUserInputAt = useRef<number>(0);
 
-  useEffect(() => {
-    const h = hscrollRef.current;
-    if (!h) return;
-    h.scrollTo({ left: h.scrollWidth, behavior: "smooth" });
-  }, [layerCount]);
+  const bounds: PanBounds = {
+    stageWidth,
+    stageHeight,
+    viewportWidth: viewportSize.w,
+    viewportHeight: viewportSize.h,
+  };
 
-  useEffect(() => {
-    const v = vscrollRef.current;
-    if (!v) return;
-    const { scrollTop } = computeViewportScroll({
-      spineTopY,
-      desiredViewportY: VIEWPORT_OFFSET,
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      setViewportSize({ w: el.clientWidth, h: el.clientHeight });
     });
-    v.scrollTo({ top: scrollTop, behavior: "smooth" });
-  }, [spineTopY]);
+    ro.observe(el);
+    setViewportSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (viewportSize.w === 0 || viewportSize.h === 0) return;
+    const elapsed = performance.now() - lastUserInputAt.current;
+    if (elapsed < AUTO_SCROLL_LOCKOUT_MS && lastUserInputAt.current !== 0) return;
+    const target = computeAutoScrollTarget({
+      bounds,
+      latestLayerX,
+      spineTopY,
+      viewportOffsetX: VIEWPORT_OFFSET_X,
+      viewportOffsetY: VIEWPORT_OFFSET_Y,
+    });
+    setPan(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestLayerX, spineTopY, viewportSize.w, viewportSize.h]);
+
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragStart.current = {
+      pointerX: e.clientX,
+      pointerY: e.clientY,
+      panX: pan.x,
+      panY: pan.y,
+    };
+    dragMoved.current = false;
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const ds = dragStart.current;
+    if (!ds) return;
+    const dx = e.clientX - ds.pointerX;
+    const dy = e.clientY - ds.pointerY;
+    if (!dragMoved.current && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+    dragMoved.current = true;
+    if (!isDragging) setIsDragging(true);
+    setPan(clampPan({ x: ds.panX + dx, y: ds.panY + dy }, bounds));
+    lastUserInputAt.current = performance.now();
+  }
+
+  function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore — pointer may already be released
+    }
+    dragStart.current = null;
+    requestAnimationFrame(() => setIsDragging(false));
+  }
+
+  function onWheel(e: React.WheelEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setPan(clampPan({ x: pan.x - e.deltaX, y: pan.y - e.deltaY }, bounds));
+    lastUserInputAt.current = performance.now();
+  }
 
   return (
     <div className="lvr-tree-wrap">
-      <div className="lvr-hscroll" ref={hscrollRef}>
-        <div className="lvr-content" style={{ width: totalWidth }}>
+      <div
+        className="lvr-pan-viewport"
+        ref={viewportRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onWheel={onWheel}
+        style={{ cursor: isDragging ? "grabbing" : "grab" }}
+      >
+        <div
+          className="lvr-pan-stage"
+          style={{
+            width: stageWidth,
+            height: stageHeight,
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0)`,
+            transition: isDragging ? "none" : "transform 380ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+        >
           <MetaStateBar
             layerCount={layerCount}
             columnX={COL_X}
             columnGap={COL_GAP}
             meta={meta}
           />
-          <div
-            className="lvr-vscroll"
-            ref={vscrollRef}
-            style={{ height: VSCROLL_HEIGHT }}
+          <svg
+            className="lvr-chart"
+            width={stageWidth}
+            height={stageHeight}
+            viewBox={`0 0 ${stageWidth} ${stageHeight}`}
           >
-            <svg
-              className="lvr-chart"
-              width={totalWidth}
-              height={chartHeight}
-              viewBox={`0 0 ${totalWidth} ${chartHeight}`}
-            >
-              {Array.from({ length: layerCount }).map((_, i) => {
-                const x = COL_X + i * COL_GAP;
-                return (
-                  <line
-                    key={`axis-${i}`}
-                    className="lvr-axis-line"
-                    x1={x}
-                    y1={20}
-                    x2={x}
-                    y2={chartHeight - 40}
-                  />
-                );
-              })}
+            {Array.from({ length: layerCount }).map((_, i) => {
+              const x = COL_X + i * COL_GAP;
+              return (
+                <line
+                  key={`axis-${i}`}
+                  className="lvr-axis-line"
+                  x1={x}
+                  y1={20}
+                  x2={x}
+                  y2={stageHeight - 40}
+                />
+              );
+            })}
 
-              <SpineBus positioned={positioned} />
-              <VetoTraces positioned={positioned} />
+            <SpineBus positioned={positioned} />
+            <VetoTraces positioned={positioned} />
 
-              <g className="lvr-stage">
-                {positioned.map((n) => (
-                  <NodeBox
-                    key={n.id}
-                    node={n}
-                    selected={n.id === selectedId}
-                    onClick={() => setSelectedId(n.id === selectedId ? null : n.id)}
-                  />
-                ))}
-              </g>
-            </svg>
-          </div>
-          <LayerLabels positioned={positioned} layerCount={layerCount} meta={meta} />
+            <g className="lvr-stage">
+              {positioned.map((n) => (
+                <NodeBox
+                  key={n.id}
+                  node={n}
+                  selected={n.id === selectedId}
+                  onClick={() => {
+                    if (dragMoved.current) return;
+                    setSelectedId(n.id === selectedId ? null : n.id);
+                  }}
+                />
+              ))}
+            </g>
+          </svg>
+          <LayerLabels positioned={positioned} layerCount={layerCount} meta={meta} stageWidth={stageWidth} />
         </div>
       </div>
 
@@ -288,14 +372,21 @@ function LayerLabels({
   positioned,
   layerCount,
   meta,
+  stageWidth,
 }: {
   positioned: LineageNodePosition[];
   layerCount: number;
   meta: SimMetaPeriods;
+  stageWidth: number;
 }) {
-  const totalWidth = COL_X + layerCount * COL_GAP + COL_GAP / 2;
   return (
-    <svg className="lvr-labels" width={totalWidth} height={30} viewBox={`0 0 ${totalWidth} 30`}>
+    <svg
+      className="lvr-labels"
+      width={stageWidth}
+      height={30}
+      viewBox={`0 0 ${stageWidth} 30`}
+      style={{ position: "absolute", left: 0, bottom: 0, pointerEvents: "none" }}
+    >
       {Array.from({ length: layerCount }).map((_, i) => {
         const x = COL_X + i * COL_GAP;
         const isFlag = meta.flags.find((f) => f.layer === i);
