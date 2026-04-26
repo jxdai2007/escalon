@@ -22,6 +22,8 @@ from ..loop.storage import (
     insert_event,
     insert_loop,
     load_lineage_nodes,
+    update_loop_eval_batch,
+    update_loop_rubric,
 )
 
 router = APIRouter(prefix="/api/loops", tags=["loops"])
@@ -99,9 +101,32 @@ def _resolve_loop_inputs(body: dict[str, Any]) -> dict[str, Any]:
             "agent_id": cfg.agent.spec.agent_id,
             "mode": cfg.mode,
             "budget_json": cfg.budget.model_dump_json(),
+            "bakeoff_id": body.get("bakeoff_id"),
         }
 
     if "source" not in body or "budget" not in body:
+        # Bakeoff-linked shorthand: task_description + optional name + bakeoff_id + models.
+        # Used by the unified wizard when creating a loop from an existing bake-off.
+        if body.get("bakeoff_id") or body.get("task_description"):
+            default_budget = Budget(max_iterations=10, max_cost_usd=5.0)
+            models_json = json.dumps(body["models"]) if body.get("models") else None
+            return {
+                "agent_id": "solo_generic",
+                "mode": "one_shot",
+                "budget_json": default_budget.model_dump_json(),
+                "name": body.get("name"),
+                "task_description": body.get("task_description"),
+                "agent_spec_json": None,
+                "eval_batch_json": None,
+                "strategies_json": None,
+                "rubric_json": json.dumps(body["rubric"]) if body.get("rubric") else None,
+                "models_json": models_json,
+                "style_examples_json": None,
+                "bad_examples_json": None,
+                "values_text": None,
+                "calibration_set_json": None,
+                "bakeoff_id": body.get("bakeoff_id"),
+            }
         raise HTTPException(
             status_code=422,
             detail="loop config must include either `agent` (internal) or `source`+`budget` (wizard)",
@@ -158,6 +183,7 @@ def _resolve_loop_inputs(body: dict[str, Any]) -> dict[str, Any]:
             json.dumps([c.model_dump() for c in wcfg.calibration_set])
             if wcfg.calibration_set else None
         ),
+        "bakeoff_id": body.get("bakeoff_id"),
     }
 
 
@@ -168,6 +194,33 @@ async def create_loop(body: dict[str, Any] = Body(...)) -> CreateLoopResponse:
     conn = _conn()
     try:
         insert_loop(conn, loop_id=loop_id, continues_from_loop_id=None, **fields)
+
+        # If bakeoff_id supplied, copy rubric + accepted tasks from that bake-off.
+        # Failure is non-fatal: if bakeoff is not found we log and continue so that
+        # the loop is still created (useful in tests and when bakeoff is deferred).
+        if body.get("bakeoff_id"):
+            try:
+                import logging
+                from pathlib import Path
+                from ..bakeoff.storage import BakeoffStorage
+                bstor = BakeoffStorage(Path(os.environ.get("GAMMA_BAKEOFF_DB_PATH", "data/bakeoff.db")))
+                bakeoff = bstor.get_bakeoff(body["bakeoff_id"])
+                if bakeoff is not None:
+                    accepted_tasks = [t for t in bakeoff.tasks if t.accepted]
+                    if accepted_tasks:
+                        update_loop_eval_batch(
+                            conn, loop_id=loop_id,
+                            eval_batch_json=json.dumps([t.model_dump() for t in accepted_tasks]),
+                        )
+                    if accepted_tasks and getattr(accepted_tasks[0], "rubric", None):
+                        update_loop_rubric(
+                            conn, loop_id=loop_id,
+                            rubric_json=json.dumps(accepted_tasks[0].rubric.model_dump()),
+                        )
+            except Exception:
+                logging.getLogger(__name__).warning(
+                    "bakeoff copy skipped for bakeoff_id=%s", body["bakeoff_id"], exc_info=True
+                )
     finally:
         conn.close()
     return CreateLoopResponse(loop_id=loop_id)
@@ -434,23 +487,32 @@ async def stream_events(
 async def list_loops(
     limit: int = Query(50, ge=1, le=200),
     status: str | None = Query(None),
+    bakeoff_id: str | None = Query(None),
 ) -> dict:
     conn = _conn()
     try:
-        status_sql = ""
+        conditions: list[str] = []
         if status == "running":
-            status_sql = "WHERE halt_reason IS NULL"
+            conditions.append("halt_reason IS NULL")
         elif status == "halted":
-            status_sql = "WHERE halt_reason IS NOT NULL AND halt_reason != 'plateau'"
+            conditions.append("halt_reason IS NOT NULL AND halt_reason != 'plateau'")
         elif status == "plateau":
-            status_sql = "WHERE halt_reason = 'plateau'"
+            conditions.append("halt_reason = 'plateau'")
+        if bakeoff_id is not None:
+            conditions.append("bakeoff_id = ?")
+
+        where_sql = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+        params: list[Any] = []
+        if bakeoff_id is not None:
+            params.append(bakeoff_id)
+        params.append(limit)
 
         loop_rows = conn.execute(
             f"SELECT id, agent_id, mode, started_at, halt_reason, halted_at, "  # noqa: S608
             f"name, agent_spec_json "
-            f"FROM loops {status_sql} "
+            f"FROM loops {where_sql} "
             f"ORDER BY started_at DESC LIMIT ?",
-            (limit,),
+            params,
         ).fetchall()
 
         out: list[dict] = []

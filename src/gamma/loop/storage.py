@@ -37,6 +37,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
         ("loops", "values_text TEXT"),
         ("loops", "calibration_set_json TEXT"),
         ("loops", "paused INTEGER NOT NULL DEFAULT 0"),
+        ("loops", "bakeoff_id TEXT"),
     ]
     for table, coldef in _add_columns:
         try:
@@ -65,6 +66,7 @@ def insert_loop(
     bad_examples_json: str | None = None,
     values_text: str | None = None,
     calibration_set_json: str | None = None,
+    bakeoff_id: str | None = None,
 ) -> None:
     """Insert a new loop record. v2 fields are optional for back-compat."""
     conn.execute(
@@ -73,15 +75,35 @@ def insert_loop(
             name, task_description, agent_spec_json, eval_batch_json,
             strategies_json, rubric_json, models_json,
             style_examples_json, bad_examples_json, values_text,
-            calibration_set_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            calibration_set_json, bakeoff_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             loop_id, agent_id, mode, budget_json, continues_from_loop_id,
             name, task_description, agent_spec_json, eval_batch_json,
             strategies_json, rubric_json, models_json,
             style_examples_json, bad_examples_json, values_text,
-            calibration_set_json,
+            calibration_set_json, bakeoff_id,
         ),
+    )
+
+
+def update_loop_eval_batch(
+    conn: sqlite3.Connection, *, loop_id: str, eval_batch_json: str
+) -> None:
+    """Update the eval_batch_json on an existing loop record."""
+    conn.execute(
+        "UPDATE loops SET eval_batch_json=? WHERE id=?",
+        (eval_batch_json, loop_id),
+    )
+
+
+def update_loop_rubric(
+    conn: sqlite3.Connection, *, loop_id: str, rubric_json: str
+) -> None:
+    """Update the rubric_json on an existing loop record."""
+    conn.execute(
+        "UPDATE loops SET rubric_json=? WHERE id=?",
+        (rubric_json, loop_id),
     )
 
 
