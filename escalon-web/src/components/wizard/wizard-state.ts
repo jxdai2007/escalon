@@ -542,16 +542,18 @@ export function validateUnifiedStep(
     }
   }
   if (step === 2) {
-    if (s.rubric.criteria.length === 0) {
+    if (s.goal !== "compare" && s.rubric.criteria.length === 0) {
       return { ok: false, reason: "rubric needs ≥ 1 criterion" };
     }
   }
   if (step === 3) {
-    if (s.calibration.length === 0) {
-      return { ok: false, reason: "mark anchor scores on ≥ 1 task" };
-    }
-    if (s.calibration.length < 2) {
-      return { ok: true, warning: "≥ 2 anchors recommended for stable judging" };
+    if (s.goal !== "compare") {
+      if (s.calibration.length === 0) {
+        return { ok: false, reason: "mark anchor scores on ≥ 1 task" };
+      }
+      if (s.calibration.length < 2) {
+        return { ok: true, warning: "≥ 2 anchors recommended for stable judging" };
+      }
     }
   }
   if (step === 4) {
@@ -564,10 +566,14 @@ export function validateUnifiedStep(
 export function buildBakeoffRequestFromUnified(
   s: UnifiedWizardState,
 ): BakeoffCreateRequestV2 {
-  if (s.source === "agent") {
-    throw new Error("agent source requires optimize goal — use buildLoopRequestFromUnified");
-  }
   const base = { models: s.models, evaluator: s.evaluator } as const;
+  if (s.source === "agent") {
+    return {
+      ...base,
+      source: "agent_spec" as const,
+      spec_json_content: s.agent_spec_json,
+    };
+  }
   if (s.source === "task_list") {
     return {
       ...base,
