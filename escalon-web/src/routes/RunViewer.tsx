@@ -92,7 +92,33 @@ export default function RunViewer() {
   const urlId = params.id ?? "";
   const run = useRun(urlId);
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const resumeMutation = useResumeMutation(run.loop_id);
+
+  async function handleDownloadExport() {
+    if (!run.loop_id || exportBusy) return;
+    setExportError(null);
+    setExportBusy(true);
+    try {
+      const { blob, filename } = await api.exportLoop(run.loop_id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : "export failed");
+      // Fall back to opening the side panel so the user can still grab the
+      // python/spec/mcp artifacts individually.
+      setExportOpen(true);
+    } finally {
+      setExportBusy(false);
+    }
+  }
 
   const events = useQuery({
     queryKey: ["loop-events", run.loop_id],
@@ -126,7 +152,9 @@ export default function RunViewer() {
         <RunTopBar
           run={run}
           onResume={() => resumeMutation.mutate()}
-          onToggleExport={() => setExportOpen((o) => !o)}
+          onDownloadExport={handleDownloadExport}
+          exportBusy={exportBusy}
+          exportError={exportError}
           resumeBusy={resumeMutation.isPending}
         />
         <div className="run-body">
@@ -182,12 +210,16 @@ export function truncateLoopId(id: string): string {
 function RunTopBar({
   run,
   onResume,
-  onToggleExport,
+  onDownloadExport,
+  exportBusy,
+  exportError,
   resumeBusy,
 }: {
   run: ReturnType<typeof useRun>;
   onResume: () => void;
-  onToggleExport: () => void;
+  onDownloadExport: () => void;
+  exportBusy: boolean;
+  exportError: string | null;
   resumeBusy: boolean;
 }) {
   const isTerminal = run.phase === "loop_done";
@@ -212,9 +244,20 @@ function RunTopBar({
           >
             ↺ {resumeBusy ? "resuming…" : "resume"}
           </button>
-          <button type="button" className="btn-ghost" onClick={onToggleExport}>
-            ↓ export
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={onDownloadExport}
+            disabled={exportBusy}
+            title="download zip: README + agent_spec.json + invoke.py + lineage + judge votes"
+          >
+            ↓ {exportBusy ? "packaging…" : "export"}
           </button>
+          {exportError && (
+            <span className="error" title={exportError}>
+              export failed
+            </span>
+          )}
         </span>
       )}
     </header>

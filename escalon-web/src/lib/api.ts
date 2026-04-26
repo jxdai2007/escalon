@@ -318,4 +318,21 @@ export const api = {
   fetchExportMcpConfig(loopId: string) {
     return http<Record<string, unknown>>("GET", `/api/loops/${loopId}/export.mcp.json`);
   },
+  /**
+   * POST /api/loops/{loopId}/export — returns the handoff zip as a Blob.
+   * Filename comes from the Content-Disposition header (server picks
+   * `escalon-<short_id>.zip`); falls back to `escalon-<loopId>.zip`.
+   */
+  async exportLoop(loopId: string): Promise<{ blob: Blob; filename: string }> {
+    const res = await fetch(`/api/loops/${loopId}/export`, { method: "POST" });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new ApiError(res.status, res.statusText || `HTTP ${res.status}`, text);
+    }
+    const cd = res.headers.get("content-disposition") ?? "";
+    const m = /filename="?([^";]+)"?/i.exec(cd);
+    const filename = m?.[1] ?? `escalon-${loopId.slice(0, 8)}.zip`;
+    const blob = await res.blob();
+    return { blob, filename };
+  },
 };

@@ -12,7 +12,7 @@ import os
 import sqlite3
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 
 from ..loop.storage import init_schema
 
@@ -85,6 +85,31 @@ def export_python(loop_id: str) -> PlainTextResponse:
     return PlainTextResponse(
         content=body,
         media_type="text/x-python",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+@router.post("/{loop_id}/export")
+def export_zip(loop_id: str) -> Response:
+    """Build a self-contained handoff zip for the loop.
+
+    Contains: README.md, agent_spec.json, winning_prompts.json, lineage.json,
+    judge_votes.json, rubric.json, calibration.json, invoke.py.
+    """
+    from ..export.codegen import build_export_zip
+    conn = _conn()
+    try:
+        try:
+            payload = build_export_zip(conn=conn, loop_id=loop_id)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+    finally:
+        conn.close()
+    short = loop_id[:8] if loop_id else "agent"
+    fname = f"escalon-{short}.zip"
+    return Response(
+        content=payload,
+        media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
 
