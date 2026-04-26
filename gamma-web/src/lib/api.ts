@@ -2,6 +2,7 @@
 // Vite proxies /api → http://localhost:8000 in dev (see vite.config.ts).
 
 import type {
+  CalibrationItem,
   DatasetMatch,
   DirectiveSubmit,
   IntakeInferRequest,
@@ -191,6 +192,12 @@ export const api = {
       "POST",
       `/api/loops/${loopId}/rubric/edit`,
       body,
+    );
+  },
+  getCalibrationSet(loopId: string) {
+    return http<{ loop_id: string; items: CalibrationItem[] }>(
+      "GET",
+      `/api/loops/${loopId}/calibration-set`,
     );
   },
 };

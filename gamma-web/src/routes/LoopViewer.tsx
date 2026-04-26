@@ -32,6 +32,7 @@ import { RubricRail } from "../components/viewer/RubricRail";
 import { PlateauModal } from "../components/viewer/PlateauModal";
 import { useRubricVersions } from "@/lib/rubric-versions";
 import { useUIStore } from "@/store/useUIStore";
+import { NodeDetailPanel } from "../components/NodeDetailPanel";
 
 interface NodeCircleProps {
   node: PositionedNode;
@@ -248,6 +249,13 @@ export default function LoopViewerPage() {
       setSelectedId(running?.id ?? positioned[positioned.length - 1].id);
     }
   }, [positioned, selectedId]);
+
+  // Full node detail (includes eval_metadata with anchors_used)
+  const nodeDetailQ = useQuery({
+    queryKey: ["loop", loopId, "node", selectedId],
+    queryFn: () => api.getNode(loopId!, selectedId!),
+    enabled: !!loopId && !!selectedId,
+  });
 
   // Form state
   const [strategy, setStrategy] = useState("prompt-rewrite");
@@ -481,6 +489,13 @@ export default function LoopViewerPage() {
 
           <ResearchNotesRail events={events} />
           {loopId && <RubricRail loopId={loopId} events={events} />}
+
+          {nodeDetailQ.data && loopId && (
+            <div className="rail-section">
+              <h3 className="title">selected node</h3>
+              <NodeDetailPanel node={nodeDetailQ.data} loopId={loopId} />
+            </div>
+          )}
 
           <div className="rail-section">
             <h3 className="title">current best <span className="count">{bestNode ? `L${bestNode.layer}` : "—"}</span></h3>

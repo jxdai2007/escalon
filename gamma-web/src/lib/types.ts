@@ -42,6 +42,12 @@ export interface LineageNode {
   per_criterion_scores: Record<string, number>;
 }
 
+export interface CalibrationItem {
+  input: string;
+  output: string;
+  scores: Record<string, number>;
+}
+
 export interface NodeDetail extends LineageNode {
   diff?: string | null;
   worst_traces?: WorstTrace[];
@@ -60,6 +66,9 @@ export interface NodeDetail extends LineageNode {
       per_persona_means: Record<string, number>;
       seats: { model: string; persona: string; score: number; justification: string }[];
     };
+    anchors_used?: number[];
+    per_criterion_council?: Record<string, number>;
+    per_criterion_rubric?: Record<string, number>;
     [key: string]: unknown;
   };
 }

@@ -258,6 +258,27 @@ async def get_loop_blocks(loop_id: str) -> dict:
         conn.close()
 
 
+@router.get("/{loop_id}/calibration-set")
+async def get_calibration_set(loop_id: str) -> dict:
+    """Return the calibration_set_json stored at loop creation. Used by the
+    viewer's anchor inspector to map anchor indices → real items. Spec §4.11.
+    """
+    import json as _json
+
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT calibration_set_json FROM loops WHERE id=?", (loop_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        raw = row["calibration_set_json"] or "[]"
+        items = _json.loads(raw) if raw else []
+    finally:
+        conn.close()
+    return {"loop_id": loop_id, "items": items}
+
+
 @router.get("/{loop_id}/rubric/versions")
 async def get_rubric_versions(loop_id: str) -> dict:
     """Return all rubric versions for a loop, oldest first.
