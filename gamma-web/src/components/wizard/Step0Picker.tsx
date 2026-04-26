@@ -10,9 +10,9 @@ interface Cell {
 
 const CELLS: Cell[] = [
   { input: "intent", goal: "optimize", label: "intent → optimize", enabled: true },
-  { input: "intent", goal: "compare", label: "intent → compare", enabled: false, badge: "P12" },
-  { input: "codebase", goal: "compare", label: "codebase → compare", enabled: false, badge: "P12" },
-  { input: "task_list", goal: "compare", label: "task list → compare", enabled: false, badge: "P12" },
+  { input: "intent", goal: "compare", label: "intent → compare", enabled: true },
+  { input: "codebase", goal: "compare", label: "codebase → compare", enabled: true },
+  { input: "task_list", goal: "compare", label: "task list → compare", enabled: true },
   { input: "agent", goal: "optimize", label: "agent JSON → optimize", enabled: false, badge: "T2" },
 ];
 
