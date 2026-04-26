@@ -143,6 +143,42 @@ export default function RunViewer() {
   );
 }
 
+// ── Pure pill helpers (testable) ──────────────────────────────
+// Maps phase + halt_reason → display text and a CSS variant class.
+// Variants: "complete" (mint), "plateau" (amber, default), "halted"
+// (slate), "live" (amber pulse). The default amber covers plateau,
+// budget_*, user, network_error, and other recoverable halts.
+export function pillText(
+  phase: string,
+  halt_reason: string | null | undefined,
+): string {
+  if (phase === "loop_done" && halt_reason) return halt_reason;
+  if (phase === "loop_done") return "done";
+  return phase;
+}
+
+export function pillVariant(
+  phase: string,
+  halt_reason: string | null | undefined,
+): "live" | "complete" | "plateau" | "halted" {
+  if (phase === "loop_running") return "live";
+  if (phase === "loop_done") {
+    if (!halt_reason) return "complete";
+    if (halt_reason === "plateau") return "plateau";
+    if (halt_reason === "user") return "halted";
+    return "plateau";
+  }
+  return "halted";
+}
+
+// Truncate a loop_id (uuid/slug) for compact display in the top bar.
+// Keeps the leading + trailing 4 chars when long enough; otherwise
+// returns the original.
+export function truncateLoopId(id: string): string {
+  if (id.length <= 12) return id;
+  return `${id.slice(0, 8)}…${id.slice(-4)}`;
+}
+
 function RunTopBar({
   run,
   onResume,
@@ -155,14 +191,18 @@ function RunTopBar({
   resumeBusy: boolean;
 }) {
   const isTerminal = run.phase === "loop_done";
-  const pillText = isTerminal && run.loop?.halt_reason ? run.loop.halt_reason : run.phase;
+  const text = pillText(run.phase, run.loop?.halt_reason);
+  const variant = pillVariant(run.phase, run.loop?.halt_reason);
   return (
     <header className="run-top-bar">
-      <span className="status-pill">{pillText}</span>
-      <span className="run-id">{run.bakeoff_id}</span>
-      {run.loop_id && <span className="muted">loop: {run.loop_id}</span>}
+      <span className={`status-pill status-pill-${variant}`}>{text}</span>
+      {run.loop_id && (
+        <span className="run-id" title={run.loop_id}>
+          {truncateLoopId(run.loop_id)}
+        </span>
+      )}
       {isTerminal && run.loop_id && (
-        <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
+        <span className="run-top-bar-actions">
           <button
             type="button"
             className="btn-ghost"
@@ -170,10 +210,10 @@ function RunTopBar({
             disabled={resumeBusy}
             title="continue the loop from this lineage"
           >
-            ↻ {resumeBusy ? "resuming…" : "resume"}
+            ↺ {resumeBusy ? "resuming…" : "resume"}
           </button>
           <button type="button" className="btn-ghost" onClick={onToggleExport}>
-            ⬇ export
+            ↓ export
           </button>
         </span>
       )}

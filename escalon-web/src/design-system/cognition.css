@@ -3411,7 +3411,6 @@ h2 {
   color: var(--color-text-primary);
   margin: 0 0 18px;
   line-height: 1;
-  text-transform: lowercase;
 }
 .home-lede {
   font-family: var(--font-sans);
@@ -3587,17 +3586,30 @@ h2 {
   background: rgba(240, 184, 108, 0.06);
   text-transform: lowercase;
 }
+/* Pill variants — color tracks halt_reason / phase */
+.status-pill.status-pill-live,
+.status-pill.status-pill-plateau {
+  color: var(--color-status-plateau);
+  background: rgba(240, 184, 108, 0.06);
+}
+.status-pill.status-pill-complete {
+  color: var(--color-status-accepted);
+  background: rgba(94, 207, 177, 0.08);
+}
+.status-pill.status-pill-halted {
+  color: var(--color-status-halted);
+  background: rgba(94, 110, 144, 0.10);
+}
 .run-top-bar .run-id {
   font-family: var(--font-mono);
   font-size: var(--fs-small);
-  color: var(--color-text-primary);
+  color: var(--color-text-muted);
   letter-spacing: 0.02em;
 }
-.run-top-bar .muted {
-  font-family: var(--font-mono);
-  font-size: var(--fs-tiny);
-  color: var(--color-text-muted);
+.run-top-bar-actions {
   margin-left: auto;
+  display: inline-flex;
+  gap: 8px;
 }
 .run-body {
   display: flex;
@@ -4533,6 +4545,12 @@ h2 {
   border-right: 1px solid var(--color-border);
 }
 .lvr-board-card:last-child { border-right: none; }
+/* Research card — when present, drops to its own row spanning full width */
+.lvr-board-card.lvr-board-card-research {
+  grid-column: 1 / -1;
+  border-right: none;
+  border-top: 1px solid var(--color-border);
+}
 .lvr-board-label {
   font-family: var(--font-mono);
   font-size: 10px; letter-spacing: 0.16em;
@@ -4954,8 +4972,8 @@ h2 {
 .home-best-delta {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
-  margin-left: 24px;
+  gap: 10px;
+  margin-left: 20px;
   font-family: var(--font-display);
   font-size: 56px;
   font-weight: 500;
@@ -4966,6 +4984,8 @@ h2 {
 }
 .home-best-delta svg {
   flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
   filter: drop-shadow(0 0 12px rgba(94, 207, 177, 0.35));
 }
 

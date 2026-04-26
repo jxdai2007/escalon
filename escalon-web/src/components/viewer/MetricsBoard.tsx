@@ -122,7 +122,7 @@ export function MetricsBoard({ loopId, baselineScore, costCap = 20, sparkline = 
 
       {/* New: agentic-selector telemetry — only renders if backend exposes the fields */}
       {(data.n_iters != null || data.selector_steps_total != null) && (
-        <div className="lvr-board-card">
+        <div className="lvr-board-card lvr-board-card-research">
           <div className="lvr-board-label">research</div>
           {data.n_iters != null && (
             <div className="lvr-board-row">
