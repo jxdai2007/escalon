@@ -130,10 +130,11 @@ export function layoutLineage(
     .filter((s): s is number => s != null);
   const yMap = computeScoreYMap(scored, opts);
   const topY = scored.length > 0 ? Math.min(...Object.values(yMap)) : opts.topY;
+  const runY = scored.length > 0 ? topY - runOffset : opts.topY;
 
   return inputs.map((n) => ({
     ...n,
     x: opts.columnX + n.layer * opts.columnGap,
-    y: n.score == null ? topY - runOffset : yMap[n.score],
+    y: n.score == null ? runY : yMap[n.score],
   }));
 }

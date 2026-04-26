@@ -88,3 +88,13 @@ test("layoutLineage: running variant placed above topmost score by 40px", () => 
   assert.equal(u3.y, 80);
   assert.equal(q1.y, 40);
 });
+
+test("layoutLineage: run-only input places running nodes at topY (no upward offset)", () => {
+  const input: LineageInput[] = [
+    { id: "Q1", layer: 0, score: null, kind: "run" },
+  ];
+  const positioned = layoutLineage(input, { topY: 80, gap: 50, columnX: 180, columnGap: 200 });
+  const q1 = positioned.find((n) => n.id === "Q1")!;
+  // No scored nodes exist → running anchors at topY itself, not above it
+  assert.equal(q1.y, 80);
+});
