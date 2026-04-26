@@ -47,7 +47,13 @@ CREATE TABLE IF NOT EXISTS bakeoff_results (
     latency_ms INTEGER NOT NULL,
     output TEXT NOT NULL,
     eval_metadata TEXT NOT NULL,
-    completed_at TEXT NOT NULL
+    completed_at TEXT NOT NULL,
+    tokens_in INTEGER NOT NULL DEFAULT 0,
+    tokens_out INTEGER NOT NULL DEFAULT 0,
+    reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+    model_cost_usd REAL NOT NULL DEFAULT 0.0,
+    cap_hit_pct REAL NOT NULL DEFAULT 0.0,
+    score_per_1k_tok REAL NOT NULL DEFAULT 0.0
 );
 
 CREATE INDEX IF NOT EXISTS idx_bakeoff_results_lookup
@@ -64,6 +70,21 @@ class BakeoffStorage:
     def init_schema(self) -> None:
         self._conn.executescript(_SCHEMA_SQL)
         self._conn.commit()
+        # Idempotent migrations for pre-existing DBs
+        _add_cols = [
+            ("bakeoff_results", "tokens_in INTEGER NOT NULL DEFAULT 0"),
+            ("bakeoff_results", "tokens_out INTEGER NOT NULL DEFAULT 0"),
+            ("bakeoff_results", "reasoning_tokens INTEGER NOT NULL DEFAULT 0"),
+            ("bakeoff_results", "model_cost_usd REAL NOT NULL DEFAULT 0.0"),
+            ("bakeoff_results", "cap_hit_pct REAL NOT NULL DEFAULT 0.0"),
+            ("bakeoff_results", "score_per_1k_tok REAL NOT NULL DEFAULT 0.0"),
+        ]
+        for table, coldef in _add_cols:
+            try:
+                self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {coldef}")  # noqa: S608
+                self._conn.commit()
+            except sqlite3.OperationalError:
+                pass
 
     def insert_bakeoff(self, b: Bakeoff) -> None:
         self._conn.execute(
@@ -170,8 +191,10 @@ class BakeoffStorage:
 
     def insert_result(self, r: BakeoffResult) -> None:
         self._conn.execute(
-            "INSERT INTO bakeoff_results (bakeoff_id, task_id, model, score, per_criterion, cost_usd, latency_ms, output, eval_metadata, completed_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO bakeoff_results "
+            "(bakeoff_id, task_id, model, score, per_criterion, cost_usd, latency_ms, output, eval_metadata, completed_at, "
+            "tokens_in, tokens_out, reasoning_tokens, model_cost_usd, cap_hit_pct, score_per_1k_tok) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 r.bakeoff_id, r.task_id, r.model,
                 r.score,
@@ -180,25 +203,33 @@ class BakeoffStorage:
                 r.output[:8192],
                 json.dumps(r.eval_metadata),
                 (r.completed_at or datetime.now(timezone.utc)).isoformat(),
+                r.tokens_in, r.tokens_out, r.reasoning_tokens,
+                r.model_cost_usd, r.cap_hit_pct, r.score_per_1k_tok,
             ),
         )
         self._conn.commit()
+
+    def _row_to_result(self, r) -> BakeoffResult:
+        return BakeoffResult(
+            bakeoff_id=r["bakeoff_id"], task_id=r["task_id"], model=r["model"],
+            score=r["score"], per_criterion=json.loads(r["per_criterion"]),
+            cost_usd=r["cost_usd"], latency_ms=r["latency_ms"],
+            output=r["output"], eval_metadata=json.loads(r["eval_metadata"]),
+            completed_at=datetime.fromisoformat(r["completed_at"]),
+            tokens_in=r["tokens_in"] if "tokens_in" in r.keys() else 0,
+            tokens_out=r["tokens_out"] if "tokens_out" in r.keys() else 0,
+            reasoning_tokens=r["reasoning_tokens"] if "reasoning_tokens" in r.keys() else 0,
+            model_cost_usd=r["model_cost_usd"] if "model_cost_usd" in r.keys() else 0.0,
+            cap_hit_pct=r["cap_hit_pct"] if "cap_hit_pct" in r.keys() else 0.0,
+            score_per_1k_tok=r["score_per_1k_tok"] if "score_per_1k_tok" in r.keys() else 0.0,
+        )
 
     def get_matrix(self, bakeoff_id: str):
         rows = self._conn.execute(
             "SELECT * FROM bakeoff_results WHERE bakeoff_id = ?",
             (bakeoff_id,),
         ).fetchall()
-        return [
-            BakeoffResult(
-                bakeoff_id=r["bakeoff_id"], task_id=r["task_id"], model=r["model"],
-                score=r["score"], per_criterion=json.loads(r["per_criterion"]),
-                cost_usd=r["cost_usd"], latency_ms=r["latency_ms"],
-                output=r["output"], eval_metadata=json.loads(r["eval_metadata"]),
-                completed_at=datetime.fromisoformat(r["completed_at"]),
-            )
-            for r in rows
-        ]
+        return [self._row_to_result(r) for r in rows]
 
     def get_cell(self, bakeoff_id: str, task_id: str, model: str):
         row = self._conn.execute(
@@ -208,10 +239,4 @@ class BakeoffStorage:
         ).fetchone()
         if row is None:
             return None
-        return BakeoffResult(
-            bakeoff_id=row["bakeoff_id"], task_id=row["task_id"], model=row["model"],
-            score=row["score"], per_criterion=json.loads(row["per_criterion"]),
-            cost_usd=row["cost_usd"], latency_ms=row["latency_ms"],
-            output=row["output"], eval_metadata=json.loads(row["eval_metadata"]),
-            completed_at=datetime.fromisoformat(row["completed_at"]),
-        )
+        return self._row_to_result(row)
