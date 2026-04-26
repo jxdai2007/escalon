@@ -55,10 +55,25 @@ class BlockBlame(BaseModel):
     rank_share: float
 
 
+class CriterionDisagreement(BaseModel):
+    """Per-criterion split when council personas disagree."""
+    criterion: str
+    persona_split: dict[str, float]  # persona_name -> mean score on this criterion
+    delta: float                     # max - min across personas
+
+
+class CouncilDisagreement(BaseModel):
+    """Summary of council disagreement on a variant. Spec §Q7."""
+    confidence_interval: tuple[float, float]  # 95% CI of overall variant score
+    top_disagreements: list[CriterionDisagreement]  # up to 3, sorted by delta desc
+    summary: str  # short human-readable summary
+
+
 class Diagnosis(BaseModel):
     failure_modes: list[FailureMode]
     block_blame: list[BlockBlame]
     root_cause: str
+    council_disagreement: CouncilDisagreement | None = None
 
 
 class StrategyPick(BaseModel):
