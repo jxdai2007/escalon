@@ -159,11 +159,19 @@ export function LineageTreeLive({ nodes, meta, labels, initialSelected, loopId }
     requestAnimationFrame(() => setIsDragging(false));
   }
 
-  function onWheel(e: React.WheelEvent<HTMLDivElement>) {
-    e.preventDefault();
-    setPan(clampPan({ x: pan.x - e.deltaX, y: pan.y - e.deltaY }, bounds));
-    lastUserInputAt.current = performance.now();
-  }
+  // React's onWheel is passive by default, so we attach manually with passive:false
+  // to allow preventDefault and own the gesture (no page scroll while panning the tree).
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const handler = (e: WheelEvent) => {
+      e.preventDefault();
+      setPan((prev) => clampPan({ x: prev.x - e.deltaX, y: prev.y - e.deltaY }, bounds));
+      lastUserInputAt.current = performance.now();
+    };
+    el.addEventListener("wheel", handler, { passive: false });
+    return () => el.removeEventListener("wheel", handler);
+  }, [bounds]);
 
   return (
     <div className="lvr-tree-wrap">
@@ -174,7 +182,6 @@ export function LineageTreeLive({ nodes, meta, labels, initialSelected, loopId }
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onWheel={onWheel}
         style={{ cursor: isDragging ? "grabbing" : "grab" }}
       >
         <div

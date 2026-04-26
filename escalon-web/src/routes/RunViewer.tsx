@@ -208,7 +208,7 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
             sparkline={run.loop?.score_by_layer ?? []}
           />
         )}
-        <PipelineProgress events={events} halted={run.phase === "loop_done"} />
+        <PipelineProgress events={events} halted={run.phase === "loop_done"} iters={run.loop?.iters} />
         {run.loop_id && (
           <LineageTreeLive
             nodes={lineageInputsFromTree(lineageTree.data)}
