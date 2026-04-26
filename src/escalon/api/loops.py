@@ -36,12 +36,13 @@ router = APIRouter(prefix="/api/loops", tags=["loops"])
 # sending {agent, eval_batch, rubric, ...} still pass.
 
 class WizardSource(BaseModel):
-    kind: Literal["reference", "code", "describe"]
+    kind: Literal["reference", "code", "describe", "spec_json"]
     agent_id: str | None = None
     code: str | None = None
     description: str | None = None
     block_prompt: str | None = None        # T1.1: pre-inferred or user-edited; if None, pipeline infers
     model: str | None = None               # optional model override
+    spec_json_content: str | None = None  # T2.1: raw AgentSpec JSON from user paste
 
 
 class WizardEvalSource(BaseModel):
@@ -144,6 +145,19 @@ def _resolve_loop_inputs(body: dict[str, Any]) -> dict[str, Any]:
     if wcfg.source.kind == "reference" and wcfg.source.agent_id:
         agent_id = wcfg.source.agent_id
         agent_spec_json = None  # legacy path — pipeline resolves spec at runtime
+    elif wcfg.source.kind == "spec_json" and wcfg.source.spec_json_content:
+        from ..agents.generic_solo import (
+            spec_from_dict,
+            GENERIC_SOLO_AGENT_ID,
+            GENERIC_PIPELINE_AGENT_ID,
+        )
+        try:
+            spec_dict = json.loads(wcfg.source.spec_json_content)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=422, detail=f"spec_json_content is not valid JSON: {exc}") from exc
+        blocks = spec_dict.get("blocks", [])
+        agent_id = GENERIC_PIPELINE_AGENT_ID if len(blocks) > 1 else GENERIC_SOLO_AGENT_ID
+        agent_spec_json = wcfg.source.spec_json_content
     else:
         # kind in ("describe", "code") — distinct "code" handling deferred to T3
         # (Python-source paste with sandboxed exec). Both share the solo_generic
