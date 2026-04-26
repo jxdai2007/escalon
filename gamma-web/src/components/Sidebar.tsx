@@ -132,6 +132,9 @@ export default function Sidebar() {
           <NavItem to="/runs" label="runs" title="recent variant runs across all loops" icon={
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6h8M2 3h8M2 9h8" stroke="currentColor" strokeLinecap="round"/></svg>
           }/>
+          <NavItem to="/about" label="about" title="project description, paper references, terms" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor"/><path d="M6 4v0M6 5.5v3" stroke="currentColor" strokeLinecap="round"/></svg>
+          }/>
         </ul>
         <div className="label">recent loops</div>
         <ul className="sidebar-list">
