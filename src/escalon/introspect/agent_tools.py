@@ -150,6 +150,118 @@ def _fetch_url_def() -> dict:
 
 
 # ─────────────────────────────────────────────────────────────────────────
+# Reflection tools
+# ─────────────────────────────────────────────────────────────────────────
+
+def _read_lineage_def() -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": "read_lineage",
+            "description": "Read a prior variant's spec, score, per-criterion scores, and last 3 failure traces.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "version_id": {"type": "string"},
+                },
+                "required": ["version_id"],
+            },
+        },
+    }
+
+
+async def _read_lineage_handler(arguments: dict, context: dict) -> dict:
+    """Read a lineage node from the conn passed in context."""
+    import json as _json
+    conn = context.get("conn")
+    if conn is None:
+        return {"error": "no conn in context"}
+    version_id = arguments.get("version_id", "")
+    row = conn.execute(
+        "SELECT id, parent_id, score, version_json, failure_reason "
+        "FROM lineage_nodes WHERE id = ?",
+        (version_id,),
+    ).fetchone()
+    if row is None:
+        return {"error": f"version {version_id!r} not found"}
+    return {
+        "version_id": row["id"],
+        "parent_id": row["parent_id"],
+        "score": row["score"],
+        "spec": _json.loads(row["version_json"]) if row["version_json"] else None,
+        "failure_reason": row["failure_reason"],
+    }
+
+
+def _read_council_def() -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": "read_council_breakdown",
+            "description": "Read per-persona and per-model score breakdown for a variant. Use to diagnose council disagreement.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "variant_id": {"type": "string"},
+                },
+                "required": ["variant_id"],
+            },
+        },
+    }
+
+
+async def _read_council_handler(arguments: dict, context: dict) -> dict:
+    """Reads council scoring data persisted alongside the variant."""
+    import json as _json
+    conn = context.get("conn")
+    if conn is None:
+        return {"error": "no conn in context"}
+    variant_id = arguments.get("variant_id", "")
+    row = conn.execute(
+        "SELECT council_scores_json FROM lineage_nodes WHERE id = ?",
+        (variant_id,),
+    ).fetchone()
+    if row is None or not row["council_scores_json"]:
+        return {"error": f"no council data for {variant_id!r}"}
+    return {"council": _json.loads(row["council_scores_json"]), "variant_id": variant_id}
+
+
+def _read_proposal_library_def() -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": "read_proposal_library",
+            "description": "List composed strategies discovered in prior iters of this loop. Each has a name, plan, source URLs, pick_count, win_count.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    }
+
+
+async def _read_proposal_library_handler(arguments: dict, context: dict) -> dict:
+    """Returns ProposalLibrary records for the loop in context."""
+    from ..loop.proposal_library import ProposalLibrary
+    conn = context.get("conn")
+    loop_id = context.get("loop_id")
+    if conn is None or loop_id is None:
+        return {"error": "no conn/loop_id in context"}
+    lib = ProposalLibrary(conn=conn, loop_id=loop_id)
+    return {
+        "proposals": [
+            {
+                "name": r.name,
+                "description": r.description,
+                "plan": r.plan,
+                "source_urls": r.source_urls,
+                "rationale": r.rationale,
+                "pick_count": r.pick_count,
+                "win_count": r.win_count,
+            }
+            for r in lib.list()
+        ]
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────
 # Registry construction
 # ─────────────────────────────────────────────────────────────────────────
 
@@ -200,6 +312,20 @@ def build_tool_registry(*, env: dict[str, str] | None = None) -> ToolRegistry:
             ),
             handler=_github_handler,
         ))
+
+    # Reflection tools — always available
+    tools.append(RegisteredTool(
+        name="read_lineage", definition=_read_lineage_def(),
+        handler=_read_lineage_handler,
+    ))
+    tools.append(RegisteredTool(
+        name="read_council_breakdown", definition=_read_council_def(),
+        handler=_read_council_handler,
+    ))
+    tools.append(RegisteredTool(
+        name="read_proposal_library", definition=_read_proposal_library_def(),
+        handler=_read_proposal_library_handler,
+    ))
 
     return ToolRegistry(tools=tools)
 
