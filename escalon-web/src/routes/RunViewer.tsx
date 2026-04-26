@@ -3,16 +3,68 @@ import { useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
 import { Matrix } from "@/components/viewer/Matrix";
-import { LiveCanvas } from "@/components/viewer/LiveCanvas";
 import { LineageTree } from "@/components/viewer/LineageTree";
 import { RubricRail } from "@/components/viewer/RubricRail";
 import { ResearchNotesRail } from "@/components/viewer/ResearchNotesRail";
 import { NodeDetailPanel } from "@/components/NodeDetailPanel";
 import { MetricsBanner } from "@/components/viewer/MetricsBanner";
+import { MetricsBoard } from "@/components/viewer/MetricsBoard";
+import { PipelineProgress } from "@/components/viewer/PipelineProgress";
+import { LineageTreeLive } from "@/components/viewer/LineageTreeLive";
+import { EventTicker } from "@/components/viewer/EventTicker";
 import { ExportPanel } from "@/components/ExportPanel";
 import { useRun } from "@/lib/run-entity";
 import { api } from "@/lib/api";
 import type { LoopEvent } from "@/lib/types";
+import type { LineageInput } from "@/lib/lineage-layout";
+import type { LineageNode } from "@/lib/types";
+import type { SimMetaPeriods } from "@/lib/sim-data";
+
+function lineageInputsFromTree(
+  tree: { nodes: LineageNode[] } | undefined,
+): LineageInput[] {
+  if (!tree) return [];
+  return tree.nodes.map((n) => ({
+    id: n.id,
+    layer: n.layer,
+    score: typeof n.score === "number" ? n.score : null,
+    kind:
+      n.parent_id == null
+        ? "root"
+        : n.accepted
+        ? "spine"
+        : "veto",
+  }));
+}
+
+function lineageLabelsFromTree(
+  tree: { nodes: LineageNode[] } | undefined,
+): Record<string, { strategy?: string; target?: string; rationale?: string }> {
+  if (!tree) return {};
+  const out: Record<string, { strategy?: string; target?: string; rationale?: string }> = {};
+  for (const n of tree.nodes) {
+    out[n.id] = {
+      strategy: n.strategy,
+      target: n.target,
+      rationale: n.rationale,
+    };
+  }
+  return out;
+}
+
+function metaPeriodsFromEvents(_events: unknown[]): SimMetaPeriods {
+  // Production stub: until explicit evaluator_changed/rubric_evolved events
+  // are wired through the API, render with single-period defaults.
+  return {
+    evaluator: [
+      { from_layer: 0, to_layer: 999, label: "default evaluator", kind: "crowd" },
+    ],
+    rubric: [
+      { from_layer: 0, to_layer: 999, version: "v1", label: "v1" },
+    ],
+    flags: [],
+  };
+}
 
 export default function RunViewer() {
   const params = useParams();
@@ -78,6 +130,13 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
     enabled: !!run.loop_id && !!selected,
   });
 
+  const lineageTree = useQuery({
+    queryKey: ["loop", run.loop_id, "tree"],
+    queryFn: () => api.getTree(run.loop_id!),
+    enabled: !!run.loop_id && run.phase === "loop_running",
+    refetchInterval: 5_000,
+  });
+
   if (run.phase === "bakeoff_running") {
     return <Matrix bakeoffId={run.bakeoff_id} />;
   }
@@ -87,13 +146,21 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
   if (run.phase === "loop_running") {
     return (
       <div className="loop-running-canvas">
-        {run.loop_id && <MetricsBanner loopId={run.loop_id} />}
-        <LiveCanvas phase={run.phase} events={events} />
         {run.loop_id && (
-          <LineageTree
+          <MetricsBoard
             loopId={run.loop_id}
-            currentNodeId={selected}
-            onNodeClick={setSelected}
+            baselineScore={run.loop?.baseline_score}
+            costCap={20}
+            sparkline={run.loop?.score_by_layer ?? []}
+          />
+        )}
+        <PipelineProgress events={events} />
+        {run.loop_id && (
+          <LineageTreeLive
+            nodes={lineageInputsFromTree(lineageTree.data)}
+            meta={metaPeriodsFromEvents(events)}
+            labels={lineageLabelsFromTree(lineageTree.data)}
+            initialSelected={selected}
           />
         )}
       </div>
@@ -122,6 +189,7 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
 function RunRail({ run, events }: { run: ReturnType<typeof useRun>; events: LoopEvent[] }) {
   return (
     <aside className="run-rail">
+      <EventTicker events={events} />
       {run.loop_id && <RubricRail loopId={run.loop_id} events={events} />}
       {run.loop_id && <ResearchNotesRail events={events} />}
     </aside>
