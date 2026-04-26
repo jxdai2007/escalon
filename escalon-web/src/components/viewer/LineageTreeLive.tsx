@@ -21,6 +21,9 @@ interface Props {
   meta: SimMetaPeriods;
   labels: Record<string, { strategy?: string; target?: string; rationale?: string }>;
   initialSelected?: string | null;
+  /** Loop id — when provided, the detail panel will fetch full NodeDetail
+   * (diff, judge council, per-criterion) for the selected node. */
+  loopId?: string | null;
 }
 
 const COL_X = 180;
@@ -46,7 +49,7 @@ function nodeHalfHeight(kind: LineageNodePosition["kind"]): number {
   }
 }
 
-export function LineageTreeLive({ nodes, meta, labels, initialSelected }: Props) {
+export function LineageTreeLive({ nodes, meta, labels, initialSelected, loopId }: Props) {
   const positioned = useMemo(
     () =>
       layoutLineage(nodes, {
@@ -217,6 +220,7 @@ export function LineageTreeLive({ nodes, meta, labels, initialSelected }: Props)
                 <NodeBox
                   key={n.id}
                   node={n}
+                  label={labels[n.id]}
                   selected={n.id === selectedId}
                   onClick={() => {
                     if (dragMoved.current) return;
@@ -234,6 +238,7 @@ export function LineageTreeLive({ nodes, meta, labels, initialSelected }: Props)
         <LineageDetailPanel
           node={selected}
           labels={labels}
+          loopId={loopId ?? null}
           onClose={() => setSelectedId(null)}
         />
       )}
@@ -307,10 +312,12 @@ function VetoTraces({ positioned }: { positioned: LineageNodePosition[] }) {
 
 function NodeBox({
   node,
+  label,
   selected,
   onClick,
 }: {
   node: LineageNodePosition;
+  label?: { strategy?: string; target?: string; rationale?: string };
   selected: boolean;
   onClick: () => void;
 }) {
@@ -329,6 +336,9 @@ function NodeBox({
   ].filter(Boolean).join(" ");
 
   const score = node.score == null ? "···" : node.score.toFixed(2);
+  // Show strategy name on EVERY node (pass, plateau, veto, run). Fall back
+  // to node id only when no labelled strategy is available.
+  const refText = label?.strategy ?? node.id;
 
   return (
     <g className={`lvr-node l${node.layer}`} style={{ cursor: "pointer" }} onClick={onClick}>
@@ -341,28 +351,24 @@ function NodeBox({
       >
         {score}
       </text>
-      {node.kind !== "veto" && (
-        <>
-          <text
-            className={`lvr-ref ${node.kind}${node.plateau ? " plateau" : ""}`}
-            x={node.x}
-            y={node.y - hh - 10}
-            textAnchor="middle"
-          >
-            {node.id}
-            {selected ? " ★" : ""}
-          </text>
-          {node.kind === "spine" && node.score != null && (
-            <text
-              className={`lvr-tag spine${node.plateau ? " plateau" : ""}`}
-              x={node.x}
-              y={node.y + hh + 18}
-              textAnchor="middle"
-            >
-              {node.plateau ? "±0.00 · plateau" : "pass"}
-            </text>
-          )}
-        </>
+      <text
+        className={`lvr-ref ${node.kind}${node.plateau ? " plateau" : ""}`}
+        x={node.x}
+        y={node.y - hh - 10}
+        textAnchor="middle"
+      >
+        {refText}
+        {selected ? " ★" : ""}
+      </text>
+      {node.kind === "spine" && node.score != null && (
+        <text
+          className={`lvr-tag spine${node.plateau ? " plateau" : ""}`}
+          x={node.x}
+          y={node.y + hh + 18}
+          textAnchor="middle"
+        >
+          {node.plateau ? "±0.00 · plateau" : "pass"}
+        </text>
       )}
     </g>
   );
