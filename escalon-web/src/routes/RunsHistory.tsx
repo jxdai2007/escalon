@@ -54,7 +54,7 @@ export default function RunsHistory() {
               const iters = (l as any).iters ?? (l as any).iter_count ?? 0;
               const started = (l as any).started_at ?? (l as any).created_at;
               return (
-                <tr key={l.id} onClick={() => navigate(`/loops/${l.id}`)} style={{ cursor: "pointer" }}>
+                <tr key={l.id} onClick={() => navigate(`/runs/${l.id}`)} style={{ cursor: "pointer" }}>
                   <td>
                     <span style={{ color: "var(--color-text-primary)" }}>{l.name}</span>
                     <span style={{ color: "var(--color-text-faint)", fontSize: 10, marginLeft: 8 }}>{l.id}</span>

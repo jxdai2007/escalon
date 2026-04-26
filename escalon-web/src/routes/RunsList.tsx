@@ -57,7 +57,7 @@ export default function RunsList() {
 
   const onRowClick = (l: LoopListEntry) => {
     pushRecent(l.id);
-    navigate(`/loops/${l.id}`);
+    navigate(`/runs/${l.id}`);
   };
 
   return (
