@@ -110,6 +110,59 @@ test("chipsFromEvents: halted=true appends return cap", () => {
   assert.equal(returnCap.state, "done");
 });
 
+test("chipsFromEvents: frozen past run with no events + iters synthesizes full rail", () => {
+  const chips = chipsFromEvents([], { halted: true, iters: 3 });
+  const setup = chips.filter((c) => c.groupKey === "setup");
+  assert.equal(setup.length, 4);
+  assert.deepEqual(setup.map((c) => c.stepId), ["introspect", "baseline", "rubric", "score"]);
+  assert.ok(setup.every((c) => c.state === "done"), "all setup chips should be done");
+
+  for (const n of [1, 2, 3]) {
+    const iter = chips.filter((c) => c.groupKey === `iter:${n}`);
+    assert.equal(iter.length, 5, `iter:${n} should have 5 chips`);
+    assert.deepEqual(iter.map((c) => c.stepId), ["diagnose", "select", "execute", "compare", "score"]);
+    assert.ok(iter.every((c) => c.state === "done"), `iter:${n} chips should all be done`);
+  }
+
+  const last = chips[chips.length - 1];
+  assert.equal(last.groupKey, "return");
+  assert.equal(last.stepId, "return");
+  assert.equal(last.state, "done");
+
+  // No running chips — frozen view is fully resolved.
+  assert.equal(chips.filter((c) => c.state === "running").length, 0);
+});
+
+test("chipsFromEvents: frozen past run without iters degrades to setup-only + return", () => {
+  const chips = chipsFromEvents([], { halted: true });
+  const setup = chips.filter((c) => c.groupKey === "setup");
+  assert.equal(setup.length, 4);
+  assert.ok(setup.every((c) => c.state === "done"));
+  assert.equal(chips.filter((c) => c.groupKey.startsWith("iter:")).length, 0);
+  const last = chips[chips.length - 1];
+  assert.equal(last.groupKey, "return");
+  assert.equal(last.state, "done");
+});
+
+test("chipsFromEvents: frozen past run with iters=0 emits no iter groups", () => {
+  const chips = chipsFromEvents([], { halted: true, iters: 0 });
+  assert.equal(chips.filter((c) => c.groupKey.startsWith("iter:")).length, 0);
+  assert.equal(chips.filter((c) => c.groupKey === "setup" && c.state === "done").length, 4);
+});
+
+test("chipsFromEvents: events present + halted still uses event-driven path (no double synthesis)", () => {
+  // When events exist we trust them — synthesis only kicks in for an empty event stream.
+  const chips = chipsFromEvents(
+    [evt("baseline_scored", 1)],
+    { halted: true, iters: 5 },
+  );
+  // Only setup chips that baseline_scored marks done — no iter:1..iter:5 fabricated.
+  assert.equal(chips.filter((c) => c.groupKey.startsWith("iter:")).length, 0);
+  // Return cap still appended by the existing halted branch.
+  const last = chips[chips.length - 1];
+  assert.equal(last.groupKey, "return");
+});
+
 test("chipsFromEvents: multi-iter — iter:2 starts after layer_advanced + iteration_start", () => {
   const events = [
     evt("baseline_scored", 1),

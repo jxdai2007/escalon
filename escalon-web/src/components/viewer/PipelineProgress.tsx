@@ -14,9 +14,28 @@ const ITER_STEPS: ReadonlyArray<string> = ["diagnose", "select", "execute", "com
 
 interface DeriveOpts {
   halted: boolean;
+  iters?: number;
 }
 
 export function chipsFromEvents(rawEvents: LoopEvent[], opts: DeriveOpts): RailChip[] {
+  // Frozen past-run synthesis: when we're halted (phase === "loop_done") and have
+  // no replayable events, reconstruct a fully-completed rail so the viewer shows
+  // the historical pipeline (introspect → ... → return) instead of a single chip.
+  if (opts.halted && rawEvents.length === 0) {
+    const synthesized: RailChip[] = [];
+    for (const stepId of SETUP_STEPS) {
+      synthesized.push({ groupKey: "setup", stepId, state: "done" });
+    }
+    const iterCount = Math.max(0, Math.floor(opts.iters ?? 0));
+    for (let n = 1; n <= iterCount; n++) {
+      for (const stepId of ITER_STEPS) {
+        synthesized.push({ groupKey: `iter:${n}`, stepId, state: "done" });
+      }
+    }
+    synthesized.push({ groupKey: "return", stepId: "return", state: "done" });
+    return synthesized;
+  }
+
   const events = [...rawEvents].sort((a, b) => a.sequence_id - b.sequence_id);
 
   const setupDone: Record<string, boolean> = {
@@ -134,10 +153,19 @@ export function chipsFromEvents(rawEvents: LoopEvent[], opts: DeriveOpts): RailC
 interface Props {
   events: LoopEvent[];
   halted?: boolean;
+  /**
+   * Iteration count for frozen past runs (loop.iters). When `halted` is true
+   * and `events` is empty, the rail is synthesized from this value so the
+   * historical pipeline renders instead of a lone "introspect" chip.
+   */
+  iters?: number;
 }
 
-export function PipelineProgress({ events, halted = false }: Props) {
-  const chips = useMemo(() => chipsFromEvents(events, { halted }), [events, halted]);
+export function PipelineProgress({ events, halted = false, iters }: Props) {
+  const chips = useMemo(
+    () => chipsFromEvents(events, { halted, iters }),
+    [events, halted, iters],
+  );
   const doneCount = chips.filter((c) => c.state === "done").length;
   const runningStep = chips.find((c) => c.state === "running");
   const fillPct = chips.length > 1 ? (doneCount / Math.max(1, chips.length - 1)) * 100 : 0;
