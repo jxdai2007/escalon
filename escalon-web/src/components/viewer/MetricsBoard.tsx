@@ -1,6 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { fmtTokens, fmtUsd, fmtMs, fmtScore } from "./MetricsBanner.format";
+import { fmtScore } from "./MetricsBanner.format";
+import {
+  DASH,
+  burnPerIter,
+  capFraction,
+  fmtMsOrDash,
+  fmtTokensOrDash,
+  fmtTurnsOrDash,
+  fmtUsdOrDash,
+  pickPositive,
+} from "./MetricsBoard.format";
 
 interface Props {
   loopId: string;
@@ -16,21 +26,34 @@ export function MetricsBoard({ loopId, baselineScore, costCap = 20, sparkline = 
     refetchInterval: 5_000,
   });
 
+  // Fallback source for past runs: the loop list entry sometimes carries
+  // cost_usd / tokens_total / iters when the lineage-node aggregate is empty.
+  const { data: loopEntry } = useQuery({
+    queryKey: ["loop-entry", loopId],
+    queryFn: () => api.getLoop(loopId),
+    refetchInterval: 30_000,
+  });
+
   if (isLoading || !data) {
     return <div className="lvr-board lvr-board-loading" aria-label="metrics loading" />;
   }
 
-  const totalTokens = data.tokens_in_total + data.tokens_out_total;
-  const baseline = data.baseline_score ?? baselineScore ?? sparkline[0] ?? 0;
-  const midScore = data.best_score ?? (data.score_ci_low + data.score_ci_high) / 2;
+  // Score block — zero is a legitimate score, so format directly.
+  const baseline = data.baseline_score ?? baselineScore ?? loopEntry?.baseline_score ?? sparkline[0] ?? 0;
+  const midScore = data.best_score ?? loopEntry?.best_score ?? (data.score_ci_low + data.score_ci_high) / 2;
   const delta = data.score_delta ?? (midScore - baseline);
   const ciLabel =
     data.score_ci_low > 0 || data.score_ci_high > 0
       ? `${fmtScore(data.score_ci_low)}–${fmtScore(data.score_ci_high)}`
-      : "—";
+      : DASH;
 
-  const capPct = Math.min(100, (data.cost_usd / costCap) * 100);
-  const burnPerIter = sparkline.length > 0 ? data.cost_usd / sparkline.length : 0;
+  // Spend block — coalesce LoopMetrics → LoopListEntry → null
+  const totalTokensFromMetrics = data.tokens_in_total + data.tokens_out_total;
+  const totalTokens = pickPositive(totalTokensFromMetrics, loopEntry?.tokens_total);
+  const cost = pickPositive(data.cost_usd, loopEntry?.cost_usd);
+  const itersForBurn = pickPositive(data.n_iters, loopEntry?.iters, sparkline.length || null);
+  const capFrac = capFraction(cost, costCap);
+  const burn = burnPerIter(cost, itersForBurn);
   const sparkMax = Math.max(...sparkline, 1);
 
   return (
@@ -58,27 +81,43 @@ export function MetricsBoard({ loopId, baselineScore, costCap = 20, sparkline = 
         <div className="lvr-board-label">spend</div>
         <div className="lvr-board-row">
           <span className="k">cost</span>
-          <span className="v">{fmtUsd(data.cost_usd)}</span>
+          <span className="v">{fmtUsdOrDash(cost)}</span>
         </div>
         <div className="lvr-board-row">
           <span className="k">tokens</span>
-          <span className="v">{fmtTokens(totalTokens)}</span>
+          <span className="v">{fmtTokensOrDash(totalTokens)}</span>
         </div>
-        <div className="lvr-board-progress">
-          <div className="lvr-board-progress-fill" style={{ width: `${capPct}%` }} />
-        </div>
-        <div className="lvr-board-progress-meta">
-          {capPct.toFixed(0)}% of {fmtUsd(costCap)} cap{burnPerIter > 0 && ` · burn ${fmtUsd(burnPerIter)}/iter`}
-        </div>
+        {capFrac != null ? (
+          <>
+            <div className="lvr-board-progress">
+              <div className="lvr-board-progress-fill" style={{ width: `${(capFrac * 100).toFixed(0)}%` }} />
+            </div>
+            <div className="lvr-board-progress-meta">
+              {(capFrac * 100).toFixed(0)}% of {fmtUsdOrDash(costCap)} cap
+              {burn != null && ` · burn ${fmtUsdOrDash(burn)}/iter`}
+            </div>
+          </>
+        ) : (
+          <div className="lvr-board-progress-meta">
+            {DASH} of {fmtUsdOrDash(costCap)} cap
+          </div>
+        )}
       </div>
 
       <div className="lvr-board-card">
         <div className="lvr-board-label">speed</div>
-        <div className="lvr-board-row"><span className="k">p50</span><span className="v">{data.latency_ms_p50 != null ? fmtMs(data.latency_ms_p50) : "—"}</span></div>
-        <div className="lvr-board-row"><span className="k">p95</span><span className="v">{data.latency_ms_p95 != null ? fmtMs(data.latency_ms_p95) : "—"}</span></div>
-        {data.turns_avg != null && (
-          <div className="lvr-board-row"><span className="k">turns avg</span><span className="v">{data.turns_avg.toFixed(1)}</span></div>
-        )}
+        <div className="lvr-board-row">
+          <span className="k">p50</span>
+          <span className="v">{fmtMsOrDash(data.latency_ms_p50)}</span>
+        </div>
+        <div className="lvr-board-row">
+          <span className="k">p95</span>
+          <span className="v">{fmtMsOrDash(data.latency_ms_p95)}</span>
+        </div>
+        <div className="lvr-board-row">
+          <span className="k">turns avg</span>
+          <span className="v">{fmtTurnsOrDash(data.turns_avg)}</span>
+        </div>
       </div>
 
       {/* New: agentic-selector telemetry — only renders if backend exposes the fields */}
