@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Awaitable, Callable, Protocol
 
@@ -13,6 +14,17 @@ from escalon.eval.base import Evaluator
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+@dataclass
+class ExecResult:
+    """Structured output from OpenRouterExecutor.run_with_metrics."""
+
+    content: str
+    tokens_in: int = 0
+    tokens_out: int = 0
+    reasoning_tokens: int = 0
+    latency_ms: int = 0
 
 
 class Executor(Protocol):
@@ -124,10 +136,33 @@ class OpenRouterExecutor:
             self._client = OpenRouterClient()
         return self._client
 
-    async def run(self, model: str, prompt: str) -> str:
+    async def run_with_metrics(
+        self, model: str, prompt: str, max_tokens: int = 2048
+    ) -> ExecResult:
+        t0 = time.perf_counter()
         chat = await self.client.chat(
             model=model,
             messages=[{"role": "user", "content": prompt}],
-            max_tokens=2048, temperature=0.0,
+            max_tokens=max_tokens,
+            temperature=0.0,
         )
-        return chat.content
+        latency_ms = int((time.perf_counter() - t0) * 1000)
+        # Reasoning tokens: check raw response if available (o1 / Gemini 2.5)
+        reasoning_tokens = 0
+        if chat.raw:
+            usage = chat.raw.get("usage", {})
+            details = usage.get("completion_tokens_details", {}) or {}
+            reasoning_tokens = details.get("reasoning_tokens", 0) or 0
+            if not reasoning_tokens:
+                reasoning_tokens = usage.get("thoughts_token_count", 0) or 0
+        return ExecResult(
+            content=chat.content,
+            tokens_in=chat.tokens_in,
+            tokens_out=chat.tokens_out,
+            reasoning_tokens=reasoning_tokens,
+            latency_ms=latency_ms,
+        )
+
+    async def run(self, model: str, prompt: str) -> str:
+        result = await self.run_with_metrics(model, prompt)
+        return result.content
