@@ -8,6 +8,7 @@ import { LineageTree } from "@/components/viewer/LineageTree";
 import { RubricRail } from "@/components/viewer/RubricRail";
 import { ResearchNotesRail } from "@/components/viewer/ResearchNotesRail";
 import { NodeDetailPanel } from "@/components/NodeDetailPanel";
+import { MetricsBanner } from "@/components/viewer/MetricsBanner";
 import { useRun } from "@/lib/run-entity";
 import { api } from "@/lib/api";
 import type { LoopEvent } from "@/lib/types";
@@ -85,6 +86,7 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
   if (run.phase === "loop_running") {
     return (
       <div className="loop-running-canvas">
+        {run.loop_id && <MetricsBanner loopId={run.loop_id} />}
         <LiveCanvas phase={run.phase} events={events} />
         {run.loop_id && (
           <LineageTree
@@ -100,6 +102,7 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
     if (!run.loop_id) return <p className="muted">loop not present</p>;
     return (
       <div className="loop-done">
+        <MetricsBanner loopId={run.loop_id} />
         <LineageTree
           loopId={run.loop_id}
           currentNodeId={selected}

@@ -40,6 +40,19 @@ export interface LineageNode {
   accepted: boolean;
   layer: number;
   per_criterion_scores: Record<string, number>;
+  // Metric atoms from backend
+  tokens_in_total: number | null;
+  tokens_out_total: number | null;
+  reasoning_tokens_total: number | null;
+  cost_usd: number | null;
+  latency_ms_p50: number | null;
+  latency_ms_p95: number | null;
+  turns_avg: number | null;
+  tool_turns_avg: number | null;
+  n_samples: number | null;
+  score_ci_low: number | null;
+  score_ci_high: number | null;
+  score_std: number | null;
 }
 
 export interface CalibrationItem {
@@ -406,4 +419,37 @@ export interface BakeoffSummary {
   status: BakeoffStatus;
   progress: { completed?: number; total?: number; errored?: number };
   error: string | null;
+}
+
+// ── Metric atoms (Tasks 15–19) ────────────────────────────────────
+
+export interface MetricAtom {
+  label: string;
+  value: number;
+  unit?: string;
+}
+
+export interface LoopMetrics {
+  loop_id: string;
+  tokens_in_total: number;
+  tokens_out_total: number;
+  reasoning_tokens_total: number;
+  cost_usd: number;
+  latency_ms_p50: number;
+  latency_ms_p95: number;
+  turns_avg: number;
+  tool_turns_avg: number;
+  n_samples: number;
+  score_ci_low: number;
+  score_ci_high: number;
+  score_std: number;
+}
+
+export interface BakeoffResultV2 extends BakeoffResultRow {
+  tokens_in: number;
+  tokens_out: number;
+  reasoning_tokens: number;
+  model_cost_usd: number;
+  cap_hit_pct: number;
+  score_per_1k_tok: number;
 }

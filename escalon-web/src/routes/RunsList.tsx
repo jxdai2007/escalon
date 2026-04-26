@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { ARCHETYPE_GLYPH, GLOSSARY } from "@/lib/escalon-data";
 import type { LoopListEntry, LoopStatus } from "@/lib/types";
 import { useUIStore } from "@/store/useUIStore";
+import { fmtTokens, fmtUsd } from "@/components/viewer/MetricsBanner.format";
 
 const LIVE_STATUSES: LoopStatus[] = ["running", "plateau"];
 const FILTERS: (LoopStatus | "all")[] = ["all", "running", "plateau"];
@@ -45,6 +46,10 @@ export default function RunsList() {
     ? (loops.reduce((s, l) => s + l.delta, 0) / loops.length).toFixed(2)
     : "0";
   const totalIters = loops.reduce((s, l) => s + l.iters, 0);
+  // Metric atoms — cost_usd and token totals are not yet on LoopListEntry;
+  // cast via unknown to avoid TS error while preserving runtime 0 fallback.
+  const totalCostUsd = loops.reduce((s, l) => s + ((l as unknown as { cost_usd?: number }).cost_usd ?? 0), 0);
+  const totalTokens = loops.reduce((s, l) => s + ((l as unknown as { tokens_total?: number }).tokens_total ?? 0), 0);
   const bestLoop = loops.reduce<LoopListEntry | null>(
     (a, b) => (!a || b.delta > a.delta ? b : a),
     null,
@@ -111,6 +116,20 @@ export default function RunsList() {
               {" "}<span className="unit">across runs</span>
             </div>
             <div className="delta" style={{color: "var(--color-text-muted)"}}>live</div>
+          </div>
+          <div className="stat">
+            <div className="label">total cost <HelpHint term="total cost" def="sum of model cost (USD) across all active runs"/></div>
+            <div className="value">
+              {fmtUsd(totalCostUsd)}
+            </div>
+            <div className="delta" style={{color: "var(--color-text-muted)"}}>LLM spend</div>
+          </div>
+          <div className="stat">
+            <div className="label">total tokens <HelpHint term="total tokens" def="sum of in+out tokens across all active runs"/></div>
+            <div className="value">
+              {fmtTokens(totalTokens)}
+            </div>
+            <div className="delta" style={{color: "var(--color-text-muted)"}}>in + out</div>
           </div>
         </div>
       )}

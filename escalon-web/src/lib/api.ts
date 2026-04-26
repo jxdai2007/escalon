@@ -18,6 +18,7 @@ import type {
   LoopConfig,
   LoopEvent,
   LoopListEntry,
+  LoopMetrics,
   LoopResult,
   LoopStatus,
   NodeDetail,
@@ -116,6 +117,9 @@ export const api = {
   },
   getResult(loopId: string) {
     return http<LoopResult>("GET", `/api/loops/${loopId}/result`);
+  },
+  getLoopMetrics(loopId: string) {
+    return http<LoopMetrics>("GET", `/api/loops/${loopId}/metrics`);
   },
   pause(loopId: string) {
     return http<{ ok: true }>("POST", `/api/loops/${loopId}/pause`);

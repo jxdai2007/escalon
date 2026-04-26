@@ -1,12 +1,16 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { BakeoffResult } from "../../lib/bakeoff";
 import { useBakeoff, useBakeoffMatrix } from "../../lib/bakeoff";
 import { CellDetail } from "./CellDetail";
+import { fmtTokens, fmtUsd, fmtMs, fmtPct, fmtScore } from "./MetricsBanner.format";
+
+const SORTS = ["score", "cost", "ratio"] as const;
+type Sort = (typeof SORTS)[number];
 
 export function Matrix({ bakeoffId }: { bakeoffId: string }) {
   const { data: bakeoff } = useBakeoff(bakeoffId);
   const { data: results } = useBakeoffMatrix(bakeoffId);
-  const [sortBy, setSortBy] = useState<"score" | "cost" | "ratio">("score");
+  const [sortBy, setSortBy] = useState<Sort>("score");
   const [drill, setDrill] = useState<{ taskId: string; model: string } | null>(null);
 
   const cells = useMemo(() => {
@@ -18,73 +22,126 @@ export function Matrix({ bakeoffId }: { bakeoffId: string }) {
     return m;
   }, [results]);
 
-  const tasks = bakeoff?.tasks.filter(t => t.accepted) ?? [];
+  const tasks = bakeoff?.tasks.filter((t) => t.accepted) ?? [];
   const models = bakeoff?.models ?? [];
 
   const modelOrder = useMemo(() => {
     return [...models].sort((a, b) => {
       const aRow = Object.values(cells[a] ?? {});
       const bRow = Object.values(cells[b] ?? {});
-      const score = (rs: BakeoffResult[]) => rs.reduce((s, r) => s + r.score, 0) / Math.max(rs.length, 1);
-      const cost = (rs: BakeoffResult[]) => rs.reduce((s, r) => s + r.cost_usd, 0);
+      const score = (rs: BakeoffResult[]) =>
+        rs.reduce((s, r) => s + r.score, 0) / Math.max(rs.length, 1);
+      const cost = (rs: BakeoffResult[]) =>
+        rs.reduce((s, r) => s + r.cost_usd, 0);
       if (sortBy === "score") return score(bRow) - score(aRow);
       if (sortBy === "cost") return cost(aRow) - cost(bRow);
-      return score(bRow) / Math.max(cost(bRow), 1e-6) - score(aRow) / Math.max(cost(aRow), 1e-6);
+      return (
+        score(bRow) / Math.max(cost(bRow), 1e-6) -
+        score(aRow) / Math.max(cost(aRow), 1e-6)
+      );
     });
   }, [cells, models, sortBy]);
 
-  function bgFor(score: number): string {
-    const r = Math.round((1 - score) * 200);
-    const g = Math.round(score * 200);
-    return `rgb(${r},${g},80)`;
+  function band(score: number): "lo" | "mid" | "hi" {
+    if (score < 0.4) return "lo";
+    if (score < 0.7) return "mid";
+    return "hi";
   }
 
   return (
     <div className="bakeoff-matrix">
-      <div style={{ display: "flex", gap: 12, marginBottom: 8 }}>
-        <span>Sort:</span>
-        {(["score", "cost", "ratio"] as const).map(k => (
-          <label key={k}>
-            <input type="radio" checked={sortBy === k} onChange={() => setSortBy(k)} /> {k}
-          </label>
-        ))}
+      <div className="bakeoff-head">
+        <h2 className="bakeoff-title">model × task</h2>
+        <div className="bakeoff-sort" role="tablist" aria-label="Sort by">
+          <span className="bakeoff-sort-label">sort</span>
+          {SORTS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={sortBy === k ? "active" : ""}
+              onClick={() => setSortBy(k)}
+              role="tab"
+              aria-selected={sortBy === k}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+        <span className="bakeoff-meta">
+          {models.length} models · {tasks.length} tasks
+        </span>
       </div>
 
-      <table style={{ borderCollapse: "collapse", fontSize: 12 }}>
-        <thead>
-          <tr>
-            <th></th>
-            {tasks.map(t => (
-              <th key={t.id} style={{ minWidth: 100, padding: 4, textAlign: "left" }}>
-                <span title={t.title}>{t.title.slice(0, 20)}</span>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {modelOrder.map(m => (
-            <tr key={m}>
-              <td style={{ padding: 4, fontWeight: "bold" }}>{m}</td>
-              {tasks.map(t => {
-                const cell = cells[m]?.[t.id];
-                return (
-                  <td key={t.id}
-                      onClick={() => cell && setDrill({ taskId: t.id, model: m })}
-                      style={{
-                        background: cell ? bgFor(cell.score) : "#222",
-                        cursor: cell ? "pointer" : "default",
-                        color: "white",
-                        padding: 4, minWidth: 90, textAlign: "center",
-                      }}>
-                    {cell ? `${cell.score.toFixed(2)}` : "—"}
-                    {cell && <div style={{ fontSize: 10, opacity: 0.8 }}>${cell.cost_usd.toFixed(3)}</div>}
-                  </td>
-                );
-              })}
+      <div className="bakeoff-table-wrap">
+        <table className="bakeoff-table">
+          <thead>
+            <tr>
+              <th className="bk-corner" />
+              {tasks.map((t) => (
+                <th key={t.id} title={t.title}>
+                  {t.title.length > 24 ? `${t.title.slice(0, 24)}…` : t.title}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {modelOrder.map((m) => (
+              <tr key={m}>
+                <td className="bk-row-label">{m}</td>
+                {tasks.map((t) => {
+                  const cell = cells[m]?.[t.id];
+                  if (!cell) {
+                    return (
+                      <td key={t.id} className="bk-cell empty">
+                        —
+                      </td>
+                    );
+                  }
+                  const b = band(cell.score);
+                  const w = Math.max(0, Math.min(1, cell.score)) * 100;
+                  return (
+                    <td
+                      key={t.id}
+                      className={`bk-cell ${b}`}
+                      onClick={() => setDrill({ taskId: t.id, model: m })}
+                    >
+                      <span className="bk-cell-score">
+                        {cell.score.toFixed(2)}
+                      </span>
+                      <span className="bk-cell-cost">
+                        ${cell.cost_usd.toFixed(3)}
+                      </span>
+                      {(cell as BakeoffResult & { tokens_in?: number; tokens_out?: number; model_cost_usd?: number; cap_hit_pct?: number; score_per_1k_tok?: number }).tokens_in != null && (
+                        <>
+                          <span className="bk-cell-atom">
+                            {fmtTokens(((cell as any).tokens_in ?? 0) + ((cell as any).tokens_out ?? 0))}
+                          </span>
+                          <span className="bk-cell-atom">
+                            {fmtPct((cell as any).cap_hit_pct ?? 0)}
+                          </span>
+                          <span className="bk-cell-atom">
+                            {fmtUsd((cell as any).model_cost_usd ?? 0)}
+                          </span>
+                          <span className="bk-cell-atom">
+                            {fmtMs(cell.latency_ms)}
+                          </span>
+                          <span className="bk-cell-atom">
+                            {fmtScore((cell as any).score_per_1k_tok ?? 0)}/k
+                          </span>
+                        </>
+                      )}
+                      <span
+                        className="bk-cell-bar"
+                        style={{ width: `${w}%` }}
+                      />
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {drill && (
         <CellDetail

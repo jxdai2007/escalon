@@ -4,6 +4,18 @@ import { api } from "@/lib/api";
 import { layoutTree, maxLayer } from "@/lib/lineage-layout";
 import { strategyDisplay } from "@/lib/types";
 import type { PositionedNode } from "@/lib/lineage-layout";
+import { fmtTokens, fmtUsd } from "./MetricsBanner.format";
+
+/** Compute delta tokens vs baseline for a given node. */
+export function computeDeltas(
+  currentTokens: number | null | undefined,
+  baselineTokens: number | null | undefined,
+): string {
+  if (currentTokens == null || baselineTokens == null || baselineTokens === 0) return "";
+  const delta = currentTokens - baselineTokens;
+  const sign = delta >= 0 ? "+" : "";
+  return `${sign}${fmtTokens(Math.abs(delta))}`;
+}
 
 interface NodeCircleProps {
   node: PositionedNode;
@@ -99,7 +111,7 @@ function NodeCircle({ node, current, inAncestry, isWinner, isPrevWinner, vbW, on
         <g className="lineage-chip" style={{pointerEvents: "none"}}>
           <rect
             x={chipX} y={chipY}
-            width={chipW} height="42"
+            width={chipW} height="70"
             rx="3" ry="3"
             fill="var(--color-surface-2)"
             stroke="var(--color-border-strong)"
@@ -118,6 +130,11 @@ function NodeCircle({ node, current, inAncestry, isWinner, isPrevWinner, vbW, on
                 </tspan>
               </>
             )}
+          </text>
+          {/* Metric strip */}
+          <text x={chipX + 8} y={chipY + 50} className="lineage-chip__metric" style={{fontSize: "9px", fill: "var(--color-text-faint)"}}>
+            {node.tokens_in_total != null && `tok ${fmtTokens(node.tokens_in_total + (node.tokens_out_total ?? 0))}`}
+            {node.cost_usd != null && node.cost_usd > 0 && ` · ${fmtUsd(node.cost_usd)}`}
           </text>
         </g>
       )}
