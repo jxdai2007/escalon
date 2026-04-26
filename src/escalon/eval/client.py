@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -134,6 +135,8 @@ class LLMClient:
         self._timeout = float(os.environ.get("ESCALON_LLM_TIMEOUT_SEC", "60"))
         # Subclasses or tests can override to add more exception types.
         self._rate_limit_exc_types: tuple[type[Exception], ...] = ()
+        # Stash metadata from the most recent call; note: not concurrency-safe.
+        self._last_call_meta: dict[str, int] = {}
 
     @classmethod
     def _openai_client(cls, provider: Provider) -> AsyncOpenAI:
@@ -169,6 +172,7 @@ class LLMClient:
         async with self._sem:
             for attempt in range(self._retry_max):
                 try:
+                    t0 = time.perf_counter()
                     resp = await self._raw_call(
                         model,
                         messages,
@@ -177,6 +181,7 @@ class LLMClient:
                         temperature=temperature,
                         system=system,
                     )
+                    latency_ms = int((time.perf_counter() - t0) * 1000)
                     # Extract token counts — try Anthropic-style then OpenAI-style.
                     u = getattr(resp, "usage", None)
                     tokens_in = 0
@@ -192,6 +197,11 @@ class LLMClient:
                             or getattr(u, "completion_tokens", 0)
                             or 0
                         )
+                    reasoning_tokens = _extract_reasoning_tokens(u)
+                    self._last_call_meta = {
+                        "latency_ms": latency_ms,
+                        "reasoning_tokens": reasoning_tokens,
+                    }
                     self._cost_meter.record(
                         provider=str(model),
                         tokens_in=int(tokens_in),
