@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import type { LoopEvent } from "@/lib/types";
 import { STEP_META } from "@/lib/escalon-data";
 
@@ -166,72 +166,21 @@ export function PipelineProgress({ events, halted = false, iters }: Props) {
     () => chipsFromEvents(events, { halted, iters }),
     [events, halted, iters],
   );
-  const doneCount = chips.filter((c) => c.state === "done").length;
   const runningStep = chips.find((c) => c.state === "running");
-  const fillPct = chips.length > 1 ? (doneCount / Math.max(1, chips.length - 1)) * 100 : 0;
 
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    el.scrollTo({ left: el.scrollWidth, behavior: "smooth" });
-  }, [chips.length]);
-
-  type Group = { key: string; tag: string | null; chips: RailChip[] };
-  const groups: Group[] = [];
-  for (const c of chips) {
-    if (groups.length === 0 || groups[groups.length - 1].key !== c.groupKey) {
-      const tag = c.groupKey === "setup" ? "setup"
-        : c.groupKey === "return" ? null
-        : c.groupKey.replace("iter:", "iter ");
-      groups.push({ key: c.groupKey, tag, chips: [c] });
-    } else {
-      groups[groups.length - 1].chips.push(c);
-    }
-  }
+  if (!runningStep) return null;
 
   return (
     <div className="lvr-pipeline">
-      <div className="lvr-pipeline-stream-scroller" ref={scrollerRef}>
-        <div className="lvr-pipeline-inner">
-          <div className="lvr-pipeline-track-bg" />
-          <div
-            className="lvr-pipeline-track-fill"
-            style={{ width: `${fillPct}%` }}
-          />
-          <div className="lvr-pipeline-stream">
-            {groups.map((g, gi) => (
-              <div key={g.key} className="lvr-pipeline-group">
-                {g.tag && <span className="lvr-pipeline-iter-tag">{g.tag}</span>}
-                {gi > 0 && <div className="lvr-pipeline-divider" aria-hidden />}
-                <div className="lvr-pipeline-group-chips">
-                  {g.chips.map((c, i) => (
-                    <div key={`${g.key}:${c.stepId}:${i}`} className={`lvr-pipeline-step ${c.state}`}>
-                      <div className="lvr-pipeline-marker">
-                        {c.state === "done" ? "✓" : "•"}
-                      </div>
-                      <div className="lvr-pipeline-label">
-                        {STEP_META[c.stepId]?.label ?? c.stepId}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+      <div className="lvr-pipeline-active">
+        <div className="lvr-pipeline-active-lbl">in flight</div>
+        <div className="lvr-pipeline-active-name">
+          {STEP_META[runningStep.stepId]?.label ?? runningStep.stepId}
+        </div>
+        <div className="lvr-pipeline-active-desc">
+          {STEP_META[runningStep.stepId]?.desc ?? ""}
         </div>
       </div>
-      {runningStep && (
-        <div className="lvr-pipeline-active">
-          <div className="lvr-pipeline-active-lbl">in flight</div>
-          <div className="lvr-pipeline-active-name">
-            {STEP_META[runningStep.stepId]?.label ?? runningStep.stepId}
-          </div>
-          <div className="lvr-pipeline-active-desc">
-            {STEP_META[runningStep.stepId]?.desc ?? ""}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
