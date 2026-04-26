@@ -34,6 +34,13 @@ class BakeoffResult(BaseModel):
     output: str = ""
     eval_metadata: dict[str, Any] = Field(default_factory=dict)
     completed_at: datetime | None = None
+    # Metric atoms
+    tokens_in: int = 0
+    tokens_out: int = 0
+    reasoning_tokens: int = 0
+    model_cost_usd: float = 0.0
+    cap_hit_pct: float = 0.0
+    score_per_1k_tok: float = 0.0
 
 
 class Bakeoff(BaseModel):
@@ -48,6 +55,7 @@ class Bakeoff(BaseModel):
     status: Literal["proposing", "ready", "running", "complete", "halted", "error"] = "proposing"
     progress: dict = Field(default_factory=dict)
     error: str | None = None
+    budget_per_item_tokens: int = 2048
 
 
 BakeoffSource = Literal["codebase", "task_list", "intent"]
@@ -77,6 +85,7 @@ class BakeoffCreateRequest(BaseModel):
     models: list[str]
     evaluator: str | dict = "rubric"
     max_tasks: int = 30
+    budget_per_item_tokens: int = 2048
 
     @model_validator(mode="after")
     def _validate_source_fields(self) -> "BakeoffCreateRequest":
