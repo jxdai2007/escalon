@@ -95,48 +95,32 @@ export default function Sidebar() {
         </div>
       </div>
       <div className="sidebar-cta">
-        <Link className="btn-primary" to="/sim/coder">
-          <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 2v8l7-4z" fill="#0a1530"/></svg>
-          run sim
-        </Link>
         <Link
-          className="btn-ghost"
-          to="/loops/new"
+          className="btn-primary"
+          to="/runs/new"
           style={{
-            marginTop: 6, padding: "6px 10px", width: "100%",
+            padding: "6px 10px", width: "100%",
             justifyContent: "center", display: "flex", gap: 6, alignItems: "center",
           }}
-        >+ new loop</Link>
+        >+ new run</Link>
       </div>
       <div className="sidebar-section">
         <div className="label">workspace</div>
         <ul className="sidebar-list">
-          <NavItem to="/start" end label="new loop" title="wizard to create a new optimization loop" icon={
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" strokeLinecap="round"/></svg>
+          <NavItem to="/" end label="home" title="project overview, papers, how it works" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6L6 2L10 6V10H2V6Z" stroke="currentColor"/></svg>
           }/>
-          <NavItem to="/loops" end label="loops" title="optimization loops · live runs and lineage trees" icon={
+          <NavItem to="/runs" end label="runs" title="live optimization runs" icon={
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1.5" y="1.5" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/><rect x="7" y="1.5" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/><rect x="1.5" y="7" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/><rect x="7" y="7" width="3.5" height="3.5" rx="0.5" stroke="currentColor"/></svg>
           }/>
-          <NavItem to="/sim/coder" label="run sim" badge="NEW" title="end-to-end pipeline simulation · introspect, diagnose, select, execute, compare" icon={
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 2v8l7-4z" stroke="currentColor" strokeLinejoin="round"/></svg>
+          <NavItem to="/runs/past" label="history" title="past runs · finished, halted, errored" icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 3h8M2 6h8M2 9h6" stroke="currentColor" strokeLinecap="round"/></svg>
           }/>
-          <NavItem to="/agents" label="agents" title="reference agent catalog · the demo agents you can drop in" icon={
+          <NavItem to="/agents" label="agents" title="reference agent catalog" icon={
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="3" r="1.5" stroke="currentColor"/><circle cx="3" cy="9" r="1.5" stroke="currentColor"/><circle cx="9" cy="9" r="1.5" stroke="currentColor"/><path d="M5 4.5L4 7.5M7 4.5L8 7.5" stroke="currentColor"/></svg>
           }/>
-          <NavItem to="/strategies" label="strategies" title="strategy catalog · prompt-rewrite, critic-insert, self-consistency, self-refine, context-compress · with paper citations and veto rules" icon={
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 9V3M5 9V5M8 9V7M2 9h8" stroke="currentColor" strokeLinecap="round"/></svg>
-          }/>
-          <NavItem to="/rubrics" label="rubrics" title="task-specific scoring criteria · what the judge panel scores against" icon={
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 2h8v8H2zM2 5h8M5 2v8" stroke="currentColor"/></svg>
-          }/>
-          <NavItem to="/runs" label="runs" title="recent variant runs across all loops" icon={
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6h8M2 3h8M2 9h8" stroke="currentColor" strokeLinecap="round"/></svg>
-          }/>
-          <NavItem to="/about" label="about" title="project description, paper references, terms" icon={
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor"/><path d="M6 4v0M6 5.5v3" stroke="currentColor" strokeLinecap="round"/></svg>
-          }/>
         </ul>
-        <div className="label">recent loops</div>
+        <div className="label">recent runs</div>
         <ul className="sidebar-list">
           {recent.length === 0 && (
             <li style={{ padding: "6px 10px", color: "var(--color-text-faint)", fontSize: 11 }}>

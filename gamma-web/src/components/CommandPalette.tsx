@@ -14,15 +14,11 @@ type Action = {
 };
 
 const ROUTES: Action[] = [
-  { id: "loops", group: "navigate", label: "loops", detail: "workspace · all loops", href: "/loops" },
-  { id: "new", group: "navigate", label: "new loop", detail: "wizard · register an agent", href: "/loops/new" },
-  { id: "runs", group: "navigate", label: "runs", detail: "workspace · history", href: "/runs" },
+  { id: "home", group: "navigate", label: "home", detail: "workspace · project overview", href: "/" },
+  { id: "runs", group: "navigate", label: "runs", detail: "workspace · live runs", href: "/runs" },
+  { id: "history", group: "navigate", label: "history", detail: "workspace · past runs", href: "/runs/past" },
+  { id: "new", group: "navigate", label: "new run", detail: "wizard · 4 steps", href: "/runs/new" },
   { id: "agents", group: "navigate", label: "agents", detail: "reference catalog", href: "/agents" },
-  { id: "strategies", group: "navigate", label: "strategies", detail: "library · v0", href: "/strategies" },
-  { id: "rubrics", group: "navigate", label: "rubrics", detail: "ada · per-agent criteria", href: "/rubrics" },
-  { id: "sim-coder", group: "navigate", label: "run sim · coder", detail: "humaneval · multi-agent", href: "/sim/coder" },
-  { id: "sim-humor", group: "navigate", label: "run sim · humor", detail: "newyorker · solo", href: "/sim/humor-captioner" },
-  { id: "sim-rag", group: "navigate", label: "run sim · rag", detail: "hotpotqa · tool-heavy", href: "/sim/react-rag-hotpot" },
 ];
 
 interface CommandPaletteProps {
