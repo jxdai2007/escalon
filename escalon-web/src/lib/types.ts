@@ -388,7 +388,7 @@ export interface AnchorUsage {
 
 // ── Phase 12 bake-off entry types ─────────────────────────────────
 
-export type BakeoffSource = "codebase" | "task_list" | "intent" | "repo";
+export type BakeoffSource = "codebase" | "task_list" | "intent" | "repo" | "agent";
 
 export interface BakeoffTaskInput {
   id: string;

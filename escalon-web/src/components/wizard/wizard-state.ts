@@ -338,11 +338,14 @@ export interface UnifiedCalibrationRow {
 export interface UnifiedWizardState {
   step: UnifiedStep;
   source: BakeoffSource;
+  goal: "optimize" | "compare";
+  budget: { usd_cap: number; max_iters: number };
   description: string;
   values_text: string;
   repo_url: string;
   repo_path: string;
   tasks: BakeoffTaskInput[];
+  agent_spec_json: string;
   rubric: UnifiedRubric;
   calibration: UnifiedCalibrationRow[];
   inferring: boolean;
@@ -361,11 +364,14 @@ export function initialUnifiedWizardState(
   return {
     step: 1,
     source: preset?.source ?? "task_list",
+    goal: "compare",
+    budget: { usd_cap: 20, max_iters: 30 },
     description: "",
     values_text: "",
     repo_url: "",
     repo_path: "",
     tasks: [],
+    agent_spec_json: "",
     rubric: { criteria: [] },
     calibration: [],
     inferring: false,
@@ -396,6 +402,9 @@ export type UnifiedAction =
   | { type: "SET_CALIBRATION"; calibration: UnifiedCalibrationRow[] }
   | { type: "SET_MODELS"; models: string[] }
   | { type: "SET_EVALUATOR"; evaluator: "rubric" | "council" }
+  | { type: "SET_GOAL"; goal: "optimize" | "compare" }
+  | { type: "SET_BUDGET"; budget: { usd_cap: number; max_iters: number } }
+  | { type: "SET_AGENT_SPEC_JSON"; value: string }
   | { type: "SUBMIT_START" }
   | { type: "SUBMIT_FAILURE"; error: string };
 
@@ -484,6 +493,12 @@ export function unifiedWizardReducer(
       return { ...state, models: action.models };
     case "SET_EVALUATOR":
       return { ...state, evaluator: action.evaluator };
+    case "SET_GOAL":
+      return { ...state, goal: action.goal };
+    case "SET_BUDGET":
+      return { ...state, budget: action.budget };
+    case "SET_AGENT_SPEC_JSON":
+      return { ...state, agent_spec_json: action.value };
     case "SUBMIT_START":
       return { ...state, submitting: true, submitError: null };
     case "SUBMIT_FAILURE":
@@ -514,6 +529,17 @@ export function validateUnifiedStep(
     if (s.source === "codebase" && !s.repo_url && !s.repo_path) {
       return { ok: false, reason: "provide repo_url or repo_path" };
     }
+    if (s.source === "agent") {
+      if (!s.agent_spec_json.trim())
+        return { ok: false, reason: "paste an AgentSpec JSON" };
+      try {
+        const parsed = JSON.parse(s.agent_spec_json);
+        if (!Array.isArray(parsed.blocks) || parsed.blocks.length === 0)
+          return { ok: false, reason: "spec must have a non-empty blocks array" };
+      } catch {
+        return { ok: false, reason: "invalid JSON — check your spec" };
+      }
+    }
   }
   if (step === 2) {
     if (s.rubric.criteria.length === 0) {
@@ -529,7 +555,8 @@ export function validateUnifiedStep(
     }
   }
   if (step === 4) {
-    if (s.models.length === 0) return { ok: false, reason: "select ≥ 1 model" };
+    if (s.goal === "compare" && s.models.length === 0)
+      return { ok: false, reason: "select ≥ 1 model" };
   }
   return { ok: true };
 }
@@ -537,6 +564,9 @@ export function validateUnifiedStep(
 export function buildBakeoffRequestFromUnified(
   s: UnifiedWizardState,
 ): BakeoffCreateRequestV2 {
+  if (s.source === "agent") {
+    throw new Error("agent source requires optimize goal — use buildLoopRequestFromUnified");
+  }
   const base = { models: s.models, evaluator: s.evaluator } as const;
   if (s.source === "task_list") {
     return {
@@ -558,5 +588,51 @@ export function buildBakeoffRequestFromUnified(
     source: "codebase",
     repo_url: s.repo_url || undefined,
     repo_path: s.repo_path || undefined,
+  };
+}
+
+export function buildLoopRequestFromUnified(s: UnifiedWizardState) {
+  if ((s.source as string) === "agent") {
+    let taskDesc = "";
+    try { taskDesc = JSON.parse(s.agent_spec_json ?? "").task_description ?? ""; } catch { /* */ }
+    return {
+      name: (taskDesc || "spec loop").slice(0, 60),
+      agent_archetype: "solo",
+      task_description: taskDesc,
+      source: { kind: "spec_json" as const, spec_json_content: s.agent_spec_json ?? "" },
+      eval_source: { kind: "manual" as const, rows: [] as { input: string }[] },
+      strategies: [] as string[],
+      budget: s.budget,
+      rubric: s.rubric.criteria.length > 0 ? { criteria: s.rubric.criteria } : undefined,
+      style_examples: [] as string[],
+      calibration_set: s.calibration.map((c) => ({
+        input: c.input,
+        output: c.output,
+        scores: c.scores,
+      })),
+    };
+  }
+  // task_list + optimize path (T2.4)
+  const tasks = s.tasks.filter((t) => t.accepted);
+  const description =
+    s.description.trim() || tasks.slice(0, 3).map((t) => t.input).join("; ");
+  return {
+    name: description.slice(0, 60),
+    agent_archetype: "solo",
+    task_description: description,
+    source: { kind: "describe" as const, description },
+    eval_source: {
+      kind: "manual" as const,
+      rows: tasks.map((t) => ({ input: t.input })),
+    },
+    strategies: [] as string[],
+    budget: s.budget,
+    rubric: s.rubric.criteria.length > 0 ? { criteria: s.rubric.criteria } : undefined,
+    style_examples: [] as string[],
+    calibration_set: s.calibration.map((c) => ({
+      input: c.input,
+      output: c.output,
+      scores: c.scores,
+    })),
   };
 }
