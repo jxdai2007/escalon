@@ -89,3 +89,4 @@ lahacks26planning/
 data/
 !data/.gitkeep
 !runs/.gitkeep
+.superpowers/
