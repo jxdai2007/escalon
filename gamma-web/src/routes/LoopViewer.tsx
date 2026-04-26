@@ -29,6 +29,8 @@ import {
 } from "@/lib/types";
 import { ResearchNotesRail } from "../components/viewer/ResearchNotesRail";
 import { RubricRail } from "../components/viewer/RubricRail";
+import { PlateauModal } from "../components/viewer/PlateauModal";
+import { useRubricVersions } from "@/lib/rubric-versions";
 import { useUIStore } from "@/store/useUIStore";
 
 interface NodeCircleProps {
@@ -250,6 +252,10 @@ export default function LoopViewerPage() {
   // Form state
   const [strategy, setStrategy] = useState("prompt-rewrite");
   const { blocks: loopBlocks } = useLoopBlocks(loopId);
+  const { versions: rubricVersions } = useRubricVersions(loopId, events);
+  const currentRubricCriteria = rubricVersions.length > 0
+    ? rubricVersions[rubricVersions.length - 1].criteria
+    : [];
   const [target, setTarget] = useState<string>("");
   // Default the target to the first available block once we have them.
   useEffect(() => {
@@ -593,6 +599,14 @@ export default function LoopViewerPage() {
           </div>
         </aside>
       </div>
+
+      {loopId && (
+        <PlateauModal
+          loopId={loopId}
+          events={events}
+          currentRubric={currentRubricCriteria}
+        />
+      )}
     </main>
   );
 }
