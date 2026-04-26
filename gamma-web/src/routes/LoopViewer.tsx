@@ -5,6 +5,7 @@ import AppHeader from "@/components/AppHeader";
 import { AnimatedNumber, CubeC, HelpHint, Pill, StatusDot } from "@/components/primitives";
 import { api } from "@/lib/api";
 import { useLoopEvents } from "@/lib/sse";
+import { useLoopBlocks } from "@/lib/loop-blocks";
 import {
   layerX,
   layoutTree,
@@ -26,7 +27,12 @@ import {
   type LineageNode,
   type LoopEvent,
 } from "@/lib/types";
+import { ResearchNotesRail } from "../components/viewer/ResearchNotesRail";
+import { RubricRail } from "../components/viewer/RubricRail";
+import { PlateauModal } from "../components/viewer/PlateauModal";
+import { useRubricVersions } from "@/lib/rubric-versions";
 import { useUIStore } from "@/store/useUIStore";
+import { NodeDetailPanel } from "../components/NodeDetailPanel";
 
 interface NodeCircleProps {
   node: PositionedNode;
@@ -159,7 +165,6 @@ function LineageTree({ tree, current, onSelect }: LineageTreeProps) {
 }
 
 const STRATEGY_OPTIONS = Object.keys(STRATEGY_CATALOG);
-const DEFAULT_TARGETS = ["planner", "coder", "tester", "captioner", "react_agent"];
 
 function fmtTime(iso: string): string {
   const d = new Date(iso);
@@ -245,9 +250,27 @@ export default function LoopViewerPage() {
     }
   }, [positioned, selectedId]);
 
+  // Full node detail (includes eval_metadata with anchors_used)
+  const nodeDetailQ = useQuery({
+    queryKey: ["loop", loopId, "node", selectedId],
+    queryFn: () => api.getNode(loopId!, selectedId!),
+    enabled: !!loopId && !!selectedId,
+  });
+
   // Form state
   const [strategy, setStrategy] = useState("prompt-rewrite");
-  const [target, setTarget] = useState("coder");
+  const { blocks: loopBlocks } = useLoopBlocks(loopId);
+  const { versions: rubricVersions } = useRubricVersions(loopId, events);
+  const currentRubricCriteria = rubricVersions.length > 0
+    ? rubricVersions[rubricVersions.length - 1].criteria
+    : [];
+  const [target, setTarget] = useState<string>("");
+  // Default the target to the first available block once we have them.
+  useEffect(() => {
+    if (!target && loopBlocks.length > 0) {
+      setTarget(loopBlocks[0].id);
+    }
+  }, [loopBlocks, target]);
   const [rationale, setRationale] = useState("");
   // Halt confirm state — two-step inline confirm replaces native confirm()
   const [haltArmed, setHaltArmed] = useState(false);
@@ -464,6 +487,16 @@ export default function LoopViewerPage() {
             </div>
           </div>
 
+          <ResearchNotesRail events={events} />
+          {loopId && <RubricRail loopId={loopId} events={events} />}
+
+          {nodeDetailQ.data && loopId && (
+            <div className="rail-section">
+              <h3 className="title">selected node</h3>
+              <NodeDetailPanel node={nodeDetailQ.data} loopId={loopId} />
+            </div>
+          )}
+
           <div className="rail-section">
             <h3 className="title">current best <span className="count">{bestNode ? `L${bestNode.layer}` : "—"}</span></h3>
             {bestNode ? (
@@ -543,8 +576,14 @@ export default function LoopViewerPage() {
               <div className="field">
                 <div className="field-label">target block <HelpHint term="blocks" def={GLOSSARY.blocks}/></div>
                 <div className="tag-list">
-                  {DEFAULT_TARGETS.map((t) => (
-                    <span key={t} className={`tag ${t === target ? "selected" : ""}`} onClick={() => setTarget(t)}>{t}</span>
+                  {loopBlocks.map((b) => (
+                    <span
+                      key={b.id}
+                      className={`tag ${b.id === target ? "selected" : ""}`}
+                      onClick={() => setTarget(b.id)}
+                    >
+                      {b.id}
+                    </span>
                   ))}
                 </div>
                 {STRATEGY_CATALOG[strategy]?.granularity === "inter-block" && (
@@ -575,6 +614,14 @@ export default function LoopViewerPage() {
           </div>
         </aside>
       </div>
+
+      {loopId && (
+        <PlateauModal
+          loopId={loopId}
+          events={events}
+          currentRubric={currentRubricCriteria}
+        />
+      )}
     </main>
   );
 }

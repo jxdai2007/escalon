@@ -1,0 +1,309 @@
+// Pure logic for the Start.tsx wizard. No React imports — everything here is testable
+// in isolation via node --test.
+
+import type {
+  IntakeInferResponse,
+  IntakeRubricCriterion,
+  LoopConfig,
+  ManualRow,
+} from "../../lib/types";
+
+// ──────────────────────────────────────────────────────────────────────────
+// Domain types
+// ──────────────────────────────────────────────────────────────────────────
+
+export type WizardInput = "intent" | "agent" | "codebase" | "task_list";
+export type WizardGoal = "optimize" | "compare" | "both";
+
+export interface CalibrationRow {
+  input: string;
+  output: string;
+  scores: Record<string, number>; // criterion_name -> 1..5
+  tier?: "liked" | "disliked" | "intermediate";
+}
+
+export interface WizardAdvanced {
+  scoring: "hybrid" | "council" | "rubric";
+  parallel_k: 1 | 3;
+  discovery: "every_nth" | "plateau_only" | "off";
+}
+
+export interface WizardBudget {
+  usd_cap: number;
+  max_iters: number;
+  parallel: number;
+}
+
+export interface WizardSpec {
+  block_prompt: string;
+  model: string;
+  max_tokens: number;
+  temperature: number;
+  task_description: string;
+}
+
+export interface WizardRubric {
+  criteria: IntakeRubricCriterion[];
+}
+
+export interface WizardState {
+  step: 0 | 1 | 2 | 3 | 4;
+  input: WizardInput;
+  goal: WizardGoal;
+
+  // Step 1
+  description: string;
+  values_text: string;
+
+  // Step 2
+  good_examples: string[];
+  bad_examples: string[];
+
+  // Step 3 (filled by the infer call + user edits)
+  inferring: boolean;
+  inferError: string | null;
+  spec: WizardSpec | null;
+  rubric: WizardRubric | null;
+  calibration: CalibrationRow[];
+
+  // Step 4
+  input_rows: ManualRow[];
+  advanced: WizardAdvanced;
+  budget: WizardBudget;
+  name: string;
+
+  submitting: boolean;
+  submitError: string | null;
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Initial state
+// ──────────────────────────────────────────────────────────────────────────
+
+export function initialWizardState(): WizardState {
+  return {
+    step: 0,
+    input: "intent",
+    goal: "optimize",
+    description: "",
+    values_text: "",
+    good_examples: [],
+    bad_examples: [],
+    inferring: false,
+    inferError: null,
+    spec: null,
+    rubric: null,
+    calibration: [],
+    input_rows: [],
+    advanced: { scoring: "hybrid", parallel_k: 3, discovery: "every_nth" },
+    budget: { usd_cap: 20, max_iters: 30, parallel: 3 },
+    name: "",
+    submitting: false,
+    submitError: null,
+  };
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Reducer
+// ──────────────────────────────────────────────────────────────────────────
+
+export type WizardAction =
+  | { type: "SET_INPUT_GOAL"; input: WizardInput; goal: WizardGoal }
+  | { type: "GOTO_STEP"; step: WizardState["step"] }
+  | { type: "SET_DESCRIPTION"; value: string }
+  | { type: "SET_VALUES_TEXT"; value: string }
+  | { type: "SET_GOOD_EXAMPLES"; value: string[] }
+  | { type: "SET_BAD_EXAMPLES"; value: string[] }
+  | { type: "INFER_START" }
+  | { type: "INFER_SUCCESS"; payload: IntakeInferResponse }
+  | { type: "INFER_FAILURE"; reason: string }
+  | { type: "SET_RUBRIC"; rubric: WizardRubric }
+  | { type: "SET_CALIBRATION"; rows: CalibrationRow[] }
+  | { [K in keyof WizardSpec]: { type: "SET_SPEC_FIELD"; key: K; value: WizardSpec[K] } }[keyof WizardSpec]
+  | { type: "SET_INPUT_ROWS"; rows: ManualRow[] }
+  | { type: "SET_ADVANCED"; advanced: Partial<WizardAdvanced> }
+  | { type: "SET_BUDGET"; budget: Partial<WizardBudget> }
+  | { type: "SET_NAME"; value: string }
+  | { type: "SUBMIT_START" }
+  | { type: "SUBMIT_FAILURE"; reason: string };
+
+export function wizardReducer(s: WizardState, a: WizardAction): WizardState {
+  switch (a.type) {
+    case "SET_INPUT_GOAL":
+      return { ...s, input: a.input, goal: a.goal };
+    case "GOTO_STEP":
+      return { ...s, step: a.step };
+    case "SET_DESCRIPTION":
+      return { ...s, description: a.value };
+    case "SET_VALUES_TEXT":
+      return { ...s, values_text: a.value };
+    case "SET_GOOD_EXAMPLES":
+      return { ...s, good_examples: a.value };
+    case "SET_BAD_EXAMPLES":
+      return { ...s, bad_examples: a.value };
+    case "INFER_START":
+      return { ...s, inferring: true, inferError: null };
+    case "INFER_SUCCESS": {
+      const seeded = seedCalibrationFromInfer(a.payload, s.good_examples, s.bad_examples);
+      return {
+        ...s,
+        inferring: false,
+        inferError: null,
+        spec: a.payload.spec,
+        rubric: { criteria: a.payload.rubric.criteria },
+        calibration: seeded,
+        // Default loop name from inferred task_description if user hasn't set one.
+        name: s.name || a.payload.spec.task_description.slice(0, 60),
+      };
+    }
+    case "INFER_FAILURE":
+      return { ...s, inferring: false, inferError: a.reason };
+    case "SET_RUBRIC":
+      return { ...s, rubric: a.rubric };
+    case "SET_CALIBRATION":
+      return { ...s, calibration: a.rows };
+    case "SET_SPEC_FIELD":
+      return s.spec ? { ...s, spec: { ...s.spec, [a.key]: a.value } as WizardSpec } : s;
+    case "SET_INPUT_ROWS":
+      return { ...s, input_rows: a.rows };
+    case "SET_ADVANCED":
+      return { ...s, advanced: { ...s.advanced, ...a.advanced } };
+    case "SET_BUDGET":
+      return { ...s, budget: { ...s.budget, ...a.budget } };
+    case "SET_NAME":
+      return { ...s, name: a.value };
+    case "SUBMIT_START":
+      return { ...s, submitting: true, submitError: null };
+    case "SUBMIT_FAILURE":
+      return { ...s, submitting: false, submitError: a.reason };
+    default:
+      return s;
+  }
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Calibration seeding
+// ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * Combine the user's good/bad examples (anchored at γ⁵ / γ¹ ⇒ score 5 / 1 across all
+ * criteria as a starting point) with LLM-generated intermediate seeds. The user
+ * will edit per-criterion scores in Step 3.
+ */
+function seedCalibrationFromInfer(
+  infer: IntakeInferResponse,
+  good: string[],
+  bad: string[],
+): CalibrationRow[] {
+  const criteriaNames = infer.rubric.criteria.map((c) => c.name);
+  const liked: CalibrationRow[] = good.map((g) => ({
+    input: "(user-supplied 'liked' example — paste the input that produced this)",
+    output: g,
+    scores: Object.fromEntries(criteriaNames.map((n) => [n, 5])),
+    tier: "liked",
+  }));
+  const disliked: CalibrationRow[] = bad.map((b) => ({
+    input: "(user-supplied 'disliked' example — paste the input that produced this)",
+    output: b,
+    scores: Object.fromEntries(criteriaNames.map((n) => [n, 1])),
+    tier: "disliked",
+  }));
+  const intermediates: CalibrationRow[] = (infer.calibration_seed_intermediates ?? []).map(
+    (seed) => ({
+      input: seed.input,
+      output: seed.output,
+      scores: { ...(seed.scores ?? Object.fromEntries(criteriaNames.map((n) => [n, 3]))) },
+      tier: "intermediate",
+    }),
+  );
+  return [...liked, ...intermediates, ...disliked];
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Helpers
+// ──────────────────────────────────────────────────────────────────────────
+
+export function normalizeWeights(criteria: IntakeRubricCriterion[]): IntakeRubricCriterion[] {
+  const sum = criteria.reduce((acc, c) => acc + (c.weight || 0), 0);
+  if (sum <= 0) return criteria.map((c) => ({ ...c }));
+  return criteria.map((c) => ({ ...c, weight: c.weight / sum }));
+}
+
+export interface ValidationResult {
+  ok: boolean;
+  reason?: string;
+}
+
+export function validateStep1(s: WizardState): ValidationResult {
+  if (s.description.trim().length === 0) {
+    return { ok: false, reason: "describe the agent before continuing" };
+  }
+  return { ok: true };
+}
+
+export function validateStep2(s: WizardState): ValidationResult {
+  // Step 2 is "encouraged not required" per spec. Always OK.
+  void s;
+  return { ok: true };
+}
+
+export function validateStep3(s: WizardState): ValidationResult {
+  const r = s.rubric;
+  if (!r || r.criteria.length < 3) {
+    return { ok: false, reason: "rubric needs ≥3 criteria" };
+  }
+  const sum = r.criteria.reduce((acc, c) => acc + (c.weight || 0), 0);
+  if (sum <= 0) {
+    return { ok: false, reason: "criterion weights must be > 0" };
+  }
+  if (Math.abs(sum - 1.0) > 0.05) {
+    return { ok: false, reason: "criterion weights must sum to ~1.0" };
+  }
+  if (s.calibration.length < 3) {
+    return { ok: false, reason: "add ≥3 calibration rows" };
+  }
+  return { ok: true };
+}
+
+export function validateStep4(s: WizardState): ValidationResult {
+  if (!s.spec) return { ok: false, reason: "no inferred spec" };
+  if (s.input_rows.length === 0) {
+    return { ok: false, reason: "add ≥1 input row" };
+  }
+  if (s.budget.usd_cap <= 0) return { ok: false, reason: "budget must be > 0" };
+  if (s.budget.max_iters <= 0) return { ok: false, reason: "max_iters must be > 0" };
+  return { ok: true };
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Submission shaping
+// ──────────────────────────────────────────────────────────────────────────
+
+export function buildLoopConfigFromWizard(s: WizardState): LoopConfig {
+  if (!s.spec || !s.rubric) {
+    throw new Error("buildLoopConfigFromWizard called before infer completed");
+  }
+  return {
+    name: s.name || s.spec.task_description.slice(0, 60),
+    agent_archetype: "solo",
+    task_description: s.spec.task_description,
+    source: {
+      kind: "describe",
+      description: s.description,
+      block_prompt: s.spec.block_prompt,
+      model: s.spec.model,
+    },
+    eval_source: { kind: "manual", rows: s.input_rows },
+    strategies: [],
+    budget: { ...s.budget },
+    rubric: { criteria: normalizeWeights(s.rubric.criteria) },
+    style_examples: s.good_examples,
+    bad_examples: s.bad_examples,
+    values_text: s.values_text || undefined,
+    calibration_set: s.calibration.map((c) => ({
+      input: c.input,
+      output: c.output,
+      scores: c.scores,
+    })),
+  };
+}

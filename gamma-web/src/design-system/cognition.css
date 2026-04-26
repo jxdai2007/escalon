@@ -1794,3 +1794,235 @@ input[type="range"]::-moz-range-thumb    { width: 18px; height: 18px; }
 .app-header .right { gap: 12px; }
 .empty-hint, .sim-empty { font-size: var(--fs-body); padding: 16px; }
 .hero-strip { padding: 56px 32px 44px; }
+
+/* ============================================================ */
+/* Wizard (Start.tsx) — P10                                     */
+/* ============================================================ */
+
+.wizard-shell {
+  max-width: 880px;
+  margin: 32px auto;
+  padding: 24px;
+  color: var(--color-text-primary);
+}
+
+.wizard-progress {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 32px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.wizard-dot {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+}
+
+.wizard-dot.active {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.wizard-step {
+  margin-top: 16px;
+}
+
+.wizard-h1 {
+  font-size: 28px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.wizard-sub {
+  color: var(--color-text-muted);
+  margin-bottom: 24px;
+}
+
+.wizard-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.wizard-picker-cell {
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.wizard-picker-cell:hover:not(.disabled) {
+  border-color: var(--color-accent);
+}
+
+.wizard-picker-cell.selected {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.wizard-picker-cell.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wizard-picker-label {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.wizard-picker-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--color-text-muted);
+  color: var(--color-bg);
+}
+
+.wizard-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+/* ── WIZARD STEP 1 — describe + presets ───────────────── */
+.wizard-presets {
+  display: flex;
+  gap: 8px;
+}
+
+.wizard-preset-btn {
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wizard-preset-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.wizard-helper {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 6px;
+}
+
+.btn-secondary {
+  padding: 8px 16px;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  margin-right: auto;
+}
+
+.btn-secondary:hover {
+  border-color: var(--color-accent);
+}
+
+.wizard-examples-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .wizard-examples-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── WIZARD STEP 3 — calibrate ────────────────────────── */
+.wizard-h2 { font-size: 18px; font-weight: 500; margin-bottom: 12px; }
+
+.input-sm { padding: 6px 8px; background: var(--color-surface);
+  border: 1px solid var(--color-border); border-radius: 4px;
+  color: var(--color-text-primary); font-size: 13px; font-family: inherit; }
+
+.input-num { width: 64px; text-align: right; }
+
+.textarea-xs { width: 100%; padding: 6px 8px; background: var(--color-surface);
+  border: 1px solid var(--color-border); border-radius: 4px;
+  color: var(--color-text-primary); font-size: 12px; font-family: inherit; resize: vertical; }
+
+.btn-icon { width: 24px; height: 24px; border: 1px solid var(--color-border);
+  background: transparent; color: var(--color-text-muted);
+  border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; }
+.btn-icon:hover { border-color: #ff5a5a; color: #ff5a5a; }
+
+.btn-link { background: none; border: none; color: var(--color-accent);
+  cursor: pointer; font-size: 12px; text-decoration: underline; padding: 0; }
+
+.rubric-editor { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+
+.rubric-header, .rubric-row {
+  display: grid; grid-template-columns: 1fr 2fr 80px 28px;
+  gap: 8px; align-items: center;
+}
+.rubric-header { font-size: 11px; text-transform: uppercase; color: var(--color-text-muted); }
+
+.rubric-footer { display: flex; justify-content: space-between; align-items: center;
+  margin-top: 8px; font-size: 12px; color: var(--color-text-muted); }
+
+.rubric-sum.warn { color: #ffaa00; }
+
+.cal-table { display: flex; flex-direction: column; gap: 6px;
+  margin-top: 12px; overflow-x: auto; }
+
+.cal-header, .cal-row {
+  display: grid;
+  grid-template-columns: 60px 200px 200px repeat(var(--n-criteria, 3), 64px) 28px;
+  gap: 8px; align-items: start;
+}
+
+.cal-criterion-head { font-size: 11px; text-transform: uppercase;
+  color: var(--color-text-muted); text-align: center; }
+
+.cal-tier-pill { display: inline-block; padding: 4px 6px; font-size: 10px;
+  border-radius: 3px; text-align: center; }
+.cal-tier-liked { background: color-mix(in srgb, #4caf50 25%, transparent); color: #4caf50; }
+.cal-tier-disliked { background: color-mix(in srgb, #ff5a5a 25%, transparent); color: #ff5a5a; }
+.cal-tier-intermediate { background: color-mix(in srgb, var(--color-text-muted) 25%, transparent);
+  color: var(--color-text-muted); }
+
+.cal-footer { margin-top: 8px; }
+
+.spinner { width: 24px; height: 24px;
+  border: 2px solid var(--color-border); border-top-color: var(--color-accent);
+  border-radius: 50%; animation: spin 1s linear infinite; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.wizard-advanced { margin-top: 16px; padding: 12px;
+  border: 1px solid var(--color-border); border-radius: 4px; }
+
+.wizard-advanced summary { cursor: pointer; color: var(--color-text-muted); font-size: 13px; }
+
+.wizard-advanced-grid { display: grid; grid-template-columns: 1fr 1fr;
+  gap: 12px; margin-top: 12px; }
+
+.radio-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.radio-pill { display: flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border: 1px solid var(--color-border);
+  border-radius: 4px; font-size: 12px; cursor: pointer; }
+
+.radio-pill input[type="radio"] { accent-color: var(--color-accent); }
+
+.wizard-budget-grid { display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 12px; margin-top: 16px; }

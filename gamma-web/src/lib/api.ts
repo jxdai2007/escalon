@@ -2,9 +2,13 @@
 // Vite proxies /api → http://localhost:8000 in dev (see vite.config.ts).
 
 import type {
+  CalibrationItem,
   DatasetMatch,
   DirectiveSubmit,
+  IntakeInferRequest,
+  IntakeInferResponse,
   LineageNode,
+  LoopBlock,
   LoopConfig,
   LoopEvent,
   LoopListEntry,
@@ -12,6 +16,8 @@ import type {
   LoopStatus,
   NodeDetail,
   ReferenceAgent,
+  RubricCriterion,
+  RubricVersion,
 } from "./types";
 
 export class ApiError extends Error {
@@ -51,6 +57,23 @@ async function http<T>(
     throw new ApiError(res.status, msg, parsed);
   }
   return parsed as T;
+}
+
+export function buildInferRequest(req: IntakeInferRequest): IntakeInferRequest {
+  // Trim user-supplied strings; convert empty arrays to null so the server can
+  // treat "user provided no examples" identically to "field omitted".
+  const trim = (s: string | null | undefined) => (s ?? "").trim();
+  const cleanArr = (arr: string[] | null | undefined): string[] | null => {
+    if (!arr) return null;
+    const out = arr.map((s) => s.trim()).filter((s) => s.length > 0);
+    return out.length > 0 ? out : null;
+  };
+  return {
+    description: trim(req.description),
+    values_text: trim(req.values_text) || null,
+    good_examples: cleanArr(req.good_examples),
+    bad_examples: cleanArr(req.bad_examples),
+  };
 }
 
 export interface ListLoopsArgs {
@@ -125,6 +148,56 @@ export const api = {
     return http<{ events: LoopEvent[] }>(
       "GET",
       `/api/loops/${loopId}/events${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  // ── intake (wizard inference) ──────────────────────────
+  intake: {
+    infer(req: IntakeInferRequest) {
+      return http<IntakeInferResponse>("POST", `/api/intake/infer`, buildInferRequest(req));
+    },
+  },
+
+  // ── viewer rails (P11) ─────────────────────────────────
+  getBlocks(loopId: string) {
+    return http<{ loop_id: string; blocks: LoopBlock[] }>(
+      "GET",
+      `/api/loops/${loopId}/blocks`,
+    );
+  },
+  getRubricVersions(loopId: string) {
+    return http<{ loop_id: string; versions: RubricVersion[] }>(
+      "GET",
+      `/api/loops/${loopId}/rubric/versions`,
+    );
+  },
+  approveRubric(loopId: string, body?: { rubric?: { criteria: RubricCriterion[] }; rationale?: string }) {
+    return http<{ ok: true; approved: true }>(
+      "POST",
+      `/api/loops/${loopId}/rubric/approve`,
+      body ?? {},
+    );
+  },
+  rejectRubric(loopId: string) {
+    return http<{ ok: true; approved: false }>(
+      "POST",
+      `/api/loops/${loopId}/rubric/reject`,
+    );
+  },
+  editRubric(
+    loopId: string,
+    body: { rubric: { criteria: RubricCriterion[] }; rationale?: string },
+  ) {
+    return http<{ ok: true; approved: true; new_version_id: string }>(
+      "POST",
+      `/api/loops/${loopId}/rubric/edit`,
+      body,
+    );
+  },
+  getCalibrationSet(loopId: string) {
+    return http<{ loop_id: string; items: CalibrationItem[] }>(
+      "GET",
+      `/api/loops/${loopId}/calibration-set`,
     );
   },
 };

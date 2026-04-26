@@ -42,6 +42,12 @@ export interface LineageNode {
   per_criterion_scores: Record<string, number>;
 }
 
+export interface CalibrationItem {
+  input: string;
+  output: string;
+  scores: Record<string, number>;
+}
+
 export interface NodeDetail extends LineageNode {
   diff?: string | null;
   worst_traces?: WorstTrace[];
@@ -60,6 +66,9 @@ export interface NodeDetail extends LineageNode {
       per_persona_means: Record<string, number>;
       seats: { model: string; persona: string; score: number; justification: string }[];
     };
+    anchors_used?: number[];
+    per_criterion_council?: Record<string, number>;
+    per_criterion_rubric?: Record<string, number>;
     [key: string]: unknown;
   };
 }
@@ -86,7 +95,17 @@ export type EventKind =
   | "failure_logged"
   | "evaluator_degraded"
   | "regression_detected"
-  | "loop_paused";
+  | "loop_paused"
+  | "loop_resumed"
+  | "rubric_evolved"
+  | "rubric_evolution_failed"
+  | "rubric_evolution_pending"
+  | "rubric_evolution_rejected"
+  | "reflection_emitted"
+  | "discovery_started"
+  | "discovery_finding"
+  | "discovery_completed"
+  | "strategy_proposed";
 
 export interface LoopEvent {
   sequence_id: number;
@@ -193,4 +212,123 @@ export function strategyDisplay(name: string): string {
 
 export function strategyBackend(name: string): string {
   return STRATEGY_FROM_DISPLAY[name] ?? name.replace(/-/g, "_");
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Intake (combined spec + rubric inference) — used by the Start.tsx wizard
+// Backend: src/gamma/api/intake.py POST /api/intake/infer
+// ──────────────────────────────────────────────────────────────────────────
+
+export interface IntakeInferRequest {
+  description: string;
+  values_text?: string | null;
+  good_examples?: string[] | null;
+  bad_examples?: string[] | null;
+}
+
+export interface IntakeRubricCriterion {
+  name: string;
+  description: string;
+  weight: number;
+}
+
+export interface IntakeInferredSpec {
+  block_prompt: string;
+  model: string;
+  max_tokens: number;
+  temperature: number;
+  task_description: string;
+}
+
+export interface IntakeCalibrationSeed {
+  input: string;
+  output: string;
+  scores?: Record<string, number>;
+  tier?: "liked" | "disliked" | "intermediate";
+}
+
+export interface IntakeInferResponse {
+  spec: IntakeInferredSpec;
+  rubric: { criteria: IntakeRubricCriterion[] };
+  calibration_seed_intermediates: IntakeCalibrationSeed[];
+  warnings: string[];
+}
+
+// ── Phase 11 viewer rail types ────────────────────────────────────
+
+export interface LoopBlock {
+  id: string;
+}
+
+export interface RubricCriterion {
+  name: string;
+  description: string;
+  weight: number;
+}
+
+export interface RubricVersion {
+  id: string;
+  parent_version_id: string | null;
+  layer_introduced: number;
+  criteria: RubricCriterion[];
+  generated_from: string;
+  council_drift_summary: Record<string, number> | null;
+  created_at: string | null;
+}
+
+export interface ReflectionNotePayload {
+  iter_n: number;
+  summary: string;
+  diagnosis_root_cause: string;
+  last_pick: { strategy?: string; target?: string; rationale?: string };
+  last_delta: number;
+  next_hypothesis: string;
+  plateau_pressure: number;
+  extras: Record<string, unknown>;
+}
+
+export interface DiscoveryFindingPayload {
+  finding_id: string;
+  query: string;
+  source_url: string;
+  title: string;
+  authority_score: number;
+  authority_components?: {
+    citations?: number;
+    venue_tier?: string;
+    recency_years?: number;
+    has_code?: boolean;
+  };
+  excerpt?: string;
+}
+
+export interface StrategyProposalPayload {
+  proposal_id: string;
+  name: string;
+  description: string;
+  source_urls: string[];
+  authority_score: number;
+  estimated_effort: "atomic" | "composed" | "novel-code";
+  pseudocode: string;
+  status: "pending" | "auto_injected" | "user_approved" | "rejected";
+}
+
+export interface RubricPendingPayload {
+  proposed_rubric: { criteria: RubricCriterion[] };
+  rationale?: string;
+  trigger?: string;
+}
+
+export interface RubricEvolvedPayload {
+  version_id: string;
+  parent_version_id: string | null;
+  generated_from: string;
+  layer: number;
+  diff?: Record<string, unknown>;
+}
+
+export interface AnchorUsage {
+  input: string;
+  output: string;
+  scores: Record<string, number>;
 }

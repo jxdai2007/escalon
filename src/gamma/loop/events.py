@@ -29,10 +29,11 @@ EVENT_KINDS: frozenset[str] = frozenset({
     "rubric_evolution_pending",
     "rubric_evolution_rejected",
     "reflection_emitted",
-    "strategy_proposed",
+    # Phase 9 / D2 — discovery + strategy proposal lifecycle
     "discovery_started",
     "discovery_finding",
     "discovery_completed",
+    "strategy_proposed",
 })
 
 

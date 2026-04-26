@@ -1,13 +1,16 @@
-import React from "react";
+import React, { useState } from "react";
 import type { NodeDetail } from "@/lib/types";
 import { strategyDisplay } from "@/lib/types";
 import { CouncilHistogram } from "./CouncilHistogram";
+import { CalibrationAnchorPopover } from "./viewer/CalibrationAnchorPopover";
 
 interface NodeDetailPanelProps {
   node: NodeDetail;
+  loopId: string;
 }
 
-export function NodeDetailPanel({ node }: NodeDetailPanelProps) {
+export function NodeDetailPanel({ node, loopId }: NodeDetailPanelProps) {
+  const [showAnchors, setShowAnchors] = useState(false);
   const criterionEntries = Object.entries(node.per_criterion_scores ?? {});
 
   return (
@@ -65,6 +68,25 @@ export function NodeDetailPanel({ node }: NodeDetailPanelProps) {
           <h4>Rationale</h4>
           <p className="node-detail-rationale">{node.rationale}</p>
         </section>
+      )}
+
+      {node.eval_metadata?.anchors_used && node.eval_metadata.anchors_used.length > 0 && (
+        <section className="node-detail-section">
+          <button
+            className="btn-ghost"
+            onClick={() => setShowAnchors(true)}
+            style={{ marginTop: 8, fontSize: 11 }}
+          >
+            anchors used: {node.eval_metadata.anchors_used.length}
+          </button>
+        </section>
+      )}
+      {showAnchors && node.eval_metadata?.anchors_used && (
+        <CalibrationAnchorPopover
+          loopId={loopId}
+          anchorIndices={node.eval_metadata.anchors_used}
+          onClose={() => setShowAnchors(false)}
+        />
       )}
 
       {node.diff && (

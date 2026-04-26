@@ -232,6 +232,175 @@ async def get_result(loop_id: str) -> dict:
         conn.close()
 
 
+@router.get("/{loop_id}/blocks")
+async def get_loop_blocks(loop_id: str) -> dict:
+    """Return the list of block ids declared in the loop's AgentSpec.
+
+    Used by the viewer to render dynamic target chips (replacing the legacy
+    hardcoded planner/coder/tester list). Spec §4.11.
+    """
+    import json as _json
+
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT agent_spec_json FROM loops WHERE id=?", (loop_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        spec = _json.loads(row["agent_spec_json"] or "{}")
+        blocks = spec.get("blocks") or []
+        return {
+            "loop_id": loop_id,
+            "blocks": [{"id": b["id"]} for b in blocks if b.get("id")],
+        }
+    finally:
+        conn.close()
+
+
+@router.get("/{loop_id}/calibration-set")
+async def get_calibration_set(loop_id: str) -> dict:
+    """Return the calibration_set_json stored at loop creation. Used by the
+    viewer's anchor inspector to map anchor indices → real items. Spec §4.11.
+    """
+    import json as _json
+
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT calibration_set_json FROM loops WHERE id=?", (loop_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        raw = row["calibration_set_json"] or "[]"
+        items = _json.loads(raw) if raw else []
+    finally:
+        conn.close()
+    return {"loop_id": loop_id, "items": items}
+
+
+@router.get("/{loop_id}/rubric/versions")
+async def get_rubric_versions(loop_id: str) -> dict:
+    """Return all rubric versions for a loop, oldest first.
+
+    Each version is immutable; mutations create new rows. The viewer's rubric
+    rail uses this to render the version dropdown + diff between adjacent
+    versions. Spec §4.11.
+    """
+    import json as _json
+
+    from ..loop.storage import load_rubric_versions
+
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT id FROM loops WHERE id=?", (loop_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        rows = load_rubric_versions(conn, loop_id=loop_id)
+    finally:
+        conn.close()
+
+    versions = []
+    for r in rows:
+        criteria = _json.loads(r.get("criteria_json") or "[]")
+        drift_raw = r.get("council_drift_summary_json")
+        drift = _json.loads(drift_raw) if drift_raw else None
+        versions.append({
+            "id": r["id"],
+            "parent_version_id": r.get("parent_version_id"),
+            "layer_introduced": r["layer_introduced"],
+            "criteria": criteria,
+            "generated_from": r["generated_from"],
+            "council_drift_summary": drift,
+            "created_at": r.get("created_at"),
+        })
+    return {"loop_id": loop_id, "versions": versions}
+
+
+class RubricEditBody(BaseModel):
+    """Body for POST /rubric/edit. The user-edited rubric replaces the
+    engine-proposed one; the edit is persisted as a new rubric_version
+    (parent=current) and a rubric_decision directive resumes the engine.
+    """
+    rubric: dict
+    rationale: str | None = None
+
+
+@router.post("/{loop_id}/rubric/edit")
+async def edit_radical_rubric(loop_id: str, body: RubricEditBody) -> dict:
+    """Approve a radical proposal with user edits.
+
+    Differs from /rubric/approve by persisting a NEW rubric_version with
+    `generated_from='user_edit'` before submitting the directive. Spec §4.10.
+    """
+    import json as _json
+    from datetime import UTC, datetime as _dt, timedelta as _td
+    from uuid import uuid4
+
+    from ..loop.pause_registry import resume as _resume
+    from ..loop.storage import (
+        get_current_rubric_version_id,
+        insert_rubric_version,
+        set_loop_paused,
+        set_pending_directive,
+    )
+
+    rubric = body.rubric
+    criteria = rubric.get("criteria")
+    if not isinstance(criteria, list) or len(criteria) == 0:
+        raise HTTPException(status_code=400, detail="rubric.criteria must be non-empty list")
+
+    conn = _conn()
+    try:
+        loop_row = conn.execute(
+            "SELECT id FROM loops WHERE id=?", (loop_id,),
+        ).fetchone()
+        if loop_row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+
+        parent_id = get_current_rubric_version_id(conn, loop_id=loop_id)
+        new_id = str(uuid4())
+        insert_rubric_version(
+            conn, version_id=new_id, loop_id=loop_id,
+            parent_version_id=parent_id, layer_introduced=-1,
+            criteria_json=_json.dumps(criteria),
+            generated_from="user_edit",
+            council_drift_summary_json=None,
+        )
+
+        decision_payload = {
+            "approved": True,
+            "rubric": rubric,
+            "rationale": body.rationale or "",
+            "edited_version_id": new_id,
+        }
+        expires = (_dt.now(UTC) + _td(hours=24)).isoformat()
+        set_pending_directive(
+            conn, loop_id=loop_id, kind="rubric_decision",
+            payload_json=_json.dumps(decision_payload), expires_at=expires,
+        )
+        _resume(loop_id)
+        set_loop_paused(conn, loop_id=loop_id, paused=False)
+
+        next_seq = (
+            conn.execute(
+                "SELECT COALESCE(MAX(sequence_id), 0) + 1 FROM events WHERE loop_id=?",
+                (loop_id,),
+            ).fetchone()[0]
+        )
+        insert_event(
+            conn,
+            Event(loop_id=loop_id, sequence_id=next_seq, kind="loop_resumed",
+                  data={"by": "user", "reason": "rubric_edited",
+                        "edited_version_id": new_id}),
+        )
+    finally:
+        conn.close()
+    return {"ok": True, "approved": True, "new_version_id": new_id}
+
+
 @router.get("/{loop_id}/events")
 async def stream_events(
     loop_id: str,
