@@ -90,16 +90,34 @@ export function LineageTreeLive({
   onSelect,
   suppressInlineDetail,
 }: Props) {
+  // Two-pass layout: first pass with default gap to discover layerCount,
+  // then second pass with an adaptive gap that stretches the stage to fill
+  // the viewport (with 20% overflow so omnidirectional pan stays meaningful).
+  const draftLayerCount = useMemo(
+    () => Math.max(0, ...nodes.map((n) => n.layer)) + 1,
+    [nodes],
+  );
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [viewportSize, setViewportSize] = useState({ w: 0, h: 0 });
+
+  const adaptiveColGap = useMemo(() => {
+    if (viewportSize.w === 0 || draftLayerCount <= 1) return COL_GAP;
+    const usable = viewportSize.w * 1.2 - COL_X;
+    const computed = usable / (draftLayerCount + 0.5);
+    return Math.max(COL_GAP, computed);
+  }, [viewportSize.w, draftLayerCount]);
+
   const positioned = useMemo(
     () =>
       layoutLineage(nodes, {
         topY: TOP_Y,
         gap: SCORE_GAP,
         columnX: COL_X,
-        columnGap: COL_GAP,
+        columnGap: adaptiveColGap,
         runOffsetY: RUN_OFFSET,
       }),
-    [nodes],
+    [nodes, adaptiveColGap],
   );
 
   const layerCount = useMemo(
@@ -107,7 +125,7 @@ export function LineageTreeLive({
     [positioned],
   );
 
-  const stageWidth = COL_X + layerCount * COL_GAP + COL_GAP / 2;
+  const stageWidth = Math.max(viewportSize.w, COL_X + layerCount * adaptiveColGap + adaptiveColGap / 2);
   const stageHeight = useMemo(
     () => Math.max(700, ...positioned.map((n) => n.y + 60)),
     [positioned],
@@ -120,7 +138,7 @@ export function LineageTreeLive({
     return ys.length > 0 ? Math.min(...ys) : TOP_Y;
   }, [positioned]);
 
-  const latestLayerX = COL_X + Math.max(0, layerCount - 1) * COL_GAP;
+  const latestLayerX = COL_X + Math.max(0, layerCount - 1) * adaptiveColGap;
 
   const isControlled = controlledSelectedId !== undefined;
   const [uncontrolledSelectedId, setUncontrolledSelectedId] = useState<string | null>(initialSelected ?? null);
@@ -135,20 +153,29 @@ export function LineageTreeLive({
   };
   const selected = positioned.find((n) => n.id === selectedId) ?? null;
 
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const [viewportSize, setViewportSize] = useState({ w: 0, h: 0 });
   const [pan, setPan] = useState<PanState>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
+  // True only for the brief window of programmatic auto-scroll. User input
+  // (wheel + drag) snaps instantly; the eased transform is reserved for
+  // the auto-recenter on layer advance.
+  const [animateNext, setAnimateNext] = useState(false);
   const dragStart = useRef<{ pointerX: number; pointerY: number; panX: number; panY: number } | null>(null);
   const dragMoved = useRef(false);
   const lastUserInputAt = useRef<number>(0);
 
-  const bounds: PanBounds = {
-    stageWidth,
-    stageHeight,
-    viewportWidth: viewportSize.w,
-    viewportHeight: viewportSize.h,
-  };
+  const bounds = useMemo<PanBounds>(
+    () => ({
+      stageWidth,
+      stageHeight,
+      viewportWidth: viewportSize.w,
+      viewportHeight: viewportSize.h,
+    }),
+    [stageWidth, stageHeight, viewportSize.w, viewportSize.h],
+  );
+  // Mirror bounds into a ref so the wheel listener mounts once and reads
+  // the latest layout without re-binding on every pan tick.
+  const boundsRef = useRef(bounds);
+  useEffect(() => { boundsRef.current = bounds; }, [bounds]);
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -172,12 +199,16 @@ export function LineageTreeLive({
       viewportOffsetX: VIEWPORT_OFFSET_X,
       viewportOffsetY: VIEWPORT_OFFSET_Y,
     });
+    setAnimateNext(true);
     setPan(target);
+    const id = window.setTimeout(() => setAnimateNext(false), 420);
+    return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestLayerX, spineTopY, viewportSize.w, viewportSize.h]);
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setAnimateNext(false);
     dragStart.current = {
       pointerX: e.clientX,
       pointerY: e.clientY,
@@ -195,7 +226,7 @@ export function LineageTreeLive({
     if (!dragMoved.current && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
     dragMoved.current = true;
     if (!isDragging) setIsDragging(true);
-    setPan(clampPan({ x: ds.panX + dx, y: ds.panY + dy }, bounds));
+    setPan(clampPan({ x: ds.panX + dx, y: ds.panY + dy }, boundsRef.current));
     lastUserInputAt.current = performance.now();
   }
 
@@ -211,17 +242,39 @@ export function LineageTreeLive({
 
   // React's onWheel is passive by default, so we attach manually with passive:false
   // to allow preventDefault and own the gesture (no page scroll while panning the tree).
+  // Wheel deltas are coalesced via rAF — high-frequency trackpads (120Hz) emit many
+  // events per frame; without coalescing each fires a separate React render and the
+  // CSS transition layers them into a crunchy, laggy feel.
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
+    let rafId: number | null = null;
+    let pendingDx = 0;
+    let pendingDy = 0;
+    const flush = () => {
+      const dx = pendingDx;
+      const dy = pendingDy;
+      pendingDx = 0;
+      pendingDy = 0;
+      rafId = null;
+      setPan((prev) => clampPan({ x: prev.x - dx, y: prev.y - dy }, boundsRef.current));
+    };
     const handler = (e: WheelEvent) => {
       e.preventDefault();
-      setPan((prev) => clampPan({ x: prev.x - e.deltaX, y: prev.y - e.deltaY }, bounds));
+      pendingDx += e.deltaX;
+      pendingDy += e.deltaY;
       lastUserInputAt.current = performance.now();
+      if (rafId == null) {
+        setAnimateNext(false);
+        rafId = requestAnimationFrame(flush);
+      }
     };
     el.addEventListener("wheel", handler, { passive: false });
-    return () => el.removeEventListener("wheel", handler);
-  }, [bounds]);
+    return () => {
+      el.removeEventListener("wheel", handler);
+      if (rafId != null) cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   return (
     <div className="lvr-tree-wrap">
@@ -240,7 +293,9 @@ export function LineageTreeLive({
             width: stageWidth,
             height: stageHeight,
             transform: `translate3d(${pan.x}px, ${pan.y}px, 0)`,
-            transition: isDragging ? "none" : "transform 380ms cubic-bezier(0.22, 1, 0.36, 1)",
+            transition: animateNext && !isDragging
+              ? "transform 380ms cubic-bezier(0.22, 1, 0.36, 1)"
+              : "none",
           }}
         >
           <MetaStateBar
