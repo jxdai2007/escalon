@@ -109,29 +109,33 @@ export default function RunsNew() {
           {state.step === 4 && <StepConfirm state={state} dispatch={dispatch} />}
 
           {state.step < 4 && (
-            <div className="wizard-nav">
-              {canGoBack && (
+            <div className="wizard-card-foot">
+              <div className="left">
+                {canGoBack && (
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => dispatch({
+                      type: "GOTO_STEP",
+                      step: (state.goal === "compare" && state.step === 4 ? 1 : state.step - 1) as UnifiedStep,
+                    })}
+                  >
+                    ← back
+                  </button>
+                )}
+              </div>
+              <div className="right">
+                {!canAdvance && v.reason && <p className="wizard-foot-hint error">{v.reason}</p>}
+                {v.ok && v.warning && <p className="wizard-foot-hint">{v.warning}</p>}
                 <button
                   type="button"
-                  className="btn-ghost"
-                  onClick={() => dispatch({
-                    type: "GOTO_STEP",
-                    step: (state.goal === "compare" && state.step === 4 ? 1 : state.step - 1) as UnifiedStep,
-                  })}
+                  className="btn-primary"
+                  disabled={!canAdvance}
+                  onClick={handleAdvance}
                 >
-                  ← back
+                  next →
                 </button>
-              )}
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={!canAdvance}
-                onClick={handleAdvance}
-              >
-                next →
-              </button>
-              {!canAdvance && v.reason && <p className="error">{v.reason}</p>}
-              {v.ok && v.warning && <p className="muted">{v.warning}</p>}
+              </div>
             </div>
           )}
         </div>

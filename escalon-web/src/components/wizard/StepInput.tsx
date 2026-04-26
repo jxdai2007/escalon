@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../lib/api";
+import { ARCHETYPE_GLYPH } from "../../lib/escalon-data";
 import type { BakeoffSource } from "../../lib/types";
 import { parseTaskBlob } from "./TaskListInput.parser";
 import {
@@ -40,14 +41,14 @@ export function StepInput({ state, dispatch }: Props) {
         <p>pick a source. you can mix-and-match later.</p>
       </div>
 
-      <div className="field" style={{ marginBottom: 16 }}>
+      <div className="field">
         <span className="field-label">goal</span>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className="goal-row">
           {(["compare", "optimize"] as const).map((g) => (
             <button
               key={g}
               type="button"
-              className={`radio-card ${state.goal === g ? "active" : ""}`}
+              className={`radio-card goal-card ${state.goal === g ? "active" : ""}`}
               onClick={() => dispatch({ type: "SET_GOAL", goal: g })}
             >
               {g === "compare" ? "compare models" : "optimize agent"}
@@ -56,26 +57,15 @@ export function StepInput({ state, dispatch }: Props) {
         </div>
       </div>
 
-      <div role="tablist" className="wizard-tabs" style={{ display: "flex", gap: 6, borderBottom: "1px solid var(--color-border)", marginBottom: 16 }}>
+      <div role="tablist" className="wizard-tabs">
         {visibleTabs.map((t) => (
           <button
             key={t.source}
             role="tab"
+            type="button"
             aria-selected={state.source === t.source}
             onClick={() => dispatch({ type: "SET_SOURCE", source: t.source })}
             className={`wizard-tab ${state.source === t.source ? "active" : ""}`}
-            style={{
-              padding: "8px 14px",
-              border: "none",
-              borderBottom: `2px solid ${state.source === t.source ? "var(--color-mint)" : "transparent"}`,
-              background: "transparent",
-              color: state.source === t.source ? "var(--color-text-primary)" : "var(--color-text-muted)",
-              cursor: "pointer",
-              fontFamily: "var(--font-mono)",
-              fontSize: 11,
-              letterSpacing: "0.06em",
-              textTransform: "uppercase",
-            }}
             title={t.sub}
           >
             {t.label}
@@ -120,23 +110,29 @@ function CodebasePanel({ state, dispatch }: Props) {
           placeholder="/Users/.../my-agent"
         />
       </div>
+      <hr className="rule-faint" />
       <div className="field">
         <span className="field-label">or pick a reference agent</span>
         {refs.isLoading && <p className="muted">loading library…</p>}
         {refs.error && <p className="error">library unavailable, paste agent code instead</p>}
         {refs.data && (
           <div className="radio-grid">
-            {refs.data.agents.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                className="radio-card"
-                onClick={() => dispatch({ type: "SET_REPO", repo_path: `reference:${a.id}` })}
-              >
-                <div className="name">{a.name}</div>
-                <div className="desc">{a.archetype}</div>
-              </button>
-            ))}
+            {refs.data.agents.map((a) => {
+              const selected = state.repo_path === `reference:${a.id}`;
+              const glyph = ARCHETYPE_GLYPH[a.archetype as keyof typeof ARCHETYPE_GLYPH] ?? "·";
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={`radio-card ${selected ? "selected" : ""}`}
+                  onClick={() => dispatch({ type: "SET_REPO", repo_path: `reference:${a.id}` })}
+                >
+                  <span className="glyph">{glyph}</span>
+                  <div className="name">{a.name}</div>
+                  <div className="desc">{a.archetype}</div>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
