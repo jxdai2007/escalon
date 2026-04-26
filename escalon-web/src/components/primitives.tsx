@@ -1,7 +1,9 @@
 // Visual primitives.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { LoopStatus } from "@/lib/types";
+import { computeHelpHintPosition, type PopoverCoords } from "./primitives.helphint";
 
 interface AnimatedNumberProps {
   value: number;
@@ -92,14 +94,110 @@ export function Kbd({ children, title }: { children: React.ReactNode; title?: st
 
 interface HelpHintProps { term: string; def: string }
 export function HelpHint({ term, def }: HelpHintProps) {
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<PopoverCoords | null>(null);
+  const anchorRef = useRef<HTMLButtonElement | null>(null);
+  const popoverIdRef = useRef(`hh-${Math.random().toString(36).slice(2, 8)}`);
+  const closeTimer = useRef<number | null>(null);
+
+  const recomputePosition = useCallback(() => {
+    const el = anchorRef.current;
+    if (!el || typeof window === "undefined") return;
+    const r = el.getBoundingClientRect();
+    const next = computeHelpHintPosition(
+      { top: r.top, bottom: r.bottom, left: r.left, width: r.width },
+      {
+        popoverWidth: 280,
+        popoverHeight: 80,
+        margin: 8,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      },
+    );
+    setCoords(next);
+  }, []);
+
+  const cancelCloseTimer = useCallback(() => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }, []);
+
+  const doOpen = useCallback(() => {
+    cancelCloseTimer();
+    recomputePosition();
+    setOpen(true);
+  }, [cancelCloseTimer, recomputePosition]);
+
+  const doCloseDeferred = useCallback(() => {
+    cancelCloseTimer();
+    closeTimer.current = window.setTimeout(() => setOpen(false), 80);
+  }, [cancelCloseTimer]);
+
+  const doCloseImmediate = useCallback(() => {
+    cancelCloseTimer();
+    setOpen(false);
+  }, [cancelCloseTimer]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onScroll = () => doCloseImmediate();
+    const onResize = () => doCloseImmediate();
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [open, doCloseImmediate]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimer.current !== null) {
+        window.clearTimeout(closeTimer.current);
+        closeTimer.current = null;
+      }
+    };
+  }, []);
+
+  const portalTarget = typeof document !== "undefined" ? document.body : null;
+
   return (
-    <span
-      className="help-hint"
-      role="img"
-      aria-label={`${term}: ${def}`}
-      title={def}
-      tabIndex={0}
-    >?</span>
+    <>
+      <button
+        ref={anchorRef}
+        type="button"
+        className="help-hint"
+        aria-label={`${term}: ${def}`}
+        aria-describedby={open ? popoverIdRef.current : undefined}
+        onMouseEnter={doOpen}
+        onMouseLeave={doCloseDeferred}
+        onFocus={doOpen}
+        onBlur={doCloseImmediate}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") doCloseImmediate();
+        }}
+      >
+        ?
+      </button>
+      {open && coords && portalTarget
+        ? createPortal(
+            <div
+              id={popoverIdRef.current}
+              role="tooltip"
+              className={`help-pop open help-pop--${coords.placement}`}
+              style={{ top: coords.top, left: coords.left }}
+              onMouseEnter={doOpen}
+              onMouseLeave={doCloseDeferred}
+            >
+              <span className="term">{term}</span>
+              <span className="def">{def}</span>
+            </div>,
+            portalTarget,
+          )
+        : null}
+    </>
   );
 }
 
