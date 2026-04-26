@@ -25,6 +25,8 @@ const KIND_GLYPH: Record<string, { glyph: string; tone: "mint" | "rose" | "amber
   discovery_finding: { glyph: "›", tone: "accent" },
   discovery_completed:{ glyph: "▶", tone: "accent" },
   rubric_evolved:    { glyph: "✦", tone: "mint" },
+  selector_thought:    { glyph: "✎", tone: "muted" },
+  step_budget_exceeded:{ glyph: "⚠", tone: "amber" },
 };
 
 function fmtTime(iso: string): string {
