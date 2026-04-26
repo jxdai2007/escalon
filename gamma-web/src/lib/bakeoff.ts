@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { BakeoffCreateRequestV2, ExpandTasksRequest, ExpandTasksResponse } from "./types";
 
 export type BakeoffStatus =
   "proposing" | "ready" | "running" | "complete" | "halted" | "error";
@@ -42,19 +43,29 @@ export type Bakeoff = {
   error: string | null;
 };
 
-export async function createBakeoff(req: {
-  repo_url?: string;
-  repo_path?: string;
-  models: string[];
-  evaluator?: string | object;
-  max_tasks?: number;
-}): Promise<{ id: string; status: BakeoffStatus }> {
+export async function createBakeoff(req: BakeoffCreateRequestV2): Promise<{ id: string; status: BakeoffStatus }> {
   const resp = await fetch("/api/bakeoffs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req),
   });
-  if (!resp.ok) throw new Error(`createBakeoff: ${resp.status}`);
+  if (!resp.ok) throw new Error(`createBakeoff: ${resp.status} ${await resp.text()}`);
+  return resp.json();
+}
+
+export async function runBakeoff(id: string): Promise<{ id: string; status: BakeoffStatus }> {
+  const resp = await fetch(`/api/bakeoffs/${id}/run`, { method: "POST" });
+  if (!resp.ok) throw new Error(`runBakeoff: ${resp.status} ${await resp.text()}`);
+  return resp.json();
+}
+
+export async function expandTasks(req: ExpandTasksRequest): Promise<ExpandTasksResponse> {
+  const resp = await fetch("/api/intake/expand-tasks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!resp.ok) throw new Error(`expandTasks: ${resp.status} ${await resp.text()}`);
   return resp.json();
 }
 

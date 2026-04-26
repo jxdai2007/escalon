@@ -18,7 +18,7 @@ export function BakeoffWizard() {
   const runMut = useRunBakeoff(bakeoffId ?? "");
 
   async function onSubmitStep1() {
-    const body = await createBakeoff({ repo_url: repoUrl, models, evaluator });
+    const body = await createBakeoff({ source: "codebase", repo_url: repoUrl, models, evaluator });
     setBakeoffId(body.id);
     setStep(2);
   }

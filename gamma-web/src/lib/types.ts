@@ -332,3 +332,44 @@ export interface AnchorUsage {
   output: string;
   scores: Record<string, number>;
 }
+
+// ── Phase 12 bake-off entry types ─────────────────────────────────
+
+export type BakeoffSource = "codebase" | "task_list" | "intent";
+
+export interface BakeoffTaskInput {
+  id: string;
+  title: string;
+  task_type: string;
+  input: string;
+  ideal_output: string | null;
+  ideal_output_source: "user" | "llm";
+  rubric: { criteria: { name: string; description: string; weight: number }[] };
+  source_files: string[];
+  accepted: boolean;
+}
+
+export interface BakeoffCreateRequestV2 {
+  source: BakeoffSource;
+  models: string[];
+  evaluator?: string | object;
+  // codebase
+  repo_url?: string;
+  repo_path?: string;
+  max_tasks?: number;
+  // task_list
+  tasks?: BakeoffTaskInput[];
+  // intent
+  description?: string;
+  values_text?: string;
+}
+
+export interface ExpandTasksRequest {
+  description: string;
+  values_text?: string | null;
+  n?: number | null;
+}
+
+export interface ExpandTasksResponse {
+  tasks: BakeoffTaskInput[];
+}
