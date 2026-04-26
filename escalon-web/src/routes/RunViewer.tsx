@@ -3,13 +3,9 @@ import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
 import { Matrix } from "@/components/viewer/Matrix";
-import { RubricRail } from "@/components/viewer/RubricRail";
-import { ResearchNotesRail } from "@/components/viewer/ResearchNotesRail";
 import { MetricsBoard } from "@/components/viewer/MetricsBoard";
 import { PipelineProgress } from "@/components/viewer/PipelineProgress";
 import { LineageTreeLive } from "@/components/viewer/LineageTreeLive";
-import { EventTicker } from "@/components/viewer/EventTicker";
-import { ExportPanel } from "@/components/ExportPanel";
 import { useRun } from "@/lib/run-entity";
 import { api } from "@/lib/api";
 import type { LoopEvent } from "@/lib/types";
@@ -91,7 +87,6 @@ export default function RunViewer() {
   const params = useParams();
   const urlId = params.id ?? "";
   const run = useRun(urlId);
-  const [exportOpen, setExportOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const resumeMutation = useResumeMutation(run.loop_id);
@@ -112,9 +107,6 @@ export default function RunViewer() {
       URL.revokeObjectURL(url);
     } catch (e) {
       setExportError(e instanceof Error ? e.message : "export failed");
-      // Fall back to opening the side panel so the user can still grab the
-      // python/spec/mcp artifacts individually.
-      setExportOpen(true);
     } finally {
       setExportBusy(false);
     }
@@ -159,12 +151,6 @@ export default function RunViewer() {
         />
         <div className="run-body">
           <RunMain run={run} events={events.data?.events ?? []} />
-          <RunRail
-            run={run}
-            events={events.data?.events ?? []}
-            exportOpen={exportOpen}
-            onCloseExport={() => setExportOpen(false)}
-          />
         </div>
       </div>
     </main>
@@ -305,40 +291,6 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
     );
   }
   return <HaltedCanvas />;
-}
-
-function RunRail({
-  run,
-  events,
-  exportOpen,
-  onCloseExport,
-}: {
-  run: ReturnType<typeof useRun>;
-  events: LoopEvent[];
-  exportOpen: boolean;
-  onCloseExport: () => void;
-}) {
-  const isLive = run.phase === "loop_running";
-  return (
-    <aside className="run-rail">
-      {exportOpen && run.loop_id && (
-        <div className="run-rail-export-panel">
-          <button
-            type="button"
-            className="run-rail-export-close"
-            onClick={onCloseExport}
-            aria-label="close export panel"
-          >
-            ×
-          </button>
-          <ExportPanel loopId={run.loop_id} />
-        </div>
-      )}
-      <EventTicker events={events} live={isLive} />
-      {run.loop_id && <RubricRail loopId={run.loop_id} events={events} />}
-      {run.loop_id && <ResearchNotesRail events={events} live={isLive} />}
-    </aside>
-  );
 }
 
 function BakeoffDoneCanvas({ run }: { run: ReturnType<typeof useRun> }) {

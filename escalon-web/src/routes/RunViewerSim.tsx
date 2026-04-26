@@ -7,8 +7,6 @@ import AppHeader from "@/components/AppHeader";
 import { MetricsBoard } from "@/components/viewer/MetricsBoard";
 import { PipelineProgress } from "@/components/viewer/PipelineProgress";
 import { LineageTreeLive } from "@/components/viewer/LineageTreeLive";
-import { EventTicker } from "@/components/viewer/EventTicker";
-import { ResearchNotesRail } from "@/components/viewer/ResearchNotesRail";
 import {
   MOCK_EVENT_HISTORY,
   MOCK_EVENT_FUTURE,
@@ -79,10 +77,6 @@ export default function RunViewerSim() {
             />
           </div>
 
-          <aside className="run-rail">
-            <EventTicker events={events} />
-            <ResearchNotesRail events={events} />
-          </aside>
         </div>
       </div>
     </main>
