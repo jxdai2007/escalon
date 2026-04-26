@@ -8,6 +8,7 @@ import {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   buildLoopRequestFromUnified,
   validateUnifiedStep,
+  type UnifiedWizardState,
 } from "./wizard-state.ts";
 import type { BakeoffSource, InferRubricResponse, RubricCriterion } from "../../lib/types";
 
@@ -56,13 +57,14 @@ test("unified: validate step 1 task_list with no tasks fails", () => {
 
 test("unified: validate step 2 with empty rubric fails", () => {
   let s = initialUnifiedWizardState();
+  s = unifiedWizardReducer(s, { type: "SET_GOAL", goal: "optimize" });
   s = unifiedWizardReducer(s, { type: "SET_TASKS", tasks: [{ id: "t1", accepted: true } as any] });
   const v = validateUnifiedStep(s, 2);
   assert.equal(v.ok, false);
 });
 
 test("unified: validate step 3 hard-blocks 0 anchors, soft-warns < 2", () => {
-  const s = initialUnifiedWizardState();
+  const s = unifiedWizardReducer(initialUnifiedWizardState(), { type: "SET_GOAL", goal: "optimize" });
   const v0 = validateUnifiedStep({ ...s, calibration: [] }, 3);
   assert.equal(v0.ok, false);
   const v1 = validateUnifiedStep({ ...s, calibration: [{ input: "i", output: "o", scores: { c: 3 } }] }, 3);
@@ -337,4 +339,57 @@ test("SET_AGENT_SPEC_JSON action updates agent_spec_json", () => {
   const s = initialUnifiedWizardState();
   const next = unifiedWizardReducer(s, { type: "SET_AGENT_SPEC_JSON", value: '{"blocks":[]}' });
   assert.equal(next.agent_spec_json, '{"blocks":[]}');
+});
+
+// ── T2.2: agent spec → compare ──────────────────────────────────────────────
+
+test("buildBakeoffRequestFromUnified with source=agent returns agent_spec source", () => {
+  const SPEC_JSON = JSON.stringify({
+    agent_id: "solo_generic",
+    archetype: "solo",
+    task_description: "write haiku",
+    blocks: [{ id: "b0", name: "gen", prompt: "write", model: "test", max_tokens: 64, temperature: 0.7 }],
+    meta: {},
+  });
+  const s: UnifiedWizardState = {
+    ...initialUnifiedWizardState(),
+    source: "agent",
+    goal: "compare",
+    agent_spec_json: SPEC_JSON,
+    models: ["openai/gpt-4o-mini"],
+  };
+  const req = buildBakeoffRequestFromUnified(s);
+  assert.equal(req.source, "agent_spec");
+  assert.equal((req as { spec_json_content?: string }).spec_json_content, SPEC_JSON);
+  assert.deepStrictEqual(req.models, ["openai/gpt-4o-mini"]);
+});
+
+test("validateUnifiedStep step 2 passes for compare goal without rubric", () => {
+  const s: UnifiedWizardState = {
+    ...initialUnifiedWizardState(),
+    goal: "compare",
+    rubric: { criteria: [] },
+  };
+  const result = validateUnifiedStep(s, 2);
+  assert.equal(result.ok, true);
+});
+
+test("validateUnifiedStep step 3 passes for compare goal without calibration", () => {
+  const s: UnifiedWizardState = {
+    ...initialUnifiedWizardState(),
+    goal: "compare",
+    calibration: [],
+  };
+  const result = validateUnifiedStep(s, 3);
+  assert.equal(result.ok, true);
+});
+
+test("validateUnifiedStep step 4 fails for compare with no models", () => {
+  const s: UnifiedWizardState = {
+    ...initialUnifiedWizardState(),
+    goal: "compare",
+    models: [],
+  };
+  const result = validateUnifiedStep(s, 4);
+  assert.equal(result.ok, false);
 });
