@@ -38,6 +38,19 @@ def init_schema(conn: sqlite3.Connection) -> None:
         ("loops", "calibration_set_json TEXT"),
         ("loops", "paused INTEGER NOT NULL DEFAULT 0"),
         ("loops", "bakeoff_id TEXT"),
+        # Metric atoms (Task 4)
+        ("lineage_nodes", "tokens_in_total INTEGER"),
+        ("lineage_nodes", "tokens_out_total INTEGER"),
+        ("lineage_nodes", "reasoning_tokens_total INTEGER"),
+        ("lineage_nodes", "cost_usd REAL"),
+        ("lineage_nodes", "latency_ms_p50 INTEGER"),
+        ("lineage_nodes", "latency_ms_p95 INTEGER"),
+        ("lineage_nodes", "turns_avg REAL"),
+        ("lineage_nodes", "tool_turns_avg REAL"),
+        ("lineage_nodes", "n_samples INTEGER"),
+        ("lineage_nodes", "score_ci_low REAL"),
+        ("lineage_nodes", "score_ci_high REAL"),
+        ("lineage_nodes", "score_std REAL"),
     ]
     for table, coldef in _add_columns:
         try:
@@ -190,14 +203,32 @@ def insert_lineage_node(
     diff_json: str,
     per_criterion_json: str,
     eval_metadata_json: str = "{}",
+    # Metric atoms
+    tokens_in_total: int | None = None,
+    tokens_out_total: int | None = None,
+    reasoning_tokens_total: int | None = None,
+    cost_usd: float | None = None,
+    latency_ms_p50: int | None = None,
+    latency_ms_p95: int | None = None,
+    turns_avg: float | None = None,
+    tool_turns_avg: float | None = None,
+    n_samples: int | None = None,
+    score_ci_low: float | None = None,
+    score_ci_high: float | None = None,
+    score_std: float | None = None,
 ) -> None:
     """Insert a lineage node record."""
     conn.execute(
         """INSERT INTO lineage_nodes
            (id, loop_id, parent_id, version_json, score, delta_from_parent,
             strategy, target, rationale, source, failure_reason, accepted,
-            layer, diff_json, per_criterion_json, eval_metadata_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            layer, diff_json, per_criterion_json, eval_metadata_json,
+            tokens_in_total, tokens_out_total, reasoning_tokens_total,
+            cost_usd, latency_ms_p50, latency_ms_p95,
+            turns_avg, tool_turns_avg, n_samples,
+            score_ci_low, score_ci_high, score_std)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                   ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             node_id,
             loop_id,
@@ -215,6 +246,18 @@ def insert_lineage_node(
             diff_json,
             per_criterion_json,
             eval_metadata_json,
+            tokens_in_total,
+            tokens_out_total,
+            reasoning_tokens_total,
+            cost_usd,
+            latency_ms_p50,
+            latency_ms_p95,
+            turns_avg,
+            tool_turns_avg,
+            n_samples,
+            score_ci_low,
+            score_ci_high,
+            score_std,
         ),
     )
 
