@@ -307,3 +307,183 @@ export function buildLoopConfigFromWizard(s: WizardState): LoopConfig {
     })),
   };
 }
+
+// ──────────────────────────────────────────────────────────────────────────
+// Unified wizard reducer (new — drives /runs/new)
+// 4 steps × 3 sources × shared rubric/calibration/models payload.
+// ──────────────────────────────────────────────────────────────────────────
+
+import type {
+  BakeoffCreateRequestV2,
+  BakeoffSource,
+  BakeoffTaskInput,
+  RubricCriterion,
+} from "../../lib/types";
+
+export type UnifiedStep = 1 | 2 | 3 | 4;
+
+export interface UnifiedRubric {
+  criteria: RubricCriterion[];
+}
+
+export interface UnifiedCalibrationRow {
+  input: string;
+  output: string;
+  scores: Record<string, number>;
+}
+
+export interface UnifiedWizardState {
+  step: UnifiedStep;
+  source: BakeoffSource;
+  description: string;
+  values_text: string;
+  repo_url: string;
+  repo_path: string;
+  tasks: BakeoffTaskInput[];
+  rubric: UnifiedRubric;
+  calibration: UnifiedCalibrationRow[];
+  models: string[];
+  evaluator: "rubric" | "council";
+  submitting: boolean;
+  submitError: string | null;
+}
+
+export function initialUnifiedWizardState(
+  preset?: { source?: BakeoffSource },
+): UnifiedWizardState {
+  return {
+    step: 1,
+    source: preset?.source ?? "task_list",
+    description: "",
+    values_text: "",
+    repo_url: "",
+    repo_path: "",
+    tasks: [],
+    rubric: { criteria: [] },
+    calibration: [],
+    models: [],
+    evaluator: "rubric",
+    submitting: false,
+    submitError: null,
+  };
+}
+
+export type UnifiedAction =
+  | { type: "GOTO_STEP"; step: UnifiedStep }
+  | { type: "SET_SOURCE"; source: BakeoffSource }
+  | { type: "SET_DESCRIPTION"; description: string }
+  | { type: "SET_VALUES_TEXT"; values_text: string }
+  | { type: "SET_REPO"; repo_url?: string; repo_path?: string }
+  | { type: "SET_TASKS"; tasks: BakeoffTaskInput[] }
+  | { type: "SET_RUBRIC_CRITERIA"; criteria: RubricCriterion[] }
+  | { type: "SET_CALIBRATION"; calibration: UnifiedCalibrationRow[] }
+  | { type: "SET_MODELS"; models: string[] }
+  | { type: "SET_EVALUATOR"; evaluator: "rubric" | "council" }
+  | { type: "SUBMIT_START" }
+  | { type: "SUBMIT_FAILURE"; error: string };
+
+export function unifiedWizardReducer(
+  state: UnifiedWizardState,
+  action: UnifiedAction,
+): UnifiedWizardState {
+  switch (action.type) {
+    case "GOTO_STEP":
+      return { ...state, step: action.step };
+    case "SET_SOURCE":
+      return { ...state, source: action.source };
+    case "SET_DESCRIPTION":
+      return { ...state, description: action.description };
+    case "SET_VALUES_TEXT":
+      return { ...state, values_text: action.values_text };
+    case "SET_REPO":
+      return {
+        ...state,
+        repo_url: action.repo_url ?? state.repo_url,
+        repo_path: action.repo_path ?? state.repo_path,
+      };
+    case "SET_TASKS":
+      return { ...state, tasks: action.tasks };
+    case "SET_RUBRIC_CRITERIA":
+      return { ...state, rubric: { criteria: action.criteria } };
+    case "SET_CALIBRATION":
+      return { ...state, calibration: action.calibration };
+    case "SET_MODELS":
+      return { ...state, models: action.models };
+    case "SET_EVALUATOR":
+      return { ...state, evaluator: action.evaluator };
+    case "SUBMIT_START":
+      return { ...state, submitting: true, submitError: null };
+    case "SUBMIT_FAILURE":
+      return { ...state, submitting: false, submitError: action.error };
+    default:
+      return state;
+  }
+}
+
+export interface UnifiedValidationResult {
+  ok: boolean;
+  reason?: string;
+  warning?: string;
+}
+
+export function validateUnifiedStep(
+  s: UnifiedWizardState,
+  step: UnifiedStep,
+): UnifiedValidationResult {
+  if (step === 1) {
+    if (s.source === "task_list") {
+      const accepted = s.tasks.filter((t) => t.accepted);
+      if (accepted.length === 0) return { ok: false, reason: "add ≥ 1 accepted task" };
+    }
+    if (s.source === "intent" && s.description.trim().length === 0) {
+      return { ok: false, reason: "describe what your agent should do" };
+    }
+    if (s.source === "codebase" && !s.repo_url && !s.repo_path) {
+      return { ok: false, reason: "provide repo_url or repo_path" };
+    }
+  }
+  if (step === 2) {
+    if (s.rubric.criteria.length === 0) {
+      return { ok: false, reason: "rubric needs ≥ 1 criterion" };
+    }
+  }
+  if (step === 3) {
+    if (s.calibration.length === 0) {
+      return { ok: false, reason: "mark anchor scores on ≥ 1 task" };
+    }
+    if (s.calibration.length < 2) {
+      return { ok: true, warning: "≥ 2 anchors recommended for stable judging" };
+    }
+  }
+  if (step === 4) {
+    if (s.models.length === 0) return { ok: false, reason: "select ≥ 1 model" };
+  }
+  return { ok: true };
+}
+
+export function buildBakeoffRequestFromUnified(
+  s: UnifiedWizardState,
+): BakeoffCreateRequestV2 {
+  const base = { models: s.models, evaluator: s.evaluator } as const;
+  if (s.source === "task_list") {
+    return {
+      ...base,
+      source: "task_list",
+      tasks: s.tasks.filter((t) => t.accepted),
+    };
+  }
+  if (s.source === "intent") {
+    return {
+      ...base,
+      source: "intent",
+      description: s.description,
+      values_text: s.values_text || undefined,
+    };
+  }
+  return {
+    ...base,
+    source: "codebase",
+    repo_url: s.repo_url || undefined,
+    repo_path: s.repo_path || undefined,
+  };
+}
