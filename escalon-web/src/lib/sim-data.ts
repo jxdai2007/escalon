@@ -184,3 +184,56 @@ export const MOCK_EVENT_FUTURE: Omit<LoopEvent, "ts">[] = [
   { sequence_id: 35, kind: "variant_accepted", data: { variant_id: "v5", score: 0.74, delta: 0.03 } },
   { sequence_id: 36, kind: "layer_advanced", data: { layer: 4, best_score: 0.74 } },
 ];
+
+// ── Plateau / eval-change scenario for the redesigned loop viewer ─────────────
+
+import type { LineageInput } from "./lineage-layout";
+
+export interface SimMetaPeriods {
+  evaluator: Array<{ from_layer: number; to_layer: number; label: string; kind: "crowd" | "learned" }>;
+  rubric: Array<{ from_layer: number; to_layer: number; version: string; label: string }>;
+  flags: Array<{ layer: number; kind: "plateau" | "regression" | "paused"; label: string }>;
+}
+
+export const MOCK_META_PERIODS: SimMetaPeriods = {
+  evaluator: [
+    { from_layer: 0, to_layer: 3, label: "crowd-avg baseline", kind: "crowd" },
+    { from_layer: 4, to_layer: 999, label: "learned · calibrated to crowd", kind: "learned" },
+  ],
+  rubric: [
+    { from_layer: 0, to_layer: 4, version: "v1", label: "v1 · humaneval (correctness · style · efficiency)" },
+    { from_layer: 5, to_layer: 999, version: "v2", label: "v2 · +calibration · +cost-aware" },
+  ],
+  flags: [
+    { layer: 5, kind: "plateau", label: "plateau" },
+  ],
+};
+
+// Extended lineage nodes — covers L0..L6 with plateau at L5 and run at L6.
+export const MOCK_LINEAGE_EXTENDED: LineageInput[] = [
+  { id: "P0",  layer: 0, score: 0.55, kind: "root" },
+  { id: "U1",  layer: 1, score: 0.62, kind: "spine" },
+  { id: "V8",  layer: 1, score: 0.58, kind: "veto" },
+  { id: "V9",  layer: 1, score: 0.54, kind: "veto" },
+  { id: "U2",  layer: 2, score: 0.67, kind: "spine" },
+  { id: "V2",  layer: 2, score: 0.59, kind: "veto" },
+  { id: "U3",  layer: 3, score: 0.71, kind: "spine" },
+  { id: "V4",  layer: 3, score: 0.65, kind: "veto" },
+  { id: "U4",  layer: 4, score: 0.73, kind: "spine" },
+  { id: "V11", layer: 4, score: 0.70, kind: "veto" },
+  { id: "U5",  layer: 5, score: 0.73, kind: "spine", plateau: true },
+  { id: "V13", layer: 5, score: 0.72, kind: "veto" },
+  { id: "Q1",  layer: 6, score: null, kind: "run" },
+  { id: "V14", layer: 6, score: 0.69, kind: "veto" },
+];
+
+// Strategy + target labels keyed by node id.
+export const MOCK_LINEAGE_LABELS: Record<string, { strategy?: string; target?: string; rationale?: string }> = {
+  "P0": { strategy: "baseline", target: "root agent" },
+  "U1": { strategy: "prompt-rewrite", target: "coder", rationale: "weak prompt + consistent missed rubric criteria" },
+  "U2": { strategy: "self-refine", target: "coder", rationale: "mediocre first drafts; paper evidence strong" },
+  "U3": { strategy: "critic-insert", target: "tester", rationale: "no self-check, high error rate on math edge cases" },
+  "U4": { strategy: "context-compress", target: "planner", rationale: "context bloat degrading multi-step reasoning" },
+  "U5": { strategy: "self-consistency", target: "coder", rationale: "tied previous best; sample variance not reduced" },
+  "Q1": { strategy: "prompt-rewrite", target: "planner" },
+};
