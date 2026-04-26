@@ -114,7 +114,10 @@ export default function RunsNew() {
                 <button
                   type="button"
                   className="btn-ghost"
-                  onClick={() => dispatch({ type: "GOTO_STEP", step: (state.step - 1) as UnifiedStep })}
+                  onClick={() => dispatch({
+                    type: "GOTO_STEP",
+                    step: (state.goal === "compare" && state.step === 4 ? 1 : state.step - 1) as UnifiedStep,
+                  })}
                 >
                   ← back
                 </button>

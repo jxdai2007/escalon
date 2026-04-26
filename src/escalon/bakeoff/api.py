@@ -126,6 +126,9 @@ async def create_bakeoff(req: BakeoffCreateRequest, background_tasks: Background
     if req.source == "agent_spec":
         spec = json.loads(req.spec_json_content)  # already validated
         task_description = spec.get("task_description", "")
+        # Only task_description flows to intent_expander. Blocks/model params are not
+        # used at bakeoff creation time — they are part of the spec the user exports
+        # for loop optimization (T2.1). Compare bakeoff tasks are LLM-proposed.
         bakeoff = Bakeoff(
             id=bakeoff_id, repo_url=None, repo_path=None,
             models=req.models, evaluator=req.evaluator, status="proposing",

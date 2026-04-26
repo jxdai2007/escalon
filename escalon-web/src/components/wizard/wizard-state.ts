@@ -536,6 +536,8 @@ export function validateUnifiedStep(
         const parsed = JSON.parse(s.agent_spec_json);
         if (!Array.isArray(parsed.blocks) || parsed.blocks.length === 0)
           return { ok: false, reason: "spec must have a non-empty blocks array" };
+        if (!parsed.task_description?.trim())
+          return { ok: false, reason: "spec must have a task_description" };
       } catch {
         return { ok: false, reason: "invalid JSON — check your spec" };
       }
