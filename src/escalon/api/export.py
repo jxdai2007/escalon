@@ -3,6 +3,7 @@
 Exposes:
   GET /api/loops/{loop_id}/spec.json        — raw AgentSpec dict
   GET /api/loops/{loop_id}/export.py        — single-file Python export
+  GET /api/loops/{loop_id}/export.mcp.json  — MCP server config for npx @escalon/agent
 """
 from __future__ import annotations
 
@@ -86,3 +87,28 @@ def export_python(loop_id: str) -> PlainTextResponse:
         media_type="text/x-python",
         headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
+
+
+@router.get("/{loop_id}/export.mcp.json")
+def export_mcp_config(loop_id: str) -> JSONResponse:
+    """Return a Claude Desktop / MCP-compatible server config snippet.
+
+    The caller saves the AgentSpec JSON separately (via spec.json), then
+    references it as the first argument to `escalon-agent`.
+    """
+    spec = _load_spec_dict(loop_id)
+    agent_id = spec.get("agent_id", loop_id)
+    config = {
+        "mcpServers": {
+            agent_id: {
+                "command": "npx",
+                "args": ["-y", "@escalon/agent", f"{agent_id}.json"],
+                "env": {
+                    "ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY}",
+                    "OPENAI_API_KEY": "${OPENAI_API_KEY}",
+                    "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
+                },
+            }
+        }
+    }
+    return JSONResponse(content=config)

@@ -9,6 +9,7 @@ import { RubricRail } from "@/components/viewer/RubricRail";
 import { ResearchNotesRail } from "@/components/viewer/ResearchNotesRail";
 import { NodeDetailPanel } from "@/components/NodeDetailPanel";
 import { MetricsBanner } from "@/components/viewer/MetricsBanner";
+import { ExportPanel } from "@/components/ExportPanel";
 import { useRun } from "@/lib/run-entity";
 import { api } from "@/lib/api";
 import type { LoopEvent } from "@/lib/types";
@@ -103,6 +104,7 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
     return (
       <div className="loop-done">
         <MetricsBanner loopId={run.loop_id} />
+        <ExportPanel loopId={run.loop_id} />
         <LineageTree
           loopId={run.loop_id}
           currentNodeId={selected}

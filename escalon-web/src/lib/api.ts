@@ -240,4 +240,15 @@ export const api = {
   listLoopsByBakeoff(bakeoffId: string) {
     return http<{ loops: LoopListEntry[] }>("GET", `/api/loops?bakeoff_id=${encodeURIComponent(bakeoffId)}`);
   },
+
+  // ── export ─────────────────────────────────────────────
+  exportPythonUrl(loopId: string) {
+    return `/api/loops/${loopId}/export.py`;
+  },
+  exportSpecUrl(loopId: string) {
+    return `/api/loops/${loopId}/spec.json`;
+  },
+  fetchExportMcpConfig(loopId: string) {
+    return http<Record<string, unknown>>("GET", `/api/loops/${loopId}/export.mcp.json`);
+  },
 };
