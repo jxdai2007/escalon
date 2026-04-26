@@ -25,7 +25,6 @@ export function derivePhase(
   if (bakeoff.status === "halted" || bakeoff.status === "error") return "halted";
 
   if (loop) {
-    if (loop.status === "halted" || loop.status === "error") return "halted";
     if (loop.status === "running" || loop.status === "plateau") return "loop_running";
     return "loop_done";
   }
