@@ -34,6 +34,9 @@ EVENT_KINDS: frozenset[str] = frozenset({
     "discovery_finding",
     "discovery_completed",
     "strategy_proposed",
+    # Agentic selector (Task 5)
+    "selector_thought",
+    "step_budget_exceeded",
 })
 
 
