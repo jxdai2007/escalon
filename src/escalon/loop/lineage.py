@@ -28,6 +28,22 @@ class LineageNode(BaseModel):
     per_criterion_scores: dict = Field(default_factory=dict)
     eval_metadata: dict = Field(default_factory=dict)
     ts: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    # Metric atoms — persisted to lineage_nodes table (Task 6)
+    tokens_in_total: int | None = None
+    tokens_out_total: int | None = None
+    reasoning_tokens_total: int | None = None
+    cost_usd: float | None = None
+    latency_ms_p50: int | None = None
+    latency_ms_p95: int | None = None
+    turns_avg: float | None = None
+    tool_turns_avg: float | None = None
+    n_samples: int | None = None
+    score_ci_low: float | None = None
+    score_ci_high: float | None = None
+    score_std: float | None = None
+    # Ephemeral — excluded from JSON serialisation (Task 7)
+    _traces: list = PrivateAttr(default_factory=list)
+    _per_sample_scores: list = PrivateAttr(default_factory=list)
 
     model_config = {"arbitrary_types_allowed": True}
 
