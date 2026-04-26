@@ -143,6 +143,9 @@ export const api = {
   resume(loopId: string) {
     return http<{ ok: true }>("POST", `/api/loops/${loopId}/resume`);
   },
+  getLoop(loopId: string) {
+    return http<LoopListEntry>("GET", `/api/loops/${loopId}`);
+  },
   halt(loopId: string) {
     return http<{ ok: true }>("POST", `/api/loops/${loopId}/halt`);
   },

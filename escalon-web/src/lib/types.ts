@@ -25,6 +25,7 @@ export interface LoopListEntry {
   score_by_layer: number[];
   cost_usd?: number;
   tokens_total?: number;
+  bakeoff_id?: string | null;
 }
 
 export type NodeSource = "auto" | "user" | "root";
