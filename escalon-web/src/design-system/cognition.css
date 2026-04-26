@@ -4775,3 +4775,42 @@ h2 {
 .lvr-stage > g.l6 { animation-delay: 360ms; }
 .lvr-stage > g.l7 { animation-delay: 420ms; }
 .lvr-stage > g.l8 { animation-delay: 480ms; }
+
+/* ── Home best-delta counter (next to title) ─────────────── */
+.home-best-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 14px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-mint);
+  vertical-align: middle;
+  font-weight: 500;
+}
+.home-best-delta svg {
+  flex: 0 0 auto;
+}
+
+/* ── Run-rail export slide-in panel ──────────────────────── */
+.run-rail-export-panel {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 16px 18px 12px;
+  margin-bottom: 14px;
+}
+.run-rail-export-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.run-rail-export-close:hover { color: var(--color-text-primary); }
