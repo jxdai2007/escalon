@@ -291,10 +291,10 @@ export interface RubricCriterion {
 }
 
 export interface InferRubricRequest {
-  source: BakeoffSource;
+  source: "describe" | "task_list" | "codebase";
   description?: string;
   values_text?: string;
-  tasks?: { input: string; ideal_output: string }[];
+  tasks?: { input: string; ideal_output: string | null }[];
   repo_url?: string;
   repo_path?: string;
 }
@@ -388,7 +388,7 @@ export interface AnchorUsage {
 
 // ── Phase 12 bake-off entry types ─────────────────────────────────
 
-export type BakeoffSource = "codebase" | "task_list" | "intent" | "repo" | "agent";
+export type BakeoffSource = "codebase" | "task_list" | "intent" | "repo" | "agent" | "agent_spec";
 
 export interface BakeoffTaskInput {
   id: string;
@@ -415,6 +415,8 @@ export interface BakeoffCreateRequestV2 {
   // intent
   description?: string;
   values_text?: string;
+  // agent_spec
+  spec_json_content?: string;
 }
 
 export interface ExpandTasksRequest {
