@@ -17,6 +17,11 @@ function RedirectBakeoffToRun() {
   return <Navigate to={`/runs/${bakeoffId ?? ""}`} replace />;
 }
 
+function RedirectLoopToRun() {
+  const { id } = useParams();
+  return <Navigate to={`/runs/${id ?? ""}`} replace />;
+}
+
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -50,7 +55,7 @@ export default function App() {
         {/* legacy → new IA redirects */}
         <Route path="/loops" element={<Navigate to="/runs" replace />} />
         <Route path="/loops/new" element={<Navigate to="/runs/new" replace />} />
-        <Route path="/loops/:id" element={<Navigate to="/runs/past" replace />} />
+        <Route path="/loops/:id" element={<RedirectLoopToRun />} />
         <Route path="/about" element={<Navigate to="/" replace />} />
         <Route path="/start" element={<Navigate to="/runs/new" replace />} />
         <Route path="/strategies" element={<Navigate to="/runs" replace />} />
