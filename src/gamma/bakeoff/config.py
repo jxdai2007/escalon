@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any, Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from gamma.api.models import Rubric
 
@@ -50,9 +50,51 @@ class Bakeoff(BaseModel):
     error: str | None = None
 
 
+BakeoffSource = Literal["codebase", "task_list", "intent"]
+
+
 class BakeoffCreateRequest(BaseModel):
+    """Body for POST /api/bakeoffs.
+
+    Three source modes (spec §4.12):
+      - "codebase": repo_url XOR repo_path required; tasks proposed by LLM
+        from repo files (existing flow).
+      - "task_list": user supplies `tasks` directly; bake-off lands at
+        status="ready" synchronously.
+      - "intent": user supplies `description` (+ optional values_text); LLM
+        expands to tasks in a background task; status flips ready when done.
+
+    `source` defaults to "codebase" if omitted AND repo_url/repo_path is set
+    (back-compat for the legacy /bakeoff/new wizard). Otherwise required.
+    """
+
+    source: BakeoffSource | None = None
     repo_url: str | None = None
     repo_path: str | None = None
+    tasks: list[BakeoffTask] | None = None
+    description: str | None = None
+    values_text: str | None = None
     models: list[str]
     evaluator: str | dict = "rubric"
     max_tasks: int = 30
+
+    @model_validator(mode="after")
+    def _validate_source_fields(self) -> "BakeoffCreateRequest":
+        # Back-compat: source omitted + repo present => default to codebase.
+        if self.source is None:
+            if self.repo_url or self.repo_path:
+                self.source = "codebase"
+            else:
+                raise ValueError(
+                    "source is required when no repo_url/repo_path is given"
+                )
+        if self.source == "codebase":
+            if not (self.repo_url or self.repo_path):
+                raise ValueError("source=codebase requires repo_url or repo_path")
+        elif self.source == "task_list":
+            if not self.tasks:
+                raise ValueError("source=task_list requires tasks (non-empty list)")
+        elif self.source == "intent":
+            if not self.description:
+                raise ValueError("source=intent requires description")
+        return self
