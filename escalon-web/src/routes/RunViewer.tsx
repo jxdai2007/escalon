@@ -3,11 +3,9 @@ import { useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
 import { Matrix } from "@/components/viewer/Matrix";
-import { LineageTree } from "@/components/viewer/LineageTree";
 import { RubricRail } from "@/components/viewer/RubricRail";
 import { ResearchNotesRail } from "@/components/viewer/ResearchNotesRail";
 import { NodeDetailPanel } from "@/components/NodeDetailPanel";
-import { MetricsBanner } from "@/components/viewer/MetricsBanner";
 import { MetricsBoard } from "@/components/viewer/MetricsBoard";
 import { PipelineProgress } from "@/components/viewer/PipelineProgress";
 import { LineageTreeLive } from "@/components/viewer/LineageTreeLive";
@@ -133,8 +131,8 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
   const lineageTree = useQuery({
     queryKey: ["loop", run.loop_id, "tree"],
     queryFn: () => api.getTree(run.loop_id!),
-    enabled: !!run.loop_id && run.phase === "loop_running",
-    refetchInterval: 5_000,
+    enabled: !!run.loop_id && (run.phase === "loop_running" || run.phase === "loop_done"),
+    refetchInterval: run.phase === "loop_running" ? 5_000 : false,
   });
 
   if (run.phase === "bakeoff_running") {
@@ -170,12 +168,18 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
     if (!run.loop_id) return <p className="muted">loop not present</p>;
     return (
       <div className="loop-done">
-        <MetricsBanner loopId={run.loop_id} />
-        <ExportPanel loopId={run.loop_id} />
-        <LineageTree
+        <MetricsBoard
           loopId={run.loop_id}
-          currentNodeId={selected}
-          onNodeClick={setSelected}
+          baselineScore={run.loop?.baseline_score}
+          costCap={20}
+          sparkline={run.loop?.score_by_layer ?? []}
+        />
+        <ExportPanel loopId={run.loop_id} />
+        <LineageTreeLive
+          nodes={lineageInputsFromTree(lineageTree.data)}
+          meta={metaPeriodsFromEvents(events)}
+          labels={lineageLabelsFromTree(lineageTree.data)}
+          initialSelected={selected}
         />
         {selected && nodeDetailQ.data && (
           <NodeDetailPanel node={nodeDetailQ.data} loopId={run.loop_id} />
