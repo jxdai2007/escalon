@@ -647,6 +647,76 @@ async def list_loops(
         conn.close()
 
 
+@router.get("/{loop_id}")
+async def get_loop(loop_id: str) -> dict:
+    """Single loop record by id, shaped like a list entry (includes bakeoff_id).
+
+    Used by the frontend useRun() fallback when the URL param is a loop id
+    rather than a bakeoff id. Idempotent. 404 if loop not found.
+    """
+    conn = _conn()
+    try:
+        lr = conn.execute(
+            "SELECT id, agent_id, mode, started_at, halt_reason, halted_at, "
+            "name, agent_spec_json, bakeoff_id "
+            "FROM loops WHERE id = ?",
+            (loop_id,),
+        ).fetchone()
+        if lr is None:
+            raise HTTPException(status_code=404, detail="loop_not_found")
+
+        nodes = conn.execute(
+            "SELECT id, score, delta_from_parent, accepted, layer, parent_id "
+            "FROM lineage_nodes WHERE loop_id=? ORDER BY ts ASC",
+            (loop_id,),
+        ).fetchall()
+
+        if nodes:
+            baseline = nodes[0]["score"]
+            accepted_nodes = [n for n in nodes if n["accepted"]]
+            best = accepted_nodes[-1]["score"] if accepted_nodes else baseline
+            delta = best - baseline
+            score_by_layer = [n["score"] for n in accepted_nodes]
+            layers = accepted_nodes[-1]["layer"] if accepted_nodes else 0
+            iters = sum(1 for n in nodes if n["parent_id"] is not None)
+        else:
+            baseline = 0.0
+            best = 0.0
+            delta = 0.0
+            score_by_layer = []
+            layers = 0
+            iters = 0
+
+        if lr["halt_reason"] is None:
+            status_val = "running"
+        elif lr["halt_reason"] == "plateau":
+            status_val = "plateau"
+        else:
+            status_val = "halted"
+
+        started_iso = lr["started_at"]
+        if started_iso and "T" not in started_iso:
+            started_iso = started_iso.replace(" ", "T") + "Z"
+
+        return {
+            "id": lr["id"],
+            "name": lr["name"],
+            "agent_archetype": _archetype_for(lr),
+            "status": status_val,
+            "baseline_score": baseline,
+            "best_score": best,
+            "delta": delta,
+            "layers": layers,
+            "iters": iters,
+            "started_at": started_iso,
+            "halt_reason": lr["halt_reason"],
+            "score_by_layer": score_by_layer,
+            "bakeoff_id": lr["bakeoff_id"],
+        }
+    finally:
+        conn.close()
+
+
 @router.get("/{loop_id}/nodes/{node_id}")
 async def get_node(loop_id: str, node_id: str) -> dict:
     conn = _conn()
