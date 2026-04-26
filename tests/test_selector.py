@@ -19,7 +19,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gamma.api.models import (
+from escalon.api.models import (
     ArchProfile,
     BlockBlame,
     Diagnosis,
@@ -27,7 +27,7 @@ from gamma.api.models import (
     Rubric,
     RubricCriterion,
 )
-from gamma.introspect.selector import select_strategies
+from escalon.introspect.selector import select_strategies
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -153,7 +153,7 @@ async def test_malformed_json_triggers_fallback():
     # Fallback must return non-empty picks
     assert len(result.picks) > 0
     # All returned strategies must be real registered names
-    from gamma.strategies import all_names
+    from escalon.strategies import all_names
     registered = set(all_names())
     for pick in result.picks:
         assert pick.strategy in registered

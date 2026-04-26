@@ -1,4 +1,4 @@
-from gamma.bakeoff.config import (
+from escalon.bakeoff.config import (
     Bakeoff,
     BakeoffTask,
     BakeoffResult,

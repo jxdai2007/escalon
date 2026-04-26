@@ -6,9 +6,9 @@ import asyncio
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.strategies import base as strategy_base
-from gamma.strategies.self_consistency import apply
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.strategies import base as strategy_base
+from escalon.strategies.self_consistency import apply
 
 # ---------------------------------------------------------------------------
 # Helpers

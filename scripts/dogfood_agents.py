@@ -17,10 +17,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 # Trigger runner registration:
-import gamma.agents.humor_captioner as _humor_mod  # noqa: F401
-import gamma.agents.multi_agent_coder as _coder_mod  # noqa: F401
-import gamma.agents.react_rag as _rag_mod  # noqa: F401
-from gamma.agents.base import AgentSpec, Trace, get_runner
+import escalon.agents.humor_captioner as _humor_mod  # noqa: F401
+import escalon.agents.multi_agent_coder as _coder_mod  # noqa: F401
+import escalon.agents.react_rag as _rag_mod  # noqa: F401
+from escalon.agents.base import AgentSpec, Trace, get_runner
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 

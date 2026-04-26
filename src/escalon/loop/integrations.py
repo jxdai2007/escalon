@@ -1,4 +1,4 @@
-"""Adapters from gamma.eval + gamma.introspect to the loop engine's pluggable fns.
+"""Adapters from escalon.eval + escalon.introspect to the loop engine's pluggable fns.
 
 Each `make_*` builder returns an async callable with the engine's expected signature,
 closing over the real dependencies. This is the seam between Layer 2 (loop) and Layer 1.
@@ -48,7 +48,7 @@ def make_diagnose_fn(
     num_blocks: int = 1,
     fail_threshold: float | None = None,
 ) -> Callable[[AgentVersion, list[Trace]], Awaitable[Diagnosis]]:
-    """Adapt gamma.eval.diagnose.run_diagnosis to the engine's DiagnoseFn contract.
+    """Adapt escalon.eval.diagnose.run_diagnosis to the engine's DiagnoseFn contract.
 
     Closure captures the args run_diagnosis requires that the engine does not supply
     per-call: task_description, rubric_criteria, epsilon, num_blocks.
@@ -112,7 +112,7 @@ def make_meta_select_fn(
     task_properties: set[str] | None = None,
     max_picks: int = 3,
 ) -> Callable[..., Awaitable[StrategyPick | None]]:
-    """Adapt gamma.introspect.selector.select_strategies to the engine's MetaSelectFn.
+    """Adapt escalon.introspect.selector.select_strategies to the engine's MetaSelectFn.
 
     Engine calls: meta_select_fn(arch=, diagnosis=, rubric=, library=, local_history=, ...)
     select_strategies takes: (arch, diagnosis, rubric, task_properties, *, client, max_picks)

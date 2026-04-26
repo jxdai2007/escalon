@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import AsyncMock
-from gamma.bakeoff.runner import OpenRouterExecutor
-from gamma.eval.openrouter_client import ChatResult
+from escalon.bakeoff.runner import OpenRouterExecutor
+from escalon.eval.openrouter_client import ChatResult
 
 
 @pytest.mark.asyncio

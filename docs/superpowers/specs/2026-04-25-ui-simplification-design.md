@@ -3,7 +3,7 @@
 **Date**: 2026-04-25
 **Owner**: jxdai
 **Status**: design approved · ready for implementation plan
-**Scope**: single PR-sized refactor of `gamma-web` IA + components to match the bake-off → loop two-stage backend that landed through T1.4
+**Scope**: single PR-sized refactor of `escalon-web` IA + components to match the bake-off → loop two-stage backend that landed through T1.4
 
 ---
 
@@ -110,7 +110,7 @@ Step 1 source pre-selection via `?source=codebase|task_list|intent` query param 
 
 ## 6. Components
 
-### 6.1 Routes (`gamma-web/src/routes/`)
+### 6.1 Routes (`escalon-web/src/routes/`)
 
 | File | Action |
 |---|---|
@@ -127,7 +127,7 @@ Step 1 source pre-selection via `?source=codebase|task_list|intent` query param 
 | `BakeoffViewer.tsx` | **cut** |
 | `Start.tsx` | **cut** |
 
-### 6.2 Wizard (`gamma-web/src/components/wizard/`)
+### 6.2 Wizard (`escalon-web/src/components/wizard/`)
 
 14 step files → 4 step files + 4 sub-components.
 
@@ -140,11 +140,11 @@ Step 1 source pre-selection via `?source=codebase|task_list|intent` query param 
 
 Cut: `BakeoffWizard.tsx`. State: `wizard-state-compare.ts` merges into `wizard-state.ts` (single reducer).
 
-### 6.3 Viewer (`gamma-web/src/components/viewer/`)
+### 6.3 Viewer (`escalon-web/src/components/viewer/`)
 
 All keep, no rename — `RubricRail`, `ResearchNotesRail`, `PlateauModal`, `RubricDiff`, `CalibrationAnchorPopover`.
 
-### 6.4 Bake-off (`gamma-web/src/components/bakeoff/`)
+### 6.4 Bake-off (`escalon-web/src/components/bakeoff/`)
 
 | File | Action |
 |---|---|
@@ -169,7 +169,7 @@ Result: `components/bakeoff/` directory removed.
 
 ### 6.6 New module
 
-`gamma-web/src/lib/runs-phase.ts` — derives current viewer phase from `bakeoff.status` + `loop.status` (and `loop_id` presence). Pure function. Tested in §9.
+`escalon-web/src/lib/runs-phase.ts` — derives current viewer phase from `bakeoff.status` + `loop.status` (and `loop_id` presence). Pure function. Tested in §9.
 
 ```ts
 type Phase = "bakeoff_running" | "bakeoff_done" | "loop_running" | "loop_done" | "halted";
@@ -302,7 +302,7 @@ Each step ships independently. Steps 1-7 are additive (no removals). Step 8 star
 
 To verify before or during implementation. If any fail, add the small backend change in this scope.
 
-1. **`POST /api/loops` accepts `bakeoff_id` field** and copies rubric/tasks from the bake-off, sets `executor_model` from request. Likely already true given recent unification commits — verify in `src/gamma/api/loops.py:164`. If missing, add field + copy logic (~20 LoC).
+1. **`POST /api/loops` accepts `bakeoff_id` field** and copies rubric/tasks from the bake-off, sets `executor_model` from request. Likely already true given recent unification commits — verify in `src/escalon/api/loops.py:164`. If missing, add field + copy logic (~20 LoC).
 2. **`GET /api/loops?bakeoff_id=...` filter exists** so the viewer can find the linked loop after phase 2 starts. If missing, add query parameter (~5 LoC).
 3. **Cost estimate endpoint coverage**: confirm `POST /api/loops/estimate-cost` works for bake-off shape (N models × M tasks), or whether a `POST /api/bakeoffs/estimate-cost` is needed. If needed, add (~10 LoC).
 4. **Bake-off SSE events** — `runner.py` has an `on_progress` callback hook but no SSE wiring exposed. Polling (2s) is the fallback. Adding bake-off SSE (`GET /api/bakeoffs/:bid/events`) is optional polish — not blocking.

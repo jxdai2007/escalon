@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.13, FastAPI, sqlite3 stdlib, Pydantic v2, OpenRouterClient (Sonnet for intent expansion), `pytest-asyncio` (already configured `asyncio_mode = "auto"`), `httpx`/`respx` (already in deps). React 18, TypeScript 5, react-router-dom 6, `@tanstack/react-query` 5.
 
-**Spec reference:** `docs/superpowers/specs/2026-04-25-gamma-v2-redesign.md` §1 (input × goal grid: T1.2 / T1.3 / T1.4), §4.1 (per-branch wizard descriptions for compare cells), §4.12 (`POST /api/bakeoffs` source discriminator), §5 Example B (T1.4 walkthrough).
+**Spec reference:** `docs/superpowers/specs/2026-04-25-escalon-v2-redesign.md` §1 (input × goal grid: T1.2 / T1.3 / T1.4), §4.1 (per-branch wizard descriptions for compare cells), §4.12 (`POST /api/bakeoffs` source discriminator), §5 Example B (T1.4 walkthrough).
 
 ---
 
@@ -19,7 +19,7 @@
 - Backend `BakeoffCreateRequest` schema gains `source: "codebase" | "task_list" | "intent"` (back-compat: defaults to `"codebase"` when `repo_url`/`repo_path` is set without `source`).
 - Backend `source="task_list"` path: pass-through user-supplied tasks; status flips to `"ready"` synchronously (no LLM round-trip).
 - Backend `source="intent"` path: background LLM expansion; status flips to `"ready"` when expander returns.
-- Backend new module `src/gamma/bakeoff/intent_expander.py` — single Sonnet `chat()` call returning a structured `{rubric, tasks}` payload.
+- Backend new module `src/escalon/bakeoff/intent_expander.py` — single Sonnet `chat()` call returning a structured `{rubric, tasks}` payload.
 - Backend new endpoint `POST /api/intake/expand-tasks` — transient (does not persist a bake-off) task expansion used by the T1.2 wizard preview step.
 - Backend regression: existing `source="codebase"` flow keeps working unchanged.
 - Frontend `Step0Picker` unlocks T1.2 / T1.3 / T1.4 cells.
@@ -40,12 +40,12 @@
 
 **Test strategy:**
 
-- **Backend TDD per task:** new tests under `tests/bakeoff/` and `tests/api/`. Existing fixture in `tests/bakeoff/conftest.py` (autouse, resets storage singleton + sets `OPENROUTER_API_KEY` placeholder) is reused — DO NOT duplicate. New tests use `TestClient(app)` from `gamma.api.main`.
+- **Backend TDD per task:** new tests under `tests/bakeoff/` and `tests/api/`. Existing fixture in `tests/bakeoff/conftest.py` (autouse, resets storage singleton + sets `OPENROUTER_API_KEY` placeholder) is reused — DO NOT duplicate. New tests use `TestClient(app)` from `escalon.api.main`.
 - **Backend regression:** after each task, `uv run pytest tests -q` must keep ≥ baseline pass count (474 + new tests).
 - **Frontend gates:** `npm run typecheck && npm run build` after each task. Pure-fn tests for parsers/validators co-located as `*.spec.ts` run via `node --import tsx --test path`. No vitest in this plan (matching P10/P11 convention).
 - **Manual smoke (Phase 6):** `curl` for each of the three source paths + browser walk through `/start` → all three cells → matrix populates.
 
-**Branch model:** all P12 work lands on a fresh worktree branch `gamma-v2-p12-bakeoff-entry` cut from `master`. Plan is purely additive — existing tests continue to pass.
+**Branch model:** all P12 work lands on a fresh worktree branch `escalon-v2-p12-bakeoff-entry` cut from `master`. Plan is purely additive — existing tests continue to pass.
 
 ---
 
@@ -55,7 +55,7 @@
 
 | Path | Lines (approx) | Responsibility |
 |---|---|---|
-| `src/gamma/bakeoff/intent_expander.py` | 130 | `expand_intent_to_tasks(description, values_text?, n=8, client?, model?) -> list[BakeoffTask]` — single Sonnet `chat()` call producing structured `{rubric, tasks}`; falls back to a single placeholder task on parse failure. |
+| `src/escalon/bakeoff/intent_expander.py` | 130 | `expand_intent_to_tasks(description, values_text?, n=8, client?, model?) -> list[BakeoffTask]` — single Sonnet `chat()` call producing structured `{rubric, tasks}`; falls back to a single placeholder task on parse failure. |
 | `tests/bakeoff/test_api_source_discriminator.py` | 240 | TDD for the 3-source POST route + Pydantic validators (model_validator). |
 | `tests/bakeoff/test_intent_expander.py` | 90 | Unit test for `expand_intent_to_tasks` with mocked `OpenRouterClient.chat`. |
 | `tests/api/test_intake_expand_tasks.py` | 70 | TDD for `POST /api/intake/expand-tasks`. |
@@ -64,39 +64,39 @@
 
 | Path | Why |
 |---|---|
-| `src/gamma/bakeoff/config.py` | Extend `BakeoffCreateRequest` with `source` literal + `tasks` (for task_list) + `description`/`values_text` (for intent); add `model_validator` enforcing source-specific field requirements. Add `BakeoffSource` Literal type alias. |
-| `src/gamma/bakeoff/api.py` | `create_bakeoff` route fans out by `req.source`. Add new `_expand_intent_in_background` helper (mirrors existing `_propose_in_background`). Import `expand_intent_to_tasks`. |
-| `src/gamma/api/intake.py` | Add `POST /api/intake/expand-tasks` endpoint (calls `expand_intent_to_tasks` from bakeoff module; no persistence). |
+| `src/escalon/bakeoff/config.py` | Extend `BakeoffCreateRequest` with `source` literal + `tasks` (for task_list) + `description`/`values_text` (for intent); add `model_validator` enforcing source-specific field requirements. Add `BakeoffSource` Literal type alias. |
+| `src/escalon/bakeoff/api.py` | `create_bakeoff` route fans out by `req.source`. Add new `_expand_intent_in_background` helper (mirrors existing `_propose_in_background`). Import `expand_intent_to_tasks`. |
+| `src/escalon/api/intake.py` | Add `POST /api/intake/expand-tasks` endpoint (calls `expand_intent_to_tasks` from bakeoff module; no persistence). |
 
 ### New frontend files
 
 | Path | Lines (approx) | Responsibility |
 |---|---|---|
-| `gamma-web/src/components/wizard/ModelPicker.tsx` | 130 | Reusable multi-select for OpenRouter models with cost-tier badges (cheap / mid / pricey). |
-| `gamma-web/src/components/wizard/TaskListInput.tsx` | 90 | Render the textarea + counter + warnings. Imports `parseTaskBlob` from sibling parser file. |
-| `gamma-web/src/components/wizard/TaskListInput.parser.ts` | 35 | Pure helper `parseTaskBlob(text) -> BakeoffTaskInput[]` (paste-blob → tasks with auto IDs + default rubric). |
-| `gamma-web/src/components/wizard/TaskListInput.spec.ts` | 60 | Tests for `parseTaskBlob`. |
-| `gamma-web/src/components/wizard/Step1IntentCompare.tsx` | 90 | (intent, compare) step 1 — describe + values textareas. |
-| `gamma-web/src/components/wizard/Step2IntentTasks.tsx` | 180 | (intent, compare) step 2 — fires `api.expandTasks` on mount, renders proposed tasks, lets user toggle accepted. |
-| `gamma-web/src/components/wizard/Step1TaskList.tsx` | 70 | (task_list, compare) step 1 — wraps `TaskListInput` with footer. |
-| `gamma-web/src/components/wizard/StepCompareModelsConfirm.tsx` | 130 | Final step shared by T1.2 + T1.4 — `ModelPicker` + evaluator radio + cost estimate + submit. |
-| `gamma-web/src/components/wizard/wizard-state-compare.ts` | 220 | Pure reducer + validators + `buildBakeoffRequestForTaskList(state)` payload builder. |
-| `gamma-web/src/components/wizard/wizard-state-compare.spec.ts` | 130 | Tests for reducer transitions, validators, payload shaping. |
+| `escalon-web/src/components/wizard/ModelPicker.tsx` | 130 | Reusable multi-select for OpenRouter models with cost-tier badges (cheap / mid / pricey). |
+| `escalon-web/src/components/wizard/TaskListInput.tsx` | 90 | Render the textarea + counter + warnings. Imports `parseTaskBlob` from sibling parser file. |
+| `escalon-web/src/components/wizard/TaskListInput.parser.ts` | 35 | Pure helper `parseTaskBlob(text) -> BakeoffTaskInput[]` (paste-blob → tasks with auto IDs + default rubric). |
+| `escalon-web/src/components/wizard/TaskListInput.spec.ts` | 60 | Tests for `parseTaskBlob`. |
+| `escalon-web/src/components/wizard/Step1IntentCompare.tsx` | 90 | (intent, compare) step 1 — describe + values textareas. |
+| `escalon-web/src/components/wizard/Step2IntentTasks.tsx` | 180 | (intent, compare) step 2 — fires `api.expandTasks` on mount, renders proposed tasks, lets user toggle accepted. |
+| `escalon-web/src/components/wizard/Step1TaskList.tsx` | 70 | (task_list, compare) step 1 — wraps `TaskListInput` with footer. |
+| `escalon-web/src/components/wizard/StepCompareModelsConfirm.tsx` | 130 | Final step shared by T1.2 + T1.4 — `ModelPicker` + evaluator radio + cost estimate + submit. |
+| `escalon-web/src/components/wizard/wizard-state-compare.ts` | 220 | Pure reducer + validators + `buildBakeoffRequestForTaskList(state)` payload builder. |
+| `escalon-web/src/components/wizard/wizard-state-compare.spec.ts` | 130 | Tests for reducer transitions, validators, payload shaping. |
 
 ### Modified frontend files
 
 | Path | Why |
 |---|---|
-| `gamma-web/src/lib/types.ts` | Append `BakeoffSource`, `BakeoffCreateRequestV2`, `BakeoffTaskInput`, `ExpandTasksRequest`, `ExpandTasksResponse` types. |
-| `gamma-web/src/lib/bakeoff.ts` | Update `createBakeoff` signature to `BakeoffCreateRequestV2`. Add `runBakeoff(id)` and `expandTasks(req)` helpers. |
-| `gamma-web/src/components/bakeoff/BakeoffWizard.tsx` | One-line back-compat: send `source: "codebase"` in the existing `createBakeoff` call. |
-| `gamma-web/src/components/wizard/Step0Picker.tsx` | Set `enabled: true` on T1.2/T1.3/T1.4 cells; remove their `badge: "P12"` markers. |
-| `gamma-web/src/routes/Start.tsx` | Add second reducer (`compareReducer`) alongside existing `wizardReducer`. Route step-0 picks into correct flow. T1.3 redirects to `/bakeoff/new`. T1.2 / T1.4 render their step components inline. |
-| `gamma-web/src/design-system/cognition.css` | Append CSS rules for `.model-picker*`, `.task-review-row` (only if absent), already-existing `.btn-*` reused. |
+| `escalon-web/src/lib/types.ts` | Append `BakeoffSource`, `BakeoffCreateRequestV2`, `BakeoffTaskInput`, `ExpandTasksRequest`, `ExpandTasksResponse` types. |
+| `escalon-web/src/lib/bakeoff.ts` | Update `createBakeoff` signature to `BakeoffCreateRequestV2`. Add `runBakeoff(id)` and `expandTasks(req)` helpers. |
+| `escalon-web/src/components/bakeoff/BakeoffWizard.tsx` | One-line back-compat: send `source: "codebase"` in the existing `createBakeoff` call. |
+| `escalon-web/src/components/wizard/Step0Picker.tsx` | Set `enabled: true` on T1.2/T1.3/T1.4 cells; remove their `badge: "P12"` markers. |
+| `escalon-web/src/routes/Start.tsx` | Add second reducer (`compareReducer`) alongside existing `wizardReducer`. Route step-0 picks into correct flow. T1.3 redirects to `/bakeoff/new`. T1.2 / T1.4 render their step components inline. |
+| `escalon-web/src/design-system/cognition.css` | Append CSS rules for `.model-picker*`, `.task-review-row` (only if absent), already-existing `.btn-*` reused. |
 
 ### Untouched
 
-`BakeoffViewer.tsx`, `BakeoffMatrix.tsx`, `BakeoffCellDetail.tsx`, `TaskReviewList.tsx`, all loop routes, all P10 wizard step components (`Step1Describe`, `Step2Examples`, `Step3Calibrate`, `Step4Confirm`), `wizard-state.ts` (the optimize reducer is left alone). `src/gamma/bakeoff/{explorer.py, proposer.py, runner.py, storage.py}` are untouched.
+`BakeoffViewer.tsx`, `BakeoffMatrix.tsx`, `BakeoffCellDetail.tsx`, `TaskReviewList.tsx`, all loop routes, all P10 wizard step components (`Step1Describe`, `Step2Examples`, `Step3Calibrate`, `Step4Confirm`), `wizard-state.ts` (the optimize reducer is left alone). `src/escalon/bakeoff/{explorer.py, proposer.py, runner.py, storage.py}` are untouched.
 
 ---
 
@@ -117,44 +117,44 @@ Backend tasks 1→2→3→4 are sequential because they touch overlapping files.
 - [ ] **Step 1: Verify clean working tree on `master`**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 git status --short
 ```
 
-Expected: empty output (clean). If anything is dirty in `src/gamma/bakeoff/`, `src/gamma/api/intake.py`, `gamma-web/src/components/wizard/Step0Picker.tsx`, or `gamma-web/src/routes/Start.tsx`, stash before starting:
+Expected: empty output (clean). If anything is dirty in `src/escalon/bakeoff/`, `src/escalon/api/intake.py`, `escalon-web/src/components/wizard/Step0Picker.tsx`, or `escalon-web/src/routes/Start.tsx`, stash before starting:
 
 ```bash
-git stash push -m "pre-p12" -- src/gamma/bakeoff/ src/gamma/api/intake.py gamma-web/
+git stash push -m "pre-p12" -- src/escalon/bakeoff/ src/escalon/api/intake.py escalon-web/
 ```
 
 - [ ] **Step 2: Create the worktree off master**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git worktree add /Users/jollenshoulddai/Desktop/gamma-p12 -b gamma-v2-p12-bakeoff-entry master
+cd /Users/jollenshoulddai/Desktop/escalon
+git worktree add /Users/jollenshoulddai/Desktop/escalon-p12 -b escalon-v2-p12-bakeoff-entry master
 ```
 
-Expected: `Preparing worktree (new branch 'gamma-v2-p12-bakeoff-entry')` then `HEAD is now at <sha>`.
+Expected: `Preparing worktree (new branch 'escalon-v2-p12-bakeoff-entry')` then `HEAD is now at <sha>`.
 
 - [ ] **Step 3: Verify worktree state**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma-p12
+cd /Users/jollenshoulddai/Desktop/escalon-p12
 git branch --show-current
 git rev-parse HEAD
-ls src/gamma/bakeoff/ gamma-web/src/components/wizard/
+ls src/escalon/bakeoff/ escalon-web/src/components/wizard/
 ```
 
 Expected:
-- branch: `gamma-v2-p12-bakeoff-entry`
+- branch: `escalon-v2-p12-bakeoff-entry`
 - HEAD matches `master` SHA from outside the worktree
-- `src/gamma/bakeoff/` listing includes `api.py`, `config.py`, `explorer.py`, `proposer.py`, `runner.py`, `storage.py`
+- `src/escalon/bakeoff/` listing includes `api.py`, `config.py`, `explorer.py`, `proposer.py`, `runner.py`, `storage.py`
 - `wizard/` listing includes `Step0Picker.tsx`, `Step1Describe.tsx`, etc. (P10 components present)
 
 - [ ] **Step 4: Sync Python deps + verify baseline pytest**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma-p12
+cd /Users/jollenshoulddai/Desktop/escalon-p12
 uv sync 2>&1 | tail -5
 uv run pytest tests -q 2>&1 | tail -5
 ```
@@ -164,7 +164,7 @@ Expected: `474 passed, 1 skipped` (or whatever the master baseline is). If anyth
 - [ ] **Step 5: Install npm deps + verify frontend gates**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma-p12/gamma-web
+cd /Users/jollenshoulddai/Desktop/escalon-p12/escalon-web
 npm install 2>&1 | tail -3
 npm run typecheck 2>&1 | tail -3
 npm run build 2>&1 | tail -5
@@ -185,17 +185,17 @@ Three backend tasks, each TDD-driven. Task 1 lays the schema. Task 2 wires `sour
 ### Task 1: Extend `BakeoffCreateRequest` with source discriminator
 
 **Files:**
-- Modify: `src/gamma/bakeoff/config.py`
+- Modify: `src/escalon/bakeoff/config.py`
 - Test: `tests/bakeoff/test_api_source_discriminator.py` (CREATE)
 
 - [ ] **Step 1: Inspect existing schema**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma-p12
-sed -n '40,60p' src/gamma/bakeoff/config.py
+cd /Users/jollenshoulddai/Desktop/escalon-p12
+sed -n '40,60p' src/escalon/bakeoff/config.py
 ```
 
-Confirm `BakeoffCreateRequest(BaseModel)` has fields: `repo_url`, `repo_path`, `models`, `evaluator`, `max_tasks`. We're adding `source`, `tasks`, `description`, `values_text` and a `model_validator` that enforces source-specific requirements. We're also relaxing the implicit `repo_url XOR repo_path` requirement currently enforced inside the API route at `src/gamma/bakeoff/api.py:64`.
+Confirm `BakeoffCreateRequest(BaseModel)` has fields: `repo_url`, `repo_path`, `models`, `evaluator`, `max_tasks`. We're adding `source`, `tasks`, `description`, `values_text` and a `model_validator` that enforces source-specific requirements. We're also relaxing the implicit `repo_url XOR repo_path` requirement currently enforced inside the API route at `src/escalon/bakeoff/api.py:64`.
 
 - [ ] **Step 2: Write the failing schema test**
 
@@ -211,9 +211,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from gamma.api.main import app
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.bakeoff.config import BakeoffCreateRequest, BakeoffTask
+from escalon.api.main import app
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import BakeoffCreateRequest, BakeoffTask
 
 
 @pytest.fixture
@@ -319,7 +319,7 @@ Expected: 8 failures — fields don't exist, no model_validator. Errors will men
 
 - [ ] **Step 4: Update `BakeoffCreateRequest`**
 
-Open `src/gamma/bakeoff/config.py`. Add `Literal` and `model_validator` to the imports near the top:
+Open `src/escalon/bakeoff/config.py`. Add `Literal` and `model_validator` to the imports near the top:
 
 ```python
 from typing import Any, Literal
@@ -401,7 +401,7 @@ Expected: 474 + 8 = 482 passed (1 skipped).
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/gamma/bakeoff/config.py tests/bakeoff/test_api_source_discriminator.py
+git add src/escalon/bakeoff/config.py tests/bakeoff/test_api_source_discriminator.py
 git commit -m "feat(bakeoff): BakeoffCreateRequest source discriminator (codebase|task_list|intent)"
 ```
 
@@ -410,7 +410,7 @@ git commit -m "feat(bakeoff): BakeoffCreateRequest source discriminator (codebas
 ### Task 2: Wire `source="task_list"` in the route
 
 **Files:**
-- Modify: `src/gamma/bakeoff/api.py`
+- Modify: `src/escalon/bakeoff/api.py`
 - Modify: `tests/bakeoff/test_api_source_discriminator.py` (append integration tests)
 
 - [ ] **Step 1: Add the integration test**
@@ -460,8 +460,8 @@ def test_post_legacy_codebase_path_still_works(client):
     this AND the codebase background task must still run."""
     from unittest.mock import AsyncMock, patch
     fake_tasks = [_sample_task(1)]
-    with patch("gamma.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
-         patch("gamma.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
+    with patch("escalon.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
+         patch("escalon.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
         res = client.post("/api/bakeoffs", json={
             "repo_url": "https://github.com/foo/bar",
             "models": ["openai/gpt-4o-mini"],
@@ -490,7 +490,7 @@ Expected: this one already passes (Pydantic 422 from Task 1's validator). That's
 
 - [ ] **Step 3: Update the `create_bakeoff` route**
 
-Open `src/gamma/bakeoff/api.py`. The current `@router.post("", status_code=201)` handler starts at line 60 and ends at line 80. Replace it with:
+Open `src/escalon/bakeoff/api.py`. The current `@router.post("", status_code=201)` handler starts at line 60 and ends at line 80. Replace it with:
 
 ```python
 @router.post("", status_code=201)
@@ -559,7 +559,7 @@ Expected: existing bake-off tests still pass (no regression).
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/gamma/bakeoff/api.py tests/bakeoff/test_api_source_discriminator.py
+git add src/escalon/bakeoff/api.py tests/bakeoff/test_api_source_discriminator.py
 git commit -m "feat(bakeoff): handle source=task_list — pass-through user tasks"
 ```
 
@@ -568,7 +568,7 @@ git commit -m "feat(bakeoff): handle source=task_list — pass-through user task
 ### Task 3: `intent_expander.py` module + unit test
 
 **Files:**
-- Create: `src/gamma/bakeoff/intent_expander.py`
+- Create: `src/escalon/bakeoff/intent_expander.py`
 - Create: `tests/bakeoff/test_intent_expander.py`
 
 - [ ] **Step 1: Write the unit test**
@@ -576,7 +576,7 @@ git commit -m "feat(bakeoff): handle source=task_list — pass-through user task
 Create `tests/bakeoff/test_intent_expander.py`:
 
 ```python
-"""Unit tests for src/gamma/bakeoff/intent_expander.py.
+"""Unit tests for src/escalon/bakeoff/intent_expander.py.
 LLM is mocked — we only verify the prompt shape and parsing of structured output."""
 
 from __future__ import annotations
@@ -586,8 +586,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gamma.bakeoff.intent_expander import expand_intent_to_tasks
-from gamma.eval.openrouter_client import ChatResult
+from escalon.bakeoff.intent_expander import expand_intent_to_tasks
+from escalon.eval.openrouter_client import ChatResult
 
 
 def _chat_returning(content: str) -> AsyncMock:
@@ -694,7 +694,7 @@ Expected: ImportError (module doesn't exist).
 
 - [ ] **Step 3: Create `intent_expander.py`**
 
-Create `src/gamma/bakeoff/intent_expander.py`:
+Create `src/escalon/bakeoff/intent_expander.py`:
 
 ```python
 """LLM-based intent → task list expander.
@@ -707,7 +707,7 @@ A single Sonnet call generates a small rubric (criteria + weights) AND a list
 of `n` representative tasks for the described agent. Each task is shaped into
 a `BakeoffTask`.
 
-Spec §4.12. Mirrors the pattern of `src/gamma/intake/spec_inference.py`.
+Spec §4.12. Mirrors the pattern of `src/escalon/intake/spec_inference.py`.
 """
 
 from __future__ import annotations
@@ -716,9 +716,9 @@ import json
 import logging
 import uuid
 
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.bakeoff.config import BakeoffTask
-from gamma.eval.openrouter_client import OpenRouterClient
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import BakeoffTask
+from escalon.eval.openrouter_client import OpenRouterClient
 
 log = logging.getLogger(__name__)
 
@@ -848,7 +848,7 @@ Expected: 482 + 4 = 486 passed.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/gamma/bakeoff/intent_expander.py tests/bakeoff/test_intent_expander.py
+git add src/escalon/bakeoff/intent_expander.py tests/bakeoff/test_intent_expander.py
 git commit -m "feat(bakeoff): intent_expander module — LLM expands description to tasks"
 ```
 
@@ -857,8 +857,8 @@ git commit -m "feat(bakeoff): intent_expander module — LLM expands description
 ### Task 4: Wire `source="intent"` + add transient `/api/intake/expand-tasks`
 
 **Files:**
-- Modify: `src/gamma/bakeoff/api.py`
-- Modify: `src/gamma/api/intake.py`
+- Modify: `src/escalon/bakeoff/api.py`
+- Modify: `src/escalon/api/intake.py`
 - Modify: `tests/bakeoff/test_api_source_discriminator.py` (append intent integration test)
 - Create: `tests/api/test_intake_expand_tasks.py`
 
@@ -877,7 +877,7 @@ def test_post_intent_kicks_off_expansion(client, monkeypatch):
         return fake_tasks
 
     monkeypatch.setattr(
-        "gamma.bakeoff.api.expand_intent_to_tasks", fake_expand,
+        "escalon.bakeoff.api.expand_intent_to_tasks", fake_expand,
     )
 
     res = client.post("/api/bakeoffs", json={
@@ -911,10 +911,10 @@ Expected: 501 from the placeholder branch in Task 2.
 
 - [ ] **Step 3: Add `_expand_intent_in_background` + replace the placeholder branch**
 
-Open `src/gamma/bakeoff/api.py`. Add this import at the top with the other `gamma.bakeoff` imports (around line 13):
+Open `src/escalon/bakeoff/api.py`. Add this import at the top with the other `escalon.bakeoff` imports (around line 13):
 
 ```python
-from gamma.bakeoff.intent_expander import expand_intent_to_tasks
+from escalon.bakeoff.intent_expander import expand_intent_to_tasks
 ```
 
 Add this helper function next to the existing `_propose_in_background` (insert it AFTER the existing function, around line 58):
@@ -978,9 +978,9 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import app
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.bakeoff.config import BakeoffTask
+from escalon.api.main import app
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import BakeoffTask
 
 
 @pytest.fixture
@@ -1003,7 +1003,7 @@ def _fake_tasks() -> list[BakeoffTask]:
 
 def test_expand_tasks_returns_inferred_tasks(client, monkeypatch):
     monkeypatch.setattr(
-        "gamma.api.intake.expand_intent_to_tasks",
+        "escalon.api.intake.expand_intent_to_tasks",
         AsyncMock(return_value=_fake_tasks()),
     )
     res = client.post("/api/intake/expand-tasks", json={
@@ -1033,7 +1033,7 @@ def test_expand_tasks_default_n(client, monkeypatch):
         captured.update(kwargs)
         return _fake_tasks()
 
-    monkeypatch.setattr("gamma.api.intake.expand_intent_to_tasks", fake)
+    monkeypatch.setattr("escalon.api.intake.expand_intent_to_tasks", fake)
 
     res = client.post("/api/intake/expand-tasks", json={
         "description": "x",
@@ -1052,10 +1052,10 @@ Expected: 3 failures with 404 NOT FOUND or routing errors (endpoint doesn't exis
 
 - [ ] **Step 7: Add the endpoint**
 
-Open `src/gamma/api/intake.py`. The file currently exposes `POST /api/intake/infer`. Add the new endpoint by appending these imports (at the top with the existing imports):
+Open `src/escalon/api/intake.py`. The file currently exposes `POST /api/intake/infer`. Add the new endpoint by appending these imports (at the top with the existing imports):
 
 ```python
-from gamma.bakeoff.intent_expander import (
+from escalon.bakeoff.intent_expander import (
     DEFAULT_N_TASKS,
     expand_intent_to_tasks,
 )
@@ -1112,8 +1112,8 @@ Expected: 486 + 1 (intent integration) + 3 (expand-tasks) = 490 passed (1 skippe
 - [ ] **Step 10: Commit**
 
 ```bash
-git add src/gamma/bakeoff/api.py \
-        src/gamma/api/intake.py \
+git add src/escalon/bakeoff/api.py \
+        src/escalon/api/intake.py \
         tests/bakeoff/test_api_source_discriminator.py \
         tests/api/test_intake_expand_tasks.py
 git commit -m "feat(bakeoff,intake): source=intent + transient /api/intake/expand-tasks"
@@ -1126,13 +1126,13 @@ git commit -m "feat(bakeoff,intake): source=intent + transient /api/intake/expan
 ### Task 5: Extend `lib/types.ts` + `lib/bakeoff.ts`
 
 **Files:**
-- Modify: `gamma-web/src/lib/types.ts`
-- Modify: `gamma-web/src/lib/bakeoff.ts`
-- Modify: `gamma-web/src/components/bakeoff/BakeoffWizard.tsx` (one-line back-compat)
+- Modify: `escalon-web/src/lib/types.ts`
+- Modify: `escalon-web/src/lib/bakeoff.ts`
+- Modify: `escalon-web/src/components/bakeoff/BakeoffWizard.tsx` (one-line back-compat)
 
 - [ ] **Step 1: Append types**
 
-Open `gamma-web/src/lib/types.ts`. Append at the end of the file:
+Open `escalon-web/src/lib/types.ts`. Append at the end of the file:
 
 ```typescript
 // ── Phase 12 bake-off entry types ─────────────────────────────────
@@ -1179,7 +1179,7 @@ export interface ExpandTasksResponse {
 
 - [ ] **Step 2: Update `createBakeoff` + add `runBakeoff` + `expandTasks` in `lib/bakeoff.ts`**
 
-Open `gamma-web/src/lib/bakeoff.ts`. Find the existing `createBakeoff` function (around line 47). Replace its declaration + body with:
+Open `escalon-web/src/lib/bakeoff.ts`. Find the existing `createBakeoff` function (around line 47). Replace its declaration + body with:
 
 ```typescript
 import type {
@@ -1221,7 +1221,7 @@ The OLD `createBakeoff` accepted `{ repo_url?, repo_path?, models, evaluator?, m
 
 - [ ] **Step 3: Back-compat patch in `BakeoffWizard.tsx`**
 
-Open `gamma-web/src/components/bakeoff/BakeoffWizard.tsx`. Find the call (around line 21):
+Open `escalon-web/src/components/bakeoff/BakeoffWizard.tsx`. Find the call (around line 21):
 
 ```tsx
 const body = await createBakeoff({ repo_url: repoUrl, models, evaluator });
@@ -1236,7 +1236,7 @@ const body = await createBakeoff({ source: "codebase", repo_url: repoUrl, models
 - [ ] **Step 4: Build gates**
 
 ```bash
-cd gamma-web
+cd escalon-web
 npm run typecheck 2>&1 | tail -5
 npm run build 2>&1 | tail -5
 ```
@@ -1247,9 +1247,9 @@ Expected: typecheck clean (no errors), `✓ built in <n>s`.
 
 ```bash
 cd ..
-git add gamma-web/src/lib/types.ts \
-        gamma-web/src/lib/bakeoff.ts \
-        gamma-web/src/components/bakeoff/BakeoffWizard.tsx
+git add escalon-web/src/lib/types.ts \
+        escalon-web/src/lib/bakeoff.ts \
+        escalon-web/src/components/bakeoff/BakeoffWizard.tsx
 git commit -m "feat(types,api-client): BakeoffCreateRequestV2 + runBakeoff + expandTasks"
 ```
 
@@ -1262,21 +1262,21 @@ Three independent components. Tasks 6, 7, 8 can be implemented in any order; we 
 ### Task 6: `ModelPicker` reusable component
 
 **Files:**
-- Create: `gamma-web/src/components/wizard/ModelPicker.tsx`
-- Modify: `gamma-web/src/design-system/cognition.css`
+- Create: `escalon-web/src/components/wizard/ModelPicker.tsx`
+- Modify: `escalon-web/src/design-system/cognition.css`
 
 - [ ] **Step 1: Check existing CSS for collisions**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma-p12
-grep -nE '^\.model-picker' gamma-web/src/design-system/cognition.css | head -5
+cd /Users/jollenshoulddai/Desktop/escalon-p12
+grep -nE '^\.model-picker' escalon-web/src/design-system/cognition.css | head -5
 ```
 
 If anything matches, omit those rules from the append in Step 3. Otherwise proceed.
 
 - [ ] **Step 2: Create the component**
 
-Create `gamma-web/src/components/wizard/ModelPicker.tsx`:
+Create `escalon-web/src/components/wizard/ModelPicker.tsx`:
 
 ```tsx
 import { useEffect, useMemo } from "react";
@@ -1358,7 +1358,7 @@ export default function ModelPicker({ selected, onChange, curated }: Props) {
 
 - [ ] **Step 3: Append CSS**
 
-Append to `gamma-web/src/design-system/cognition.css`:
+Append to `escalon-web/src/design-system/cognition.css`:
 
 ```css
 /* Phase 12 — ModelPicker */
@@ -1386,7 +1386,7 @@ Append to `gamma-web/src/design-system/cognition.css`:
 - [ ] **Step 4: Build gate**
 
 ```bash
-cd gamma-web
+cd escalon-web
 npm run typecheck && npm run build 2>&1 | tail -3
 ```
 
@@ -1394,8 +1394,8 @@ npm run typecheck && npm run build 2>&1 | tail -3
 
 ```bash
 cd ..
-git add gamma-web/src/components/wizard/ModelPicker.tsx \
-        gamma-web/src/design-system/cognition.css
+git add escalon-web/src/components/wizard/ModelPicker.tsx \
+        escalon-web/src/design-system/cognition.css
 git commit -m "feat(web): ModelPicker reusable component for compare branches"
 ```
 
@@ -1404,13 +1404,13 @@ git commit -m "feat(web): ModelPicker reusable component for compare branches"
 ### Task 7: `TaskListInput` + parser + tests
 
 **Files:**
-- Create: `gamma-web/src/components/wizard/TaskListInput.parser.ts`
-- Create: `gamma-web/src/components/wizard/TaskListInput.spec.ts`
-- Create: `gamma-web/src/components/wizard/TaskListInput.tsx`
+- Create: `escalon-web/src/components/wizard/TaskListInput.parser.ts`
+- Create: `escalon-web/src/components/wizard/TaskListInput.spec.ts`
+- Create: `escalon-web/src/components/wizard/TaskListInput.tsx`
 
 - [ ] **Step 1: Create the parser**
 
-Create `gamma-web/src/components/wizard/TaskListInput.parser.ts`:
+Create `escalon-web/src/components/wizard/TaskListInput.parser.ts`:
 
 ```typescript
 import type { BakeoffTaskInput } from "../../lib/types";
@@ -1447,7 +1447,7 @@ export function parseTaskBlob(text: string): BakeoffTaskInput[] {
 
 - [ ] **Step 2: Write the failing tests**
 
-Create `gamma-web/src/components/wizard/TaskListInput.spec.ts`:
+Create `escalon-web/src/components/wizard/TaskListInput.spec.ts`:
 
 ```typescript
 import { strict as assert } from "node:assert";
@@ -1495,7 +1495,7 @@ test("parseTaskBlob marks accepted=true and ideal_output_source='user'", () => {
 - [ ] **Step 3: Run, confirm pass**
 
 ```bash
-cd gamma-web
+cd escalon-web
 node --import tsx --test src/components/wizard/TaskListInput.spec.ts
 ```
 
@@ -1503,7 +1503,7 @@ Expected: 5 passed (the parser already exists, so this should pass on first run)
 
 - [ ] **Step 4: Create the component**
 
-Create `gamma-web/src/components/wizard/TaskListInput.tsx`:
+Create `escalon-web/src/components/wizard/TaskListInput.tsx`:
 
 ```tsx
 import { useState } from "react";
@@ -1570,9 +1570,9 @@ npm run typecheck && npm run build 2>&1 | tail -3
 
 ```bash
 cd ..
-git add gamma-web/src/components/wizard/TaskListInput.parser.ts \
-        gamma-web/src/components/wizard/TaskListInput.spec.ts \
-        gamma-web/src/components/wizard/TaskListInput.tsx
+git add escalon-web/src/components/wizard/TaskListInput.parser.ts \
+        escalon-web/src/components/wizard/TaskListInput.spec.ts \
+        escalon-web/src/components/wizard/TaskListInput.tsx
 git commit -m "feat(web): TaskListInput + parseTaskBlob (T1.4 paste path)"
 ```
 
@@ -1581,12 +1581,12 @@ git commit -m "feat(web): TaskListInput + parseTaskBlob (T1.4 paste path)"
 ### Task 8: `wizard-state-compare.ts` reducer + tests
 
 **Files:**
-- Create: `gamma-web/src/components/wizard/wizard-state-compare.ts`
-- Create: `gamma-web/src/components/wizard/wizard-state-compare.spec.ts`
+- Create: `escalon-web/src/components/wizard/wizard-state-compare.ts`
+- Create: `escalon-web/src/components/wizard/wizard-state-compare.spec.ts`
 
 - [ ] **Step 1: Write failing tests**
 
-Create `gamma-web/src/components/wizard/wizard-state-compare.spec.ts`:
+Create `escalon-web/src/components/wizard/wizard-state-compare.spec.ts`:
 
 ```typescript
 import { strict as assert } from "node:assert";
@@ -1707,7 +1707,7 @@ Expected: import error.
 
 - [ ] **Step 3: Create the reducer module**
 
-Create `gamma-web/src/components/wizard/wizard-state-compare.ts`:
+Create `escalon-web/src/components/wizard/wizard-state-compare.ts`:
 
 ```typescript
 import type {
@@ -1849,8 +1849,8 @@ npm run typecheck && npm run build 2>&1 | tail -3
 
 ```bash
 cd ..
-git add gamma-web/src/components/wizard/wizard-state-compare.ts \
-        gamma-web/src/components/wizard/wizard-state-compare.spec.ts
+git add escalon-web/src/components/wizard/wizard-state-compare.ts \
+        escalon-web/src/components/wizard/wizard-state-compare.spec.ts
 git commit -m "feat(web): wizard-state-compare reducer + validators + payload builder"
 ```
 
@@ -1861,12 +1861,12 @@ git commit -m "feat(web): wizard-state-compare reducer + validators + payload bu
 ### Task 9: T1.4 (task_list, compare) step components
 
 **Files:**
-- Create: `gamma-web/src/components/wizard/Step1TaskList.tsx`
-- Create: `gamma-web/src/components/wizard/StepCompareModelsConfirm.tsx`
+- Create: `escalon-web/src/components/wizard/Step1TaskList.tsx`
+- Create: `escalon-web/src/components/wizard/StepCompareModelsConfirm.tsx`
 
 - [ ] **Step 1: Create `Step1TaskList`**
 
-Create `gamma-web/src/components/wizard/Step1TaskList.tsx`:
+Create `escalon-web/src/components/wizard/Step1TaskList.tsx`:
 
 ```tsx
 import TaskListInput from "./TaskListInput";
@@ -1911,7 +1911,7 @@ export default function Step1TaskList({
 
 - [ ] **Step 2: Create `StepCompareModelsConfirm`**
 
-Create `gamma-web/src/components/wizard/StepCompareModelsConfirm.tsx`:
+Create `escalon-web/src/components/wizard/StepCompareModelsConfirm.tsx`:
 
 ```tsx
 import ModelPicker from "./ModelPicker";
@@ -2000,7 +2000,7 @@ export default function StepCompareModelsConfirm({
 - [ ] **Step 3: Build gate**
 
 ```bash
-cd gamma-web
+cd escalon-web
 npm run typecheck && npm run build 2>&1 | tail -3
 ```
 
@@ -2008,8 +2008,8 @@ npm run typecheck && npm run build 2>&1 | tail -3
 
 ```bash
 cd ..
-git add gamma-web/src/components/wizard/Step1TaskList.tsx \
-        gamma-web/src/components/wizard/StepCompareModelsConfirm.tsx
+git add escalon-web/src/components/wizard/Step1TaskList.tsx \
+        escalon-web/src/components/wizard/StepCompareModelsConfirm.tsx
 git commit -m "feat(web): T1.4 step components — paste tasks + shared models/confirm"
 ```
 
@@ -2018,13 +2018,13 @@ git commit -m "feat(web): T1.4 step components — paste tasks + shared models/c
 ### Task 10: T1.2 (intent, compare) step components
 
 **Files:**
-- Create: `gamma-web/src/components/wizard/Step1IntentCompare.tsx`
-- Create: `gamma-web/src/components/wizard/Step2IntentTasks.tsx`
-- Modify: `gamma-web/src/design-system/cognition.css` (append `.task-review-*` rules if absent)
+- Create: `escalon-web/src/components/wizard/Step1IntentCompare.tsx`
+- Create: `escalon-web/src/components/wizard/Step2IntentTasks.tsx`
+- Modify: `escalon-web/src/design-system/cognition.css` (append `.task-review-*` rules if absent)
 
 - [ ] **Step 1: Create `Step1IntentCompare`**
 
-Create `gamma-web/src/components/wizard/Step1IntentCompare.tsx`:
+Create `escalon-web/src/components/wizard/Step1IntentCompare.tsx`:
 
 ```tsx
 interface Props {
@@ -2096,7 +2096,7 @@ export default function Step1IntentCompare({
 
 - [ ] **Step 2: Create `Step2IntentTasks`**
 
-Create `gamma-web/src/components/wizard/Step2IntentTasks.tsx`:
+Create `escalon-web/src/components/wizard/Step2IntentTasks.tsx`:
 
 ```tsx
 import { useEffect, useRef, useState } from "react";
@@ -2228,10 +2228,10 @@ export default function Step2IntentTasks({
 - [ ] **Step 3: Append CSS for task review (collision-check first)**
 
 ```bash
-grep -nE '^\.task-review-' gamma-web/src/design-system/cognition.css | head -5
+grep -nE '^\.task-review-' escalon-web/src/design-system/cognition.css | head -5
 ```
 
-If anything matches, omit the colliding rules. Otherwise append to `gamma-web/src/design-system/cognition.css`:
+If anything matches, omit the colliding rules. Otherwise append to `escalon-web/src/design-system/cognition.css`:
 
 ```css
 /* Phase 12 — task review list (T1.2 step 2) */
@@ -2258,9 +2258,9 @@ npm run typecheck && npm run build 2>&1 | tail -3
 
 ```bash
 cd ..
-git add gamma-web/src/components/wizard/Step1IntentCompare.tsx \
-        gamma-web/src/components/wizard/Step2IntentTasks.tsx \
-        gamma-web/src/design-system/cognition.css
+git add escalon-web/src/components/wizard/Step1IntentCompare.tsx \
+        escalon-web/src/components/wizard/Step2IntentTasks.tsx \
+        escalon-web/src/design-system/cognition.css
 git commit -m "feat(web): T1.2 step components — describe + LLM-task review"
 ```
 
@@ -2271,19 +2271,19 @@ git commit -m "feat(web): T1.2 step components — describe + LLM-task review"
 ### Task 11: Unlock T1.2/T1.3/T1.4 cells in `Step0Picker`
 
 **Files:**
-- Modify: `gamma-web/src/components/wizard/Step0Picker.tsx`
+- Modify: `escalon-web/src/components/wizard/Step0Picker.tsx`
 
 - [ ] **Step 1: Inspect current CELLS array**
 
 ```bash
-sed -n '10,20p' gamma-web/src/components/wizard/Step0Picker.tsx
+sed -n '10,20p' escalon-web/src/components/wizard/Step0Picker.tsx
 ```
 
 Confirm shape: `{ input, goal, label, enabled, badge? }`. The cells T1.2/T1.3/T1.4 are currently `enabled: false, badge: "P12"`.
 
 - [ ] **Step 2: Update CELLS**
 
-Open `gamma-web/src/components/wizard/Step0Picker.tsx`. Replace the `CELLS: Cell[]` constant with:
+Open `escalon-web/src/components/wizard/Step0Picker.tsx`. Replace the `CELLS: Cell[]` constant with:
 
 ```typescript
 const CELLS: Cell[] = [
@@ -2298,7 +2298,7 @@ const CELLS: Cell[] = [
 - [ ] **Step 3: Build gate (Start.tsx still routes only the optimize path; the new cells will dispatch but render nothing until Task 12 lands)**
 
 ```bash
-cd gamma-web
+cd escalon-web
 npm run typecheck && npm run build 2>&1 | tail -3
 ```
 
@@ -2311,20 +2311,20 @@ Expected: clean. The cells are now selectable in the picker; the optimize path s
 ### Task 12: Route compare cells in `Start.tsx`
 
 **Files:**
-- Modify: `gamma-web/src/routes/Start.tsx`
+- Modify: `escalon-web/src/routes/Start.tsx`
 
 - [ ] **Step 1: Inspect current Start.tsx structure**
 
 ```bash
-sed -n '1,30p' gamma-web/src/routes/Start.tsx
-wc -l gamma-web/src/routes/Start.tsx
+sed -n '1,30p' escalon-web/src/routes/Start.tsx
+wc -l escalon-web/src/routes/Start.tsx
 ```
 
 Confirm the file imports the optimize-flow components (`Step0Picker`, `Step1Describe`, `Step2Examples`, `Step3Calibrate`, `Step4Confirm`) and `wizardReducer`/`initialWizardState`. We'll add a parallel `compareReducer` and route step-0 picks into the right flow.
 
 - [ ] **Step 2: Replace `Start.tsx` body**
 
-Replace the entire content of `gamma-web/src/routes/Start.tsx` with:
+Replace the entire content of `escalon-web/src/routes/Start.tsx` with:
 
 ```tsx
 import { useReducer } from "react";
@@ -2599,7 +2599,7 @@ export default function Start() {
 - [ ] **Step 3: Build gate**
 
 ```bash
-cd gamma-web
+cd escalon-web
 npm run typecheck && npm run build 2>&1 | tail -5
 ```
 
@@ -2623,8 +2623,8 @@ Expected: total ~25 tests pass.
 
 ```bash
 cd ..
-git add gamma-web/src/components/wizard/Step0Picker.tsx \
-        gamma-web/src/routes/Start.tsx
+git add escalon-web/src/components/wizard/Step0Picker.tsx \
+        escalon-web/src/routes/Start.tsx
 git commit -m "feat(web): unlock T1.2/T1.3/T1.4 picker cells + Start.tsx routing"
 ```
 
@@ -2639,8 +2639,8 @@ git commit -m "feat(web): unlock T1.2/T1.3/T1.4 picker cells + Start.tsx routing
 - [ ] **Step 1: Run the backend**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma-p12
-uv run uvicorn gamma.api.main:app --reload --port 8000
+cd /Users/jollenshoulddai/Desktop/escalon-p12
+uv run uvicorn escalon.api.main:app --reload --port 8000
 ```
 
 Leave running.
@@ -2648,7 +2648,7 @@ Leave running.
 - [ ] **Step 2: Run the frontend (separate terminal)**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma-p12/gamma-web
+cd /Users/jollenshoulddai/Desktop/escalon-p12/escalon-web
 npm run dev
 ```
 
@@ -2715,7 +2715,7 @@ DevTools → Network tab: confirm the submit POST sends `source: "codebase"` (Ta
 - [ ] **Step 7: Backend regression sweep**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma-p12
+cd /Users/jollenshoulddai/Desktop/escalon-p12
 uv run pytest tests -q 2>&1 | tail -5
 ```
 
@@ -2724,7 +2724,7 @@ Expected: ≥ 490 passed (1 skipped). 474 master baseline + 8 (schema) + 3 (task
 - [ ] **Step 8: Frontend regression — full pure-fn test sweep + production build**
 
 ```bash
-cd gamma-web
+cd escalon-web
 node --import tsx --test \
   src/lib/api.spec.ts \
   src/components/wizard/wizard-state.spec.ts \
@@ -2750,7 +2750,7 @@ Expected: clean. If smoke surfaced a one-line nit (CSS tweak, helper text), comm
 - [ ] **Step 10: Push the branch**
 
 ```bash
-git push -u origin gamma-v2-p12-bakeoff-entry
+git push -u origin escalon-v2-p12-bakeoff-entry
 ```
 
 Expected: branch pushed; CI (if configured) starts.
@@ -2772,9 +2772,9 @@ After P12, the v2 unified-entry grid has all four T1 cells live:
 
 | Phase | What it adds | Follow-up plan |
 |---|---|---|
-| **P13** T2 cells | agent JSON paste loop (T2.1), agent JSON paste bake-off (T2.2), task list optimize (T2.4) | `2026-05-05-gamma-v2-p13-t2-cells.md` |
-| **P14** T3 cells | codebase optimize, code paste sandbox, codebase→agent extraction, **D3 strategy synthesis** (LLM writes new strategy code, validates in Modal sandbox, persists to library) | `2026-05-06-gamma-v2-p14-t3-deferred.md` |
-| **Polish backlog** | key={i} → stable IDs (rubric/cal rows), orphan loop on submit failure, dual sidebar entries, aria-labels using index, V-C calibration scores backend extension, council `anchors_used` indices, generic CSS class collision risk | `2026-05-04-gamma-v2-polish-backlog.md` |
+| **P13** T2 cells | agent JSON paste loop (T2.1), agent JSON paste bake-off (T2.2), task list optimize (T2.4) | `2026-05-05-escalon-v2-p13-t2-cells.md` |
+| **P14** T3 cells | codebase optimize, code paste sandbox, codebase→agent extraction, **D3 strategy synthesis** (LLM writes new strategy code, validates in Modal sandbox, persists to library) | `2026-05-06-escalon-v2-p14-t3-deferred.md` |
+| **Polish backlog** | key={i} → stable IDs (rubric/cal rows), orphan loop on submit failure, dual sidebar entries, aria-labels using index, V-C calibration scores backend extension, council `anchors_used` indices, generic CSS class collision risk | `2026-05-04-escalon-v2-polish-backlog.md` |
 | **Compare-cell calibration** | Optional calibration step in compare branches (spec §4.1 calls it "optional"; defer for now) | folded into the polish-backlog plan |
 
 **Recommended execution rhythm:** ship P12 end-to-end, manually smoke-test all three cells via UI, address polish-backlog wins if time allows, then queue P13.
@@ -2807,18 +2807,18 @@ After P12, the v2 unified-entry grid has all four T1 cells live:
 - `CompareWizardState`, `CompareAction`, `CompareEvaluator`, `CompareGoalCell` — defined in `wizard-state-compare.ts` (Task 8); used in `Step1IntentCompare`/`Step2IntentTasks`/`Step1TaskList`/`StepCompareModelsConfirm` (Tasks 9-10) and `Start.tsx` (Task 12).
 - `parseTaskBlob` (Task 7) returns `BakeoffTaskInput[]` — directly accepted by `Step1TaskList.onTasks` and stored in `compareReducer` via `SET_TASKS`.
 - `expand_intent_to_tasks` (Task 3) returns `list[BakeoffTask]` — directly inserted via `storage.insert_tasks` (Task 4 background path) AND via `.model_dump()` for the JSON response (Task 4 expand-tasks endpoint). The serialized shape matches `BakeoffTaskInput` so frontend's `expandTasks` typing aligns.
-- `OpenRouterClient.chat()` signature in Task 3: `chat(*, model, messages, max_tokens, temperature) -> ChatResult` — matches existing `src/gamma/eval/openrouter_client.py`. Mock setup in tests uses `MagicMock` + `_chat_returning(content)` helper that returns a `ChatResult`-shaped object.
+- `OpenRouterClient.chat()` signature in Task 3: `chat(*, model, messages, max_tokens, temperature) -> ChatResult` — matches existing `src/escalon/eval/openrouter_client.py`. Mock setup in tests uses `MagicMock` + `_chat_returning(content)` helper that returns a `ChatResult`-shaped object.
 - Reducer dispatch types in `Start.tsx` (Task 12) match the action union in `wizard-state-compare.ts` (Task 8) exactly: every dispatched `{ type, ... }` literal has a matching variant.
 
 **Bite-sized check:** 13 tasks (0-13). Each task has 4-10 numbered steps. Each step is one mechanical action (write file, run command, commit) with average 2-5 minutes per step. The heaviest task (12, Start.tsx) has its full body inline because the file is replaced wholesale rather than patched.
 
 **Smoke-gate visibility:** Phase 6 Task 13 has explicit step-by-step UI smoke for all three cells (T1.2, T1.3, T1.4) plus curl probes for the backend's three source paths plus regression sweeps.
 
-**Branch isolation:** worktree `gamma-p12` on fresh branch off master. Backend tests (P9 D2 discovery, etc. on master) are untouched. Frontend changes scoped to `gamma-web/src/components/wizard/` (new + modified Step0Picker), `gamma-web/src/routes/Start.tsx` (replace body), `gamma-web/src/lib/{bakeoff.ts, types.ts}` (extend), `gamma-web/src/components/bakeoff/BakeoffWizard.tsx` (one-line back-compat). Backend changes scoped to `src/gamma/bakeoff/{config.py, api.py, intent_expander.py}` (new + modified) and `src/gamma/api/intake.py` (new endpoint).
+**Branch isolation:** worktree `escalon-p12` on fresh branch off master. Backend tests (P9 D2 discovery, etc. on master) are untouched. Frontend changes scoped to `escalon-web/src/components/wizard/` (new + modified Step0Picker), `escalon-web/src/routes/Start.tsx` (replace body), `escalon-web/src/lib/{bakeoff.ts, types.ts}` (extend), `escalon-web/src/components/bakeoff/BakeoffWizard.tsx` (one-line back-compat). Backend changes scoped to `src/escalon/bakeoff/{config.py, api.py, intent_expander.py}` (new + modified) and `src/escalon/api/intake.py` (new endpoint).
 
 ---
 
-**Plan complete.** Saved to `docs/superpowers/plans/2026-05-04-gamma-v2-p12-bakeoff-entry.md`.
+**Plan complete.** Saved to `docs/superpowers/plans/2026-05-04-escalon-v2-p12-bakeoff-entry.md`.
 
 **Two execution options:**
 

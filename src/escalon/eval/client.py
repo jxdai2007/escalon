@@ -87,9 +87,9 @@ class LLMClient:
     """Unified async chat client across Anthropic / OpenRouter / Gemini / OpenAI.
 
     Caches one AsyncOpenAI (or Anthropic) instance per provider per process.
-    Layer 7: concurrency semaphore (GAMMA_LLM_CONCURRENCY), exponential-backoff
-    retry (GAMMA_LLM_RETRY_MAX), CostMeter integration, and timeout
-    (GAMMA_LLM_TIMEOUT_SEC).
+    Layer 7: concurrency semaphore (ESCALON_LLM_CONCURRENCY), exponential-backoff
+    retry (ESCALON_LLM_RETRY_MAX), CostMeter integration, and timeout
+    (ESCALON_LLM_TIMEOUT_SEC).
     """
 
     _pool: dict[Provider, Any] = {}
@@ -104,10 +104,10 @@ class LLMClient:
 
             cost_meter = _CostMeter()
         self._cost_meter = cost_meter
-        conc = max_concurrency or int(os.environ.get("GAMMA_LLM_CONCURRENCY", "10"))
+        conc = max_concurrency or int(os.environ.get("ESCALON_LLM_CONCURRENCY", "10"))
         self._sem = asyncio.Semaphore(conc)
-        self._retry_max = int(os.environ.get("GAMMA_LLM_RETRY_MAX", "3"))
-        self._timeout = float(os.environ.get("GAMMA_LLM_TIMEOUT_SEC", "60"))
+        self._retry_max = int(os.environ.get("ESCALON_LLM_RETRY_MAX", "3"))
+        self._timeout = float(os.environ.get("ESCALON_LLM_TIMEOUT_SEC", "60"))
         # Subclasses or tests can override to add more exception types.
         self._rate_limit_exc_types: tuple[type[Exception], ...] = ()
 

@@ -6,7 +6,7 @@
 
 ## 1 · Motivation
 
-Hackathon judges look for grounded, quantifiable evidence that gamma's optimizations work — not vibes, not hype. The rubric score and the eval agent's verdict are necessary but insufficient: they measure quality of *output*, not efficiency of *getting there*. Judges want metrics they recognize from the agent-eval literature (SWE-Bench, AgentBench, HELM, MT-Bench, DSPy compile reports).
+Hackathon judges look for grounded, quantifiable evidence that escalon's optimizations work — not vibes, not hype. The rubric score and the eval agent's verdict are necessary but insufficient: they measure quality of *output*, not efficiency of *getting there*. Judges want metrics they recognize from the agent-eval literature (SWE-Bench, AgentBench, HELM, MT-Bench, DSPy compile reports).
 
 A second constraint: the user is already information-saturated. New metrics must consolidate, not pile on. One canonical 5-atom set, surfaced in three contexts (banner / per-iter / bakeoff), beats five different metric panels.
 
@@ -181,7 +181,7 @@ class TraceStep:
 
 ### 5.4 Lineage-node aggregation
 
-New module `src/gamma/loop/metrics.py`:
+New module `src/escalon/loop/metrics.py`:
 
 ```python
 def aggregate_lineage_metrics(traces: list[Trace], per_sample_scores: list[float]) -> LineageMetrics:
@@ -276,7 +276,7 @@ If sequence shifts, the rules below still hold; only the rebase target changes.
 
 ### 9.2 Backend contracts
 
-**`src/gamma/bakeoff/config.py` — `BakeoffCreateRequest`:**
+**`src/escalon/bakeoff/config.py` — `BakeoffCreateRequest`:**
 P12 adds `source: Literal["codebase", "task_list", "intent"]` plus per-source fields. This spec adds `budget_per_item_tokens: int = 2048`. Both fields are additive on the same model; no rename, no reorder. The metrics field is independent of `source` and applies uniformly to all three branches.
 
 ```python
@@ -294,14 +294,14 @@ class BakeoffCreateRequest(BaseModel):
     max_tasks: int = 30
 ```
 
-**`src/gamma/bakeoff/runner.py` — `OpenRouterExecutor.run`:**
+**`src/escalon/bakeoff/runner.py` — `OpenRouterExecutor.run`:**
 P12 routes all three sources (`codebase`, `task_list`, `intent`) through the existing `run_bakeoff` → `OpenRouterExecutor` chain unchanged. This spec's executor signature change must remain backwards compatible:
 
 - Keep `OpenRouterExecutor.run(model, prompt) -> str` as a thin wrapper that delegates to a new `run_with_metrics(model, prompt, max_tokens) -> ExecResult` (struct of `content, tokens_in, tokens_out, reasoning_tokens, cost_usd, latency_ms`).
 - `run_bakeoff` switches to `run_with_metrics` and propagates fields into `BakeoffResult`.
 - Anything else still calling `.run()` keeps working.
 
-**`src/gamma/loop/engine.py` — eager baseline:**
+**`src/escalon/loop/engine.py` — eager baseline:**
 T1.1 is shipped. Adding an L0 baseline node changes loop-start behavior. Mitigation:
 
 - Engine first checks `storage.get_baseline_node(loop_id)` — if a node with `parent_id IS NULL AND strategy IS NULL` exists, skip; else create.
@@ -313,13 +313,13 @@ Lineage-node columns are nullable. Existing rows get NULL on migration; new rows
 
 ### 9.3 Frontend contracts
 
-**`gamma-web/src/routes/LoopViewer.tsx`:**
+**`escalon-web/src/routes/LoopViewer.tsx`:**
 P11 adds research/rubric/plateau rails. This spec adds:
 
 - `<MetricsBanner>` — a new top-of-page component sitting **above** P11's rails. Full-width, fixed height ~96px. Does not compete with the rails for vertical space; the rails sit beneath it.
 - Inline strip on lineage rows — extends whatever lineage row component is in place after P11. P11 adds a calibration anchor inspector triggered from the per-node row; the metric strip sits to the right of the existing score column, before the anchor-inspector trigger. Coordinates only on `font-variant-numeric: tabular-nums` for column alignment.
 
-**`gamma-web/src/lib/types.ts`:**
+**`escalon-web/src/lib/types.ts`:**
 P12 adds `BakeoffSource`, `BakeoffCreateRequestV2`. This spec adds:
 
 ```ts
@@ -343,7 +343,7 @@ export interface LoopMetrics {
 
 All additive. No rename of P11/P12 types.
 
-**`gamma-web/src/components/bakeoff/BakeoffMatrix.tsx` (or replacement):**
+**`escalon-web/src/components/bakeoff/BakeoffMatrix.tsx` (or replacement):**
 P12 reuses `BakeoffMatrix` unchanged across the three source branches. This spec extends the underlying `BakeoffResult` rendering to add `tokens_used`, `cap_hit_pct`, `model_cost_usd`, `score_per_1k_tok` columns. P12's matrix rendering is column-driven — adding columns is non-breaking.
 
 ### 9.4 Event stream
@@ -379,6 +379,6 @@ Bootstrap CI requires per-sample score arrays. Phase 3 council already persists 
 
 After this ships, a judge demo can include this exact statement, with every number traceable:
 
-> "Gamma improved this dropped-in agent's rubric score from 0.550 to 0.696 (Δ +0.146 ± 0.04 95% CI, N=20 bootstrap) while reducing tokens 41%, cost 38%, latency 22%, and turns 27%. In a 5k-token-cap controlled bakeoff across four frontier models on the same eval items, sonnet-4-6 wins on score-per-1k-tok at 0.187 with zero cap-hit pressure."
+> "Escalon improved this dropped-in agent's rubric score from 0.550 to 0.696 (Δ +0.146 ± 0.04 95% CI, N=20 bootstrap) while reducing tokens 41%, cost 38%, latency 22%, and turns 27%. In a 5k-token-cap controlled bakeoff across four frontier models on the same eval items, sonnet-4-6 wins on score-per-1k-tok at 0.187 with zero cap-hit pressure."
 
 Every atom, every Δ, every CI is auto-generated from persisted `lineage_nodes` and `bakeoff_results` columns. Nothing is invented. Every claim is one click from its provenance.

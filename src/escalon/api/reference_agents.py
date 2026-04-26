@@ -78,7 +78,7 @@ def _load_batch(agent_id: str, n: int = 20) -> list[dict]:
 
 
 # Enriched metadata used by both /reference-agents and the wizard.
-# Mirrors gamma-web/src/lib/gamma-data.ts REFERENCE_AGENTS shape so the
+# Mirrors escalon-web/src/lib/escalon-data.ts REFERENCE_AGENTS shape so the
 # frontend can render dataset/blocks/baseline/has_* without extra calls.
 _REFERENCE_META = [
     {

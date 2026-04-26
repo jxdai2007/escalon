@@ -1,11 +1,11 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
-from gamma.bakeoff.runner import run_bakeoff
-from gamma.bakeoff.config import BakeoffTask, Bakeoff
-from gamma.bakeoff.storage import BakeoffStorage
-from gamma.eval.base import EvaluatorResult
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.runner import run_bakeoff
+from escalon.bakeoff.config import BakeoffTask, Bakeoff
+from escalon.bakeoff.storage import BakeoffStorage
+from escalon.eval.base import EvaluatorResult
+from escalon.api.models import Rubric, RubricCriterion
 
 
 def _make_task(id):

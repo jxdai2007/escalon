@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace, TraceStep
-from gamma.strategies import base as strategy_base
+from escalon.agents.base import AgentSpec, Block, Trace, TraceStep
+from escalon.strategies import base as strategy_base
 
 
 def _mk_spec() -> AgentSpec:
@@ -42,13 +42,13 @@ def _patch_llm(monkeypatch: pytest.MonkeyPatch, return_value: str = "IMPROVED PR
     mock_client = MagicMock()
     mock_client.return_value.complete = AsyncMock(return_value=return_value)
 
-    import gamma.strategies.prompt_rewrite as mod
+    import escalon.strategies.prompt_rewrite as mod
     monkeypatch.setattr(mod, "LLMClient", mock_client)
 
 
 async def test_returns_new_spec_with_updated_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_llm(monkeypatch, "BETTER SYSTEM PROMPT")
-    import gamma.strategies.prompt_rewrite as mod
+    import escalon.strategies.prompt_rewrite as mod
     agent = _mk_spec()
     result = await mod.apply(agent, "drafter", [_mk_trace()])
     drafter = next(b for b in result.blocks if b.id == "drafter")
@@ -57,7 +57,7 @@ async def test_returns_new_spec_with_updated_prompt(monkeypatch: pytest.MonkeyPa
 
 async def test_input_spec_not_mutated(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_llm(monkeypatch, "NEW PROMPT")
-    import gamma.strategies.prompt_rewrite as mod
+    import escalon.strategies.prompt_rewrite as mod
     agent = _mk_spec()
     original_prompt = agent.blocks[0].prompt
     await mod.apply(agent, "drafter", [_mk_trace()])
@@ -66,7 +66,7 @@ async def test_input_spec_not_mutated(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def test_unknown_target_falls_back_to_first_block(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_llm(monkeypatch, "FIRST BLOCK REWRITE")
-    import gamma.strategies.prompt_rewrite as mod
+    import escalon.strategies.prompt_rewrite as mod
     agent = _mk_spec()
     result = await mod.apply(agent, "nonexistent-block", [_mk_trace()])
     first_block = result.blocks[0]
@@ -78,7 +78,7 @@ async def test_unknown_target_falls_back_to_first_block(monkeypatch: pytest.Monk
 
 async def test_empty_failure_examples_still_works(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_llm(monkeypatch, "PROMPT WITH NO EXAMPLES")
-    import gamma.strategies.prompt_rewrite as mod
+    import escalon.strategies.prompt_rewrite as mod
     agent = _mk_spec()
     result = await mod.apply(agent, "drafter", [])
     drafter = next(b for b in result.blocks if b.id == "drafter")
@@ -87,9 +87,9 @@ async def test_empty_failure_examples_still_works(monkeypatch: pytest.MonkeyPatc
 
 async def test_registered_in_strategy_registry() -> None:
     # Importing the module triggers @register side effect.
-    import gamma.strategies.prompt_rewrite  # noqa: F401
+    import escalon.strategies.prompt_rewrite  # noqa: F401
     fn = strategy_base.get("prompt-rewrite")
-    import gamma.strategies.prompt_rewrite as mod
+    import escalon.strategies.prompt_rewrite as mod
     assert fn is mod.apply
 
 
@@ -98,7 +98,7 @@ async def test_llm_exception_returns_original_agent_unchanged(
 ) -> None:
     mock_client = MagicMock()
     mock_client.return_value.complete = AsyncMock(side_effect=RuntimeError("network down"))
-    import gamma.strategies.prompt_rewrite as mod
+    import escalon.strategies.prompt_rewrite as mod
     monkeypatch.setattr(mod, "LLMClient", mock_client)
 
     agent = _mk_spec()
@@ -110,7 +110,7 @@ async def test_llm_exception_returns_original_agent_unchanged(
 async def test_fence_stripping_applied_to_llm_output(monkeypatch: pytest.MonkeyPatch) -> None:
     raw_with_fences = "```python\nSYSTEM PROMPT BODY\n```"
     _patch_llm(monkeypatch, raw_with_fences)
-    import gamma.strategies.prompt_rewrite as mod
+    import escalon.strategies.prompt_rewrite as mod
     agent = _mk_spec()
     result = await mod.apply(agent, "drafter", [_mk_trace()])
     drafter = next(b for b in result.blocks if b.id == "drafter")

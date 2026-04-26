@@ -1,4 +1,4 @@
-"""Tests for gamma HTTP API routes.
+"""Tests for escalon HTTP API routes.
 
 Monkeypatches introspect, run_baseline, run_optimization, and select_strategies
 so no real LLM calls are made.
@@ -19,10 +19,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from gamma.agents.base import AgentSpec, Trace, TraceStep
-from gamma.agents.humor_captioner import load_batch as load_humor
-from gamma.api import routes as _routes_module
-from gamma.api.models import (
+from escalon.agents.base import AgentSpec, Trace, TraceStep
+from escalon.agents.humor_captioner import load_batch as load_humor
+from escalon.api import routes as _routes_module
+from escalon.api.models import (
     ArchProfile,
     BlockBlame,
     Diagnosis,
@@ -30,8 +30,8 @@ from gamma.api.models import (
     SelectStrategiesResponse,
     StrategyPick,
 )
-from gamma.api.routes import router
-from gamma.orchestrator.runner import BaselineRun, OptimizationOutcome, VariantRun
+from escalon.api.routes import router
+from escalon.orchestrator.runner import BaselineRun, OptimizationOutcome, VariantRun
 
 # ---------------------------------------------------------------------------
 # App fixture
@@ -85,7 +85,7 @@ def _make_trace(agent_id: str = "humor") -> Trace:
 
 
 def _make_baseline_run(spec: AgentSpec | None = None) -> BaselineRun:
-    from gamma.agents.humor_captioner import build_spec
+    from escalon.agents.humor_captioner import build_spec
     sp = spec or build_spec()
     trace = _make_trace(sp.agent_id)
     return BaselineRun(spec=sp, traces=[trace], scores=[0.7], mean_score=0.7)
@@ -146,7 +146,7 @@ def test_healthz():
 # (a) Register humor agent → 200 + archetype=solo
 # ---------------------------------------------------------------------------
 
-@patch("gamma.api.routes.introspect", new_callable=AsyncMock)
+@patch("escalon.api.routes.introspect", new_callable=AsyncMock)
 def test_register_humor_agent(mock_introspect):
     mock_introspect.return_value = _make_arch_profile()
 
@@ -205,7 +205,7 @@ def test_result_without_optimization_returns_404():
 
 def test_result_registered_agent_without_optimization_returns_404():
     """Even a registered agent without optimization outcome returns 404."""
-    with patch("gamma.api.routes.introspect", new_callable=AsyncMock) as mock_introspect:
+    with patch("escalon.api.routes.introspect", new_callable=AsyncMock) as mock_introspect:
         mock_introspect.return_value = _make_arch_profile()
         reg_resp = client.post(
             "/api/agents",
@@ -232,7 +232,7 @@ def test_diagnose_unknown_agent_returns_404():
 # Additional: select-strategies without baseline → 409
 # ---------------------------------------------------------------------------
 
-@patch("gamma.api.routes.introspect", new_callable=AsyncMock)
+@patch("escalon.api.routes.introspect", new_callable=AsyncMock)
 def test_select_strategies_without_baseline_returns_409(mock_introspect):
     mock_introspect.return_value = _make_arch_profile()
     reg_resp = client.post(
@@ -251,9 +251,9 @@ def test_select_strategies_without_baseline_returns_409(mock_introspect):
 # Additional: full diagnose + select-strategies happy path (all mocked)
 # ---------------------------------------------------------------------------
 
-@patch("gamma.api.routes._run_baseline", new_callable=AsyncMock)
-@patch("gamma.api.routes._select_strategies", new_callable=AsyncMock)
-@patch("gamma.api.routes.introspect", new_callable=AsyncMock)
+@patch("escalon.api.routes._run_baseline", new_callable=AsyncMock)
+@patch("escalon.api.routes._select_strategies", new_callable=AsyncMock)
+@patch("escalon.api.routes.introspect", new_callable=AsyncMock)
 def test_select_strategies_happy_path(mock_introspect, mock_select, mock_baseline):
     mock_introspect.return_value = _make_arch_profile()
 
@@ -267,7 +267,7 @@ def test_select_strategies_happy_path(mock_introspect, mock_select, mock_baselin
     agent_id = reg_resp.json()["agent_id"]
 
     # Baseline — patch load_humor too so no file I/O
-    from gamma.agents.humor_captioner import build_spec
+    from escalon.agents.humor_captioner import build_spec
     sp = build_spec()
     mock_baseline.return_value = _make_baseline_run(sp)
 

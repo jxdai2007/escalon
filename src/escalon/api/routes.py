@@ -1,4 +1,4 @@
-"""FastAPI routes for the gamma HTTP API. Wired to real pipeline.
+"""FastAPI routes for the escalon HTTP API. Wired to real pipeline.
 
 State is in-memory; single-process; no locking needed (hackathon scope).
 Handlers raise appropriate HTTP errors when preconditions are unmet.

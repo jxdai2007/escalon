@@ -56,7 +56,7 @@ STRATEGY_CATALOG: dict[str, dict[str, str]] = {
 }
 
 SELECTOR_SYSTEM = (
-    "You are gamma, a meta-optimizer for LLM agents. "
+    "You are escalon, a meta-optimizer for LLM agents. "
     "Your job: given an agent description, its failure modes, its scoring rubric, and "
     "a library of optimization strategies, pick the 2-3 strategies most likely to produce "
     "the largest improvement. Return ONLY valid JSON — no markdown fences, no prose outside JSON."

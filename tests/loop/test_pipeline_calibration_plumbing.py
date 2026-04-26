@@ -12,8 +12,8 @@ from unittest.mock import patch, AsyncMock
 
 import pytest
 
-from gamma.agents.generic_solo import build_generic_solo_spec, spec_to_dict
-from gamma.loop.storage import init_schema, insert_loop
+from escalon.agents.generic_solo import build_generic_solo_spec, spec_to_dict
+from escalon.loop.storage import init_schema, insert_loop
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def db_path(tmp_path):
 @pytest.mark.asyncio
 async def test_calibration_set_reaches_council_via_trace_meta(db_path):
     """The persisted calibration_set should appear in the seat prompt during scoring."""
-    from gamma.loop.background import _resolve_spec_for_pipeline
+    from escalon.loop.background import _resolve_spec_for_pipeline
 
     spec = build_generic_solo_spec(
         task_description="write haikus",
@@ -60,7 +60,7 @@ async def test_calibration_set_reaches_council_via_trace_meta(db_path):
 
 def test_factory_default_is_council():
     """eval/factory.py default evaluator must be 'council' (not 'rubric')."""
-    from gamma.eval.factory import build_evaluator
+    from escalon.eval.factory import build_evaluator
 
     # Build with default — no spec passed
     evaluator = build_evaluator(
@@ -76,7 +76,7 @@ def test_factory_default_is_council():
 
 def test_factory_explicit_rubric_still_works():
     """Explicit `spec='rubric'` still selects the rubric evaluator (back-compat)."""
-    from gamma.eval.factory import build_evaluator
+    from escalon.eval.factory import build_evaluator
 
     evaluator = build_evaluator(
         spec="rubric",

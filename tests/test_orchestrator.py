@@ -6,14 +6,14 @@ import asyncio
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace, register_runner
-from gamma.api.models import StrategyPick
-from gamma.orchestrator.runner import (
+from escalon.agents.base import AgentSpec, Block, Trace, register_runner
+from escalon.api.models import StrategyPick
+from escalon.orchestrator.runner import (
     run_baseline,
     run_optimization,
     run_variants,
 )
-from gamma.strategies.base import register as register_strategy
+from escalon.strategies.base import register as register_strategy
 
 
 # A dummy agent that returns a trace scored by row["expected"] and spec.meta["boost"].

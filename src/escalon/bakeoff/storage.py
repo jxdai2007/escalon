@@ -5,8 +5,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from gamma.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
-from gamma.api.models import Rubric
+from escalon.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
+from escalon.api.models import Rubric
 
 
 _SCHEMA_SQL = """

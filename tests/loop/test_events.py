@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.loop.events import EVENT_KINDS, EventEmitter
+from escalon.loop.events import EVENT_KINDS, EventEmitter
 
 
 def test_event_has_monotonic_sequence():

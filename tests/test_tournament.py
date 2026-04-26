@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from gamma.eval.judge_panel import PairwiseResult
-from gamma.eval.tournament import _seeded_pairs, _verdict_to_score, fit_bradley_terry
+from escalon.eval.judge_panel import PairwiseResult
+from escalon.eval.tournament import _seeded_pairs, _verdict_to_score, fit_bradley_terry
 
 
 def test_seeded_pairs_even() -> None:

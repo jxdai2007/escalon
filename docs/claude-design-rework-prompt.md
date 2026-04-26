@@ -4,9 +4,9 @@ Copy everything below the line and send to Claude Design.
 
 ---
 
-# Gamma rework — keep your visual design, wire to the real backend
+# Escalon rework — keep your visual design, wire to the real backend
 
-Your previous handoff (`lahacks/project/gamma-app.html` + `app/*.jsx`) has great visual design, new pages, and a killer sim mode — we love it and want to keep **all of that**. But it's a standalone prototype that doesn't connect to our backend. Please rework it so the aesthetic and new pages stay, but everything else fits our real stack and API contract.
+Your previous handoff (`lahacks/project/escalon-app.html` + `app/*.jsx`) has great visual design, new pages, and a killer sim mode — we love it and want to keep **all of that**. But it's a standalone prototype that doesn't connect to our backend. Please rework it so the aesthetic and new pages stay, but everything else fits our real stack and API contract.
 
 ## What to KEEP (don't change)
 
@@ -21,12 +21,12 @@ Your previous handoff (`lahacks/project/gamma-app.html` + `app/*.jsx`) has great
 
 Our repo is Vite + React 18 + TypeScript + react-router-dom + Tailwind v4 + @tanstack/react-query + zustand. Not CDN React + Babel standalone.
 
-1. **Split the monolithic HTML into TSX modules** under `gamma-web/src/`:
+1. **Split the monolithic HTML into TSX modules** under `escalon-web/src/`:
    - `src/design-system/cognition.css` — port all of `styles-cognition.css` + `app.css` + `sim.css` + `readable.css` verbatim (no conversion to Tailwind — keep vanilla CSS classes). Delete the old `global.css` @theme block and `tokens.css`. Import `cognition.css` from `main.tsx`.
    - `src/components/` — Sidebar, Header (AppHeader), Sparkline, NodeCircle, LineageTree, Pill, Kbd, Toast, StatusDot, CubeC logo — all `.tsx`.
    - `src/routes/` — LoopList.tsx, LoopViewer.tsx, NewLoop.tsx, RunSim.tsx, Agents.tsx, Strategies.tsx, Rubrics.tsx, Runs.tsx.
    - `src/sim/` — `sim-engine.ts` (rewrite `runPipeline` async-generator in TS), `useSimulation.ts` hook.
-   - `src/lib/gamma-data.ts` — port STRATEGY_CATALOG, FORBIDDEN_RULES, FALLBACK_PICKS, RUBRICS, REFERENCE_AGENTS, JUDGE_PANEL, PIPELINE_STEPS, RF_TAXONOMY as typed constants.
+   - `src/lib/escalon-data.ts` — port STRATEGY_CATALOG, FORBIDDEN_RULES, FALLBACK_PICKS, RUBRICS, REFERENCE_AGENTS, JUDGE_PANEL, PIPELINE_STEPS, RF_TAXONOMY as typed constants.
 
 2. **Swap routing from `useStore().navigate()` → react-router-dom**:
    - `/` → LoopList
@@ -148,8 +148,8 @@ Sim is pure client-side. Keep `sim-engine.jsx` unchanged (port to TS). It simula
 
 ## Agents/Strategies/Rubrics/Runs pages
 
-- `Agents`: use `REFERENCE_AGENTS` from `gamma-data.ts`. On click, navigate to `/sim/${agentId}` (client-side sim, not a real loop creation).
-- `Strategies` + `Rubrics`: entirely static, render from `gamma-data.ts`. Keep as-is.
+- `Agents`: use `REFERENCE_AGENTS` from `escalon-data.ts`. On click, navigate to `/sim/${agentId}` (client-side sim, not a real loop creation).
+- `Strategies` + `Rubrics`: entirely static, render from `escalon-data.ts`. Keep as-is.
 - `Runs`: change source from mock `loops` → `api.listLoops({limit: 100})`. Same table layout.
 
 ## Sidebar fixes
@@ -169,11 +169,11 @@ Sim is pure client-side. Keep `sim-engine.jsx` unchanged (port to TS). It simula
 
 ## Deliverable
 
-A new `gamma-web/` ready to `npm install && npm run build`. TypeScript clean via `npx tsc --noEmit`. All non-sim flows hit real backend running at `http://localhost:8000/api/*` (vite proxy in `vite.config.ts` already set up).
+A new `escalon-web/` ready to `npm install && npm run build`. TypeScript clean via `npx tsc --noEmit`. All non-sim flows hit real backend running at `http://localhost:8000/api/*` (vite proxy in `vite.config.ts` already set up).
 
 **Test plan:**
-1. `cd gamma-web && npm run build` → no errors
-2. Start backend (`uv run uvicorn gamma.api.main:app --port 8000`)
+1. `cd escalon-web && npm run build` → no errors
+2. Start backend (`uv run uvicorn escalon.api.main:app --port 8000`)
 3. `npm run dev` → open `http://localhost:5173`
 4. Navigate `/` → list (empty state acceptable)
 5. `/new` → walk wizard → creates real loop via backend → lands on `/loops/:id`

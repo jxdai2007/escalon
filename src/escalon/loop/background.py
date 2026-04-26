@@ -1,7 +1,7 @@
 """Detached background loop runner. Spec §5.2 (simple asyncio variant for v0).
 
 Uses mock eval/diagnose/pick/apply functions so the demo runs without real LLM keys.
-Real wiring (via gamma.loop.integrations) swaps in at Layer 7 hardening.
+Real wiring (via escalon.loop.integrations) swaps in at Layer 7 hardening.
 """
 
 from __future__ import annotations
@@ -232,13 +232,13 @@ def _build_default_spec_for(agent_id: str, task_description: str):  # noqa: ARG0
 def start_in_background(loop_id: str, db_path: str) -> bool:
     """Return True if started; False if already running.
 
-    Selects pipeline based on GAMMA_USE_MOCK_PIPELINE env var.
+    Selects pipeline based on ESCALON_USE_MOCK_PIPELINE env var.
     """
     import os
     if is_running(loop_id):
         return False
 
-    use_mock = os.environ.get("GAMMA_USE_MOCK_PIPELINE", "0") == "1"
+    use_mock = os.environ.get("ESCALON_USE_MOCK_PIPELINE", "0") == "1"
     pipeline_fn = _run_mock_pipeline if use_mock else _run_real_pipeline
     task = asyncio.create_task(pipeline_fn(loop_id, db_path))
     _RUNNING_TASKS[loop_id] = task

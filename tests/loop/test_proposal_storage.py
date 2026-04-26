@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from gamma.loop.storage import (
+from escalon.loop.storage import (
     init_schema,
     insert_loop,
     insert_strategy_proposal,

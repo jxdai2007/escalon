@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
-from gamma.api.models import Rubric
+from escalon.api.models import Rubric
 
 
 def _utcnow() -> datetime:

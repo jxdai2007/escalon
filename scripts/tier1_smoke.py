@@ -1,6 +1,6 @@
 """Tier 1 integration smoke — 1 sample per agent, ~$0.50 total spend.
 
-Runs the full gamma pipeline: introspect → select → orchestrate → report.
+Runs the full escalon pipeline: introspect → select → orchestrate → report.
 Stubs the diagnosis layer (no SBC trajectory LLM calls) to keep cost tiny.
 Goal: verify end-to-end wiring, not measure real deltas.
 """
@@ -14,21 +14,21 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv("/Users/jollenshoulddai/Desktop/gamma/.env")
+load_dotenv("/Users/jollenshoulddai/Desktop/escalon/.env")
 
-from gamma.agents.humor_captioner import build_spec as build_humor_spec
-from gamma.agents.humor_captioner import load_batch as load_humor
-from gamma.agents.multi_agent_coder import build_spec as build_coder_spec
-from gamma.agents.multi_agent_coder import load_batch as load_coder
-from gamma.agents.react_rag import build_spec as build_rag_spec
-from gamma.agents.react_rag import load_batch as load_rag
-from gamma.api.models import BlockBlame, Diagnosis, FailureMode
-from gamma.eval.rubric import FALLBACK_RUBRICS
-from gamma.introspect.introspector import introspect
-from gamma.introspect.rules import infer_task_properties
-from gamma.introspect.selector import select_strategies
-from gamma.orchestrator.runner import run_optimization
-from gamma.orchestrator.scores import score_ground_truth
+from escalon.agents.humor_captioner import build_spec as build_humor_spec
+from escalon.agents.humor_captioner import load_batch as load_humor
+from escalon.agents.multi_agent_coder import build_spec as build_coder_spec
+from escalon.agents.multi_agent_coder import load_batch as load_coder
+from escalon.agents.react_rag import build_spec as build_rag_spec
+from escalon.agents.react_rag import load_batch as load_rag
+from escalon.api.models import BlockBlame, Diagnosis, FailureMode
+from escalon.eval.rubric import FALLBACK_RUBRICS
+from escalon.introspect.introspector import introspect
+from escalon.introspect.rules import infer_task_properties
+from escalon.introspect.selector import select_strategies
+from escalon.orchestrator.runner import run_optimization
+from escalon.orchestrator.scores import score_ground_truth
 
 
 async def run_agent(

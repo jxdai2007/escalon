@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from gamma.eval.base import EvaluatorResult, StackedEvaluator
+from escalon.eval.base import EvaluatorResult, StackedEvaluator
 
 
 def test_evaluator_result_normalizes_score():

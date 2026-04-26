@@ -1,6 +1,6 @@
-# gamma Autoresearch Loop — Design Spec
+# escalon Autoresearch Loop — Design Spec
 
-**Layer:** 2 of 7 (gamma platform build stack)
+**Layer:** 2 of 7 (escalon platform build stack)
 **Status:** APPROVED (post-brainstorm, 2026-04-24)
 **Supersedes:** one-shot execution orchestrator in `docs/DESIGN.md` §5.8
 **Related specs:** TBD — Layer 1 (eval stack, 80% designed in `docs/DESIGN.md`), Layer 3 (version tree), Layer 4 (agent builder), Layer 5 (intake wizard), Layer 6 (dashboard UI), Layer 7 (platform)
@@ -9,7 +9,7 @@
 
 ## 0. Context
 
-gamma pivoted from one-shot optimizer to **autoresearch platform for AI agents**. The vision: a CORAL/Karpathy-autoresearch style loop applied at the agent level — iteratively modify, eval, accept-or-revert, until the agent is better at its task. Any input shape (task description, code, or examples) flows through an intake wizard into the loop.
+escalon pivoted from one-shot optimizer to **autoresearch platform for AI agents**. The vision: a CORAL/Karpathy-autoresearch style loop applied at the agent level — iteratively modify, eval, accept-or-revert, until the agent is better at its task. Any input shape (task description, code, or examples) flows through an intake wizard into the loop.
 
 This spec defines Layer 2: the autoresearch loop itself. The loop is the organizing principle — everything else (builder, intake, dashboard) plugs into its interface.
 
@@ -283,7 +283,7 @@ class LineageTree(BaseModel):
 
 ```python
 class FailureCorpus:
-    """Append-only, cross-loop. Makes gamma smarter over time."""
+    """Append-only, cross-loop. Makes escalon smarter over time."""
 
     def record(
         self,
@@ -352,7 +352,7 @@ Loop catches `BuildError` → emits `variant_build_failed` → counts toward pla
 ### Registry
 
 ```python
-# src/gamma/strategies/registry.py
+# src/escalon/strategies/registry.py
 REGISTRY: dict[str, Strategy] = {}
 
 def register(cls: type[Strategy]):
@@ -414,7 +414,7 @@ Codegen = same interface as mutate strategies. The loop does not special-case th
 
 ### Hard rules module
 
-`src/gamma/introspect/rules.py` retains `FORBIDDEN` table from `docs/DESIGN.md` Appendix F. Meta-selector vetoes picks whose `(strategy, task_property)` tuple matches `FORBIDDEN` before calling `applicable()`.
+`src/escalon/introspect/rules.py` retains `FORBIDDEN` table from `docs/DESIGN.md` Appendix F. Meta-selector vetoes picks whose `(strategy, task_property)` tuple matches `FORBIDDEN` before calling `applicable()`.
 
 ---
 
@@ -484,7 +484,7 @@ Dashboard renders: `"Estimated cost: $4–7. Your cap: $5. ~15–18 iterations e
 
 ### Kill switch
 
-- Env var `GAMMA_KILL_ALL=1` + SIGTERM → saves state, emits `loop_paused(reason="kill_switch")`, exits cleanly. Safety against runaway continuous loops.
+- Env var `ESCALON_KILL_ALL=1` + SIGTERM → saves state, emits `loop_paused(reason="kill_switch")`, exits cleanly. Safety against runaway continuous loops.
 
 ---
 

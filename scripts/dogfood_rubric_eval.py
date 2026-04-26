@@ -12,10 +12,10 @@ import sys
 
 from dotenv import load_dotenv
 
-from gamma.agents.base import Trace, TraceStep
-from gamma.eval.client import LLMClient
-from gamma.eval.rubric import RubricEvaluator, generate_rubric_from_task
-from gamma.loop.cost_meter import CostMeter
+from escalon.agents.base import Trace, TraceStep
+from escalon.eval.client import LLMClient
+from escalon.eval.rubric import RubricEvaluator, generate_rubric_from_task
+from escalon.loop.cost_meter import CostMeter
 
 
 def _normalize(total: float) -> float:

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from gamma.eval.base import Evaluator, StackedEvaluator
-from gamma.eval.rubric import RubricEvaluator
+from escalon.eval.base import Evaluator, StackedEvaluator
+from escalon.eval.rubric import RubricEvaluator
 
 
 def build_evaluator(spec, *, models: dict[str, str]) -> Evaluator:
@@ -25,7 +25,7 @@ def _build_named(name: str, *, models: dict[str, str], **kwargs) -> Evaluator:
         return RubricEvaluator(judge_model=models["judge"])
     if name == "council":
         # Lazy import — CouncilEvaluator added by T14
-        from gamma.eval.council import CouncilEvaluator, CouncilConfig
+        from escalon.eval.council import CouncilEvaluator, CouncilConfig
         config = CouncilConfig(**kwargs) if kwargs else CouncilConfig()
         return CouncilEvaluator(config=config)
     raise ValueError(f"unknown evaluator name: {name!r}")

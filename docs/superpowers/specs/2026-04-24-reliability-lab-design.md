@@ -6,13 +6,13 @@
 
 ## Summary
 
-Reframe gamma from "agent-improvement loop" to **agent reliability lab**: bake-off (compare models on user's tasks) + loop (evolve a chosen model) + council (cheap-model judging) sharing one unified eval lane. Phase 0 unifies the eval interface. Phase 1 ships the demo trio. Phase 2 adds quality layers post-demo.
+Reframe escalon from "agent-improvement loop" to **agent reliability lab**: bake-off (compare models on user's tasks) + loop (evolve a chosen model) + council (cheap-model judging) sharing one unified eval lane. Phase 0 unifies the eval interface. Phase 1 ships the demo trio. Phase 2 adds quality layers post-demo.
 
 Project codename is unresolved. Spec uses "reliability lab" as working title.
 
 ## Problem
 
-Today gamma evaluates one agent at a time, on one task batch, with one rubric, scored by one LLM-judge. Three concrete gaps:
+Today escalon evaluates one agent at a time, on one task batch, with one rubric, scored by one LLM-judge. Three concrete gaps:
 
 1. **No model comparison.** Engineers cannot answer "which model is best for which part of my workflow?" Generic benchmarks (SWE-bench, HumanEval) don't reflect a specific codebase.
 2. **No unified evaluator interface.** `eval_fn` is a closure inside `build_real_pipeline`; `JudgePanel` and `tournament` exist but are not wired into scoring; new evaluators (council, property tests) cannot be added without ad-hoc branching.
@@ -23,7 +23,7 @@ Today gamma evaluates one agent at a time, on one task batch, with one rubric, s
 - Introduce a `Evaluator` protocol so evaluators stack/swap without engine surgery.
 - Ship a **bake-off** product: one-shot N models × M tasks → matrix recommendation.
 - Ship a **council** evaluator: 30+ cheap LLMs × personas as a low-variance scorer (Karpathy `llm-council` pattern, scaled cheap, used for eval scoring not Q&A).
-- Add **codebase-driven task discovery**: gamma reads a repo and proposes candidate tasks plus auto-generated rubrics.
+- Add **codebase-driven task discovery**: escalon reads a repo and proposes candidate tasks plus auto-generated rubrics.
 - Expose **pipeline model config** in the wizard: user picks executor / judge / mutator from OpenRouter.
 - Preserve existing loop behavior: lineage / wizard / halt mechanics keep working.
 
@@ -68,21 +68,21 @@ Without this, council and bake-off both hardcode against rubric shape and the co
 
 ### Files
 
-- `src/gamma/eval/base.py` (NEW)
-- `src/gamma/eval/rubric.py` (modify — add `RubricEvaluator(Evaluator)` shim around existing functions)
-- `src/gamma/loop/real_pipeline.py` (modify — replace `eval_fn` closure with an `Evaluator` instance)
-- `src/gamma/loop/engine.py` (modify — call `evaluator.score(...)` per trace and merge metadata)
-- `src/gamma/loop/lineage.py` (modify — add `eval_metadata: dict = {}` to `LineageNode`)
-- `src/gamma/loop/config.py` (modify — `LoopConfig.evaluator: str | dict` with default `"rubric"`)
+- `src/escalon/eval/base.py` (NEW)
+- `src/escalon/eval/rubric.py` (modify — add `RubricEvaluator(Evaluator)` shim around existing functions)
+- `src/escalon/loop/real_pipeline.py` (modify — replace `eval_fn` closure with an `Evaluator` instance)
+- `src/escalon/loop/engine.py` (modify — call `evaluator.score(...)` per trace and merge metadata)
+- `src/escalon/loop/lineage.py` (modify — add `eval_metadata: dict = {}` to `LineageNode`)
+- `src/escalon/loop/config.py` (modify — `LoopConfig.evaluator: str | dict` with default `"rubric"`)
 
 ### New types
 
 ```python
-# src/gamma/eval/base.py
+# src/escalon/eval/base.py
 from typing import Any, Protocol
 from pydantic import BaseModel
-from gamma.loop.canonical import Trace
-from gamma.api.models import Rubric
+from escalon.loop.canonical import Trace
+from escalon.api.models import Rubric
 
 
 class EvaluatorResult(BaseModel):
@@ -130,7 +130,7 @@ Storage: SQLite column `eval_metadata TEXT` (JSON-serialized). Additive; no migr
 ### Engine integration
 
 ```python
-# src/gamma/loop/engine.py — sketch
+# src/escalon/loop/engine.py — sketch
 result = await evaluator.score(trace, rubric, ideal_output)
 score_v = result.score
 per_criterion = result.per_criterion
@@ -162,12 +162,12 @@ Today executor / judge / mutator models are hardcoded inside `real_pipeline.py`.
 
 **Files**
 
-- `src/gamma/loop/config.py` — extend `LoopConfig` with a `models: PipelineModels` block.
-- `src/gamma/api/models.py` — add `PipelineModels(executor: str, judge: str, mutator: str)`.
-- `src/gamma/loop/real_pipeline.py` — read from `cfg.models` instead of constants.
-- `src/gamma/api/routes.py` — `GET /api/openrouter/models` (proxied catalog, cached).
-- `gamma-web/src/components/wizard/Step1Agent.tsx` — add model picker UI (3 dropdowns with search).
-- `gamma-web/src/lib/openrouter.ts` (NEW) — fetch and type the catalog.
+- `src/escalon/loop/config.py` — extend `LoopConfig` with a `models: PipelineModels` block.
+- `src/escalon/api/models.py` — add `PipelineModels(executor: str, judge: str, mutator: str)`.
+- `src/escalon/loop/real_pipeline.py` — read from `cfg.models` instead of constants.
+- `src/escalon/api/routes.py` — `GET /api/openrouter/models` (proxied catalog, cached).
+- `escalon-web/src/components/wizard/Step1Agent.tsx` — add model picker UI (3 dropdowns with search).
+- `escalon-web/src/lib/openrouter.ts` (NEW) — fetch and type the catalog.
 
 **Defaults** (preserve current behavior)
 
@@ -182,12 +182,12 @@ The current hardcoded model values in `real_pipeline.py` become the defaults for
 
 ### 2. Council evaluator
 
-`src/gamma/eval/council.py` — Karpathy `llm-council` pattern, scaled to 30 cheap-model seats (10 model families × 3 personas), Stage 1 only for v1.
+`src/escalon/eval/council.py` — Karpathy `llm-council` pattern, scaled to 30 cheap-model seats (10 model families × 3 personas), Stage 1 only for v1.
 
 **New module sketch**
 
 ```python
-# src/gamma/eval/council.py
+# src/escalon/eval/council.py
 DEFAULT_ROSTER = [   # 10 cheap families on OpenRouter — diverse providers
     "deepseek/deepseek-chat",
     "moonshotai/kimi-k2",
@@ -229,7 +229,7 @@ class CouncilEvaluator:
         ...
 ```
 
-**Persona library** — `src/gamma/eval/personas.yaml` (NEW). v1 ships ~15 well-tested archetypes; library can grow to 30+ later. With `personas_per_model = 3` and `len(roster) = 10`, only 3 personas per model are sampled per call, so 15 in the library is enough to give variety while keeping prompt quality high. Sketch:
+**Persona library** — `src/escalon/eval/personas.yaml` (NEW). v1 ships ~15 well-tested archetypes; library can grow to 30+ later. With `personas_per_model = 3` and `len(roster) = 10`, only 3 personas per model are sampled per call, so 15 in the library is enough to give variety while keeping prompt quality high. Sketch:
 
 ```yaml
 - name: skeptical_engineer
@@ -282,11 +282,11 @@ class CouncilEvaluator:
 
 **Files**
 
-- `src/gamma/eval/council.py` (NEW)
-- `src/gamma/eval/personas.yaml` (NEW)
-- `src/gamma/eval/openrouter_client.py` (NEW — async OpenRouter wrapper with retry/jitter and per-model rate-limit awareness)
-- `gamma-web/src/components/CouncilHistogram.tsx` (NEW)
-- `gamma-web/src/components/NodeDetailPanel.tsx` (modify — render histogram if `eval_metadata.council` present)
+- `src/escalon/eval/council.py` (NEW)
+- `src/escalon/eval/personas.yaml` (NEW)
+- `src/escalon/eval/openrouter_client.py` (NEW — async OpenRouter wrapper with retry/jitter and per-model rate-limit awareness)
+- `escalon-web/src/components/CouncilHistogram.tsx` (NEW)
+- `escalon-web/src/components/NodeDetailPanel.tsx` (modify — render histogram if `eval_metadata.council` present)
 
 **Dependencies**
 
@@ -306,10 +306,10 @@ class CouncilEvaluator:
 
 New product: one-shot multi-model multi-task comparison driven by codebase exploration.
 
-**Package**: `src/gamma/bakeoff/` (NEW)
+**Package**: `src/escalon/bakeoff/` (NEW)
 
 ```
-src/gamma/bakeoff/
+src/escalon/bakeoff/
 ├── __init__.py
 ├── config.py        # BakeoffConfig, BakeoffTask, BakeoffResult
 ├── explorer.py      # codebase scan → file shortlist
@@ -432,7 +432,7 @@ GET    /api/bakeoffs/:id/events         # SSE stream of cell completions
 **Codebase intake** (v1)
 
 - Primary: `repo_url` (HTTPS git URL, public repos only). Server clones to ephemeral directory under `runs/bakeoff/<id>/`.
-- Fallback: `repo_path` (local absolute path; dev mode only; gated by env var `GAMMA_ALLOW_LOCAL_BAKEOFF=1`).
+- Fallback: `repo_path` (local absolute path; dev mode only; gated by env var `ESCALON_ALLOW_LOCAL_BAKEOFF=1`).
 - Out of scope v1: file upload, private repos with auth, branch picker.
 - Repo size cap: 100 MB clone. Reject larger repos with explicit error.
 
@@ -500,8 +500,8 @@ Drop-in template alongside auto-generation. Tiny.
 
 **Files**
 
-- `src/gamma/eval/rubric.py` — add constant `RUBRIC_PRESET_6DIM` with 6 `RubricCriterion`: Impact, Depth, Usability, Creativity, Demo-Ceiling, Feasibility (each 1.0 weight by default).
-- `gamma-web/src/components/wizard/Step1Agent.tsx` — replace single-criterion stub with picker:
+- `src/escalon/eval/rubric.py` — add constant `RUBRIC_PRESET_6DIM` with 6 `RubricCriterion`: Impact, Depth, Usability, Creativity, Demo-Ceiling, Feasibility (each 1.0 weight by default).
+- `escalon-web/src/components/wizard/Step1Agent.tsx` — replace single-criterion stub with picker:
   - "Auto-generate from task description" (default; existing engine)
   - "6-dim preset (Impact / Depth / Usability / Creativity / Demo / Feasibility)"
   - "Custom" (deferred to Phase 2 wizard step)
@@ -518,7 +518,7 @@ Drop-in template alongside auto-generation. Tiny.
 
 ### 5. Hypothesis property-test evaluator
 
-- New: `src/gamma/eval/property_test.py` (`PropertyTestEvaluator`).
+- New: `src/escalon/eval/property_test.py` (`PropertyTestEvaluator`).
 - Adds `hypothesis` to `pyproject.toml` deps.
 - Calls `code_exec` under the hood; runs property tests against `trace.output`.
 - Score = `invariants_preserved / invariants_total`; counterexamples in metadata.
@@ -584,39 +584,39 @@ Drop-in template alongside auto-generation. Tiny.
 
 **New files**
 
-- `src/gamma/eval/base.py`
-- `src/gamma/eval/council.py`
-- `src/gamma/eval/personas.yaml`
-- `src/gamma/eval/openrouter_client.py`
-- `src/gamma/bakeoff/__init__.py`
-- `src/gamma/bakeoff/config.py`
-- `src/gamma/bakeoff/explorer.py`
-- `src/gamma/bakeoff/proposer.py`
-- `src/gamma/bakeoff/runner.py`
-- `src/gamma/bakeoff/storage.py`
-- `src/gamma/bakeoff/api.py`
-- `gamma-web/src/lib/openrouter.ts`
-- `gamma-web/src/components/CouncilHistogram.tsx`
-- `gamma-web/src/components/BakeoffWizard.tsx`
-- `gamma-web/src/components/BakeoffMatrix.tsx`
-- `gamma-web/src/components/BakeoffCellDetail.tsx`
-- `gamma-web/src/routes/BakeoffNew.tsx`
-- `gamma-web/src/routes/BakeoffViewer.tsx`
+- `src/escalon/eval/base.py`
+- `src/escalon/eval/council.py`
+- `src/escalon/eval/personas.yaml`
+- `src/escalon/eval/openrouter_client.py`
+- `src/escalon/bakeoff/__init__.py`
+- `src/escalon/bakeoff/config.py`
+- `src/escalon/bakeoff/explorer.py`
+- `src/escalon/bakeoff/proposer.py`
+- `src/escalon/bakeoff/runner.py`
+- `src/escalon/bakeoff/storage.py`
+- `src/escalon/bakeoff/api.py`
+- `escalon-web/src/lib/openrouter.ts`
+- `escalon-web/src/components/CouncilHistogram.tsx`
+- `escalon-web/src/components/BakeoffWizard.tsx`
+- `escalon-web/src/components/BakeoffMatrix.tsx`
+- `escalon-web/src/components/BakeoffCellDetail.tsx`
+- `escalon-web/src/routes/BakeoffNew.tsx`
+- `escalon-web/src/routes/BakeoffViewer.tsx`
 
 **Modified files**
 
-- `src/gamma/eval/rubric.py` (`RubricEvaluator` shim, `RUBRIC_PRESET_6DIM` constant)
-- `src/gamma/loop/real_pipeline.py` (Evaluator instance instead of `eval_fn` closure; read pipeline models from config)
-- `src/gamma/loop/engine.py` (call `evaluator.score()`; merge `eval_metadata` into lineage)
-- `src/gamma/loop/lineage.py` (`eval_metadata` field on `LineageNode`)
-- `src/gamma/loop/config.py` (`evaluator` field, `models: PipelineModels` block)
-- `src/gamma/api/models.py` (`PipelineModels` model)
-- `src/gamma/api/routes.py` (mount bake-off router; `GET /api/openrouter/models`)
-- `src/gamma/api/main.py` (register bake-off router)
-- `src/gamma/loop/storage.py` (add `eval_metadata` column to lineage)
-- `gamma-web/src/App.tsx` (register bake-off routes)
-- `gamma-web/src/components/wizard/Step1Agent.tsx` (rubric preset picker, model picker)
-- `gamma-web/src/components/NodeDetailPanel.tsx` (council histogram)
+- `src/escalon/eval/rubric.py` (`RubricEvaluator` shim, `RUBRIC_PRESET_6DIM` constant)
+- `src/escalon/loop/real_pipeline.py` (Evaluator instance instead of `eval_fn` closure; read pipeline models from config)
+- `src/escalon/loop/engine.py` (call `evaluator.score()`; merge `eval_metadata` into lineage)
+- `src/escalon/loop/lineage.py` (`eval_metadata` field on `LineageNode`)
+- `src/escalon/loop/config.py` (`evaluator` field, `models: PipelineModels` block)
+- `src/escalon/api/models.py` (`PipelineModels` model)
+- `src/escalon/api/routes.py` (mount bake-off router; `GET /api/openrouter/models`)
+- `src/escalon/api/main.py` (register bake-off router)
+- `src/escalon/loop/storage.py` (add `eval_metadata` column to lineage)
+- `escalon-web/src/App.tsx` (register bake-off routes)
+- `escalon-web/src/components/wizard/Step1Agent.tsx` (rubric preset picker, model picker)
+- `escalon-web/src/components/NodeDetailPanel.tsx` (council histogram)
 - `pyproject.toml` (deps: `pyyaml` if not already present)
 
 ## Appendix B — Sequencing within Phase 1

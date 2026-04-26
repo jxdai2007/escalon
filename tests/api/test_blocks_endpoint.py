@@ -14,17 +14,17 @@ from fastapi.testclient import TestClient
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db = tmp_path / "blocks.sqlite"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
-    from gamma.api.main import app
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
+    from escalon.api.main import app
     return TestClient(app)
 
 
 def _seed_loop(loop_id: str, blocks: list[dict]) -> None:
     spec = {"name": "t", "blocks": blocks, "version_id": "v0"}
-    db_path = os.environ.get("GAMMA_DB_PATH", "gamma.db")
+    db_path = os.environ.get("ESCALON_DB_PATH", "escalon.db")
     conn = sqlite3.connect(db_path, isolation_level=None)
     conn.row_factory = sqlite3.Row
-    from gamma.loop.storage import init_schema
+    from escalon.loop.storage import init_schema
     init_schema(conn)
     conn.execute(
         """INSERT INTO loops (id, agent_id, mode, budget_json, continues_from_loop_id, agent_spec_json)

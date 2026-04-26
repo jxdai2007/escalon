@@ -70,7 +70,7 @@ def build_real_pipeline(
     client = LLMClient(cost_meter=cost_meter)
     _rubric_cache: dict[str, Any] = {}
 
-    _concurrency = int(_os.environ.get("GAMMA_LLM_CONCURRENCY", "8"))
+    _concurrency = int(_os.environ.get("ESCALON_LLM_CONCURRENCY", "8"))
     # Semaphore is created per pipeline instance so concurrent pipelines don't share limits.
     _semaphore = asyncio.Semaphore(_concurrency)
 

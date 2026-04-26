@@ -71,9 +71,9 @@ papers/
 
 # Claude Code
 .claude/
-gamma-web/node_modules/
-gamma-web/dist/
-gamma-web/.env.development
+escalon-web/node_modules/
+escalon-web/dist/
+escalon-web/.env.development
 
 # Playwright session transcripts (large JSONL + console logs)
 .playwright-mcp/
@@ -82,10 +82,10 @@ gamma-web/.env.development
 lahacks26planning/
 
 # Whitelist frontend source code
-!gamma-web/src/
-!gamma-web/src/lib/
-!gamma-web/src/store/
-!gamma-web/src/design-system/
+!escalon-web/src/
+!escalon-web/src/lib/
+!escalon-web/src/store/
+!escalon-web/src/design-system/
 data/
 !data/.gitkeep
 !runs/.gitkeep

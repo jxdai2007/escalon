@@ -8,7 +8,7 @@ A single Sonnet call generates a small rubric (criteria + weights) AND a list
 of `n` representative tasks for the described agent. Each task is shaped into
 a `BakeoffTask`.
 
-Spec §4.12. Mirrors the pattern of `src/gamma/intake/spec_inference.py`.
+Spec §4.12. Mirrors the pattern of `src/escalon/intake/spec_inference.py`.
 """
 
 from __future__ import annotations
@@ -17,9 +17,9 @@ import json
 import logging
 import uuid
 
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.bakeoff.config import BakeoffTask
-from gamma.eval.openrouter_client import OpenRouterClient
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import BakeoffTask
+from escalon.eval.openrouter_client import OpenRouterClient
 
 log = logging.getLogger(__name__)
 

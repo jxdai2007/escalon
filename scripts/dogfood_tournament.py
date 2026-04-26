@@ -12,10 +12,10 @@ import sys
 
 from dotenv import load_dotenv
 
-from gamma.eval.client import LLMClient
-from gamma.eval.judge_panel import JudgePanel
-from gamma.eval.tournament import run_tournament
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.eval.judge_panel import JudgePanel
+from escalon.eval.tournament import run_tournament
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:

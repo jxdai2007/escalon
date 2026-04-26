@@ -1,6 +1,6 @@
-# gamma Dashboard UI — Design Spec
+# escalon Dashboard UI — Design Spec
 
-**Layer:** 6 of 7 (gamma platform build stack)
+**Layer:** 6 of 7 (escalon platform build stack)
 **Status:** APPROVED (post-brainstorm, 2026-04-24)
 **Related:** Layer 2 autoresearch loop (shipped — see `2026-04-24-autoresearch-loop-design.md`). Consumes Layer 2's event stream + storage via REST+SSE.
 
@@ -38,7 +38,7 @@ zustand (global state)
 EventSource (native SSE, no dep)
 ```
 
-**Dev command:** `cd gamma-web && npm run dev` → port 5173, proxies `/api/*` → `http://localhost:8000`.
+**Dev command:** `cd escalon-web && npm run dev` → port 5173, proxies `/api/*` → `http://localhost:8000`.
 
 ---
 
@@ -284,7 +284,7 @@ All endpoints under `/api`. Backend base URL = configurable via env `VITE_API_BA
 Must mirror backend pydantic models exactly. Generated from backend OpenAPI schema OR hand-maintained.
 
 ```typescript
-// Mirrors gamma.loop.config.AgentVersion
+// Mirrors escalon.loop.config.AgentVersion
 export interface AgentVersion {
   id: string;
   spec: AgentSpec;
@@ -293,7 +293,7 @@ export interface AgentVersion {
   arch_profile: Record<string, unknown> | null;
 }
 
-// Mirrors gamma.agents.base.AgentSpec
+// Mirrors escalon.agents.base.AgentSpec
 export interface AgentSpec {
   agent_id: string;
   archetype: "solo" | "multi-agent" | "tool-heavy" | "rag-heavy" | "hybrid";
@@ -313,7 +313,7 @@ export interface Block {
   meta: Record<string, unknown>;
 }
 
-// Mirrors gamma.loop.lineage.LineageNode (tree endpoint response item)
+// Mirrors escalon.loop.lineage.LineageNode (tree endpoint response item)
 export interface LineageNode {
   id: string;
   parent_id: string | null;
@@ -335,7 +335,7 @@ export interface LineageTree {
   nodes: LineageNode[];
 }
 
-// Mirrors gamma.loop.events.Event
+// Mirrors escalon.loop.events.Event
 export interface LoopEvent {
   loop_id: string;
   sequence_id: number;

@@ -19,7 +19,7 @@ import {
 import {
   GLOSSARY,
   STRATEGY_CATALOG,
-} from "@/lib/gamma-data";
+} from "@/lib/escalon-data";
 import {
   strategyBackend,
   strategyDisplay,

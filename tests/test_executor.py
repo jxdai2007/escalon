@@ -1,11 +1,11 @@
-"""Tests for gamma.agents.executor — meta-flag interpretation with stubbed client."""
+"""Tests for escalon.agents.executor — meta-flag interpretation with stubbed client."""
 
 from __future__ import annotations
 
 import asyncio
 
-from gamma.agents.base import Block
-from gamma.agents.executor import _is_no_issue, execute_block
+from escalon.agents.base import Block
+from escalon.agents.executor import _is_no_issue, execute_block
 
 
 class StubClient:

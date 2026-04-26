@@ -1,4 +1,4 @@
-/* gamma cognition design system — ported verbatim from prototype.
+/* escalon cognition design system — ported verbatim from prototype.
    Source files (in order):
      1. styles-cognition.css  (base tokens + components)
      2. app.css               (toast, ranges, fullscreen layout)
@@ -11,7 +11,7 @@
    1. styles-cognition.css — base tokens + components
    ============================================================ */
 
-/* gamma — cognition-inspired aesthetic
+/* escalon — cognition-inspired aesthetic
    Original implementation. Vocabulary: deep navy canvas, blue/mint accents,
    condensed display sans, ASCII halftone texture, brackets-as-decoration. */
 
@@ -1165,7 +1165,7 @@ body {
    2. app.css — toast + range inputs + fullscreen layout
    ============================================================ */
 
-/* gamma-app additions — toast, range inputs, fullscreen layout */
+/* escalon-app additions — toast, range inputs, fullscreen layout */
 
 html, body, #root { height: 100%; }
 body { overflow: hidden; }

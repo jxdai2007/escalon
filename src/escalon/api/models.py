@@ -1,4 +1,4 @@
-"""Pydantic request/response models for the gamma HTTP API.
+"""Pydantic request/response models for the escalon HTTP API.
 
 Mirrors DESIGN.md §6 schemas. Referenced also by §5.1 (ArchProfile) and §5.6 (StrategyPick).
 """
@@ -150,7 +150,7 @@ class ResultResponse(BaseModel):
 
 
 class PipelineModels(BaseModel):
-    """Model identifiers for the three pipeline roles. Defaults match src/gamma/config.py."""
+    """Model identifiers for the three pipeline roles. Defaults match src/escalon/config.py."""
 
     executor: str = "openrouter/anthropic/claude-sonnet-4-5"
     judge: str = "openrouter/anthropic/claude-sonnet-4-5"

@@ -1,7 +1,7 @@
 import pytest
 from pathlib import Path
 from unittest.mock import AsyncMock
-from gamma.bakeoff.proposer import propose_tasks
+from escalon.bakeoff.proposer import propose_tasks
 
 
 @pytest.mark.asyncio

@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from gamma.agents.base import AgentSpec, Trace
-from gamma.api.models import ArchProfile
-from gamma.introspect.rules import infer_task_properties  # noqa: F401 — re-exported
+from escalon.agents.base import AgentSpec, Trace
+from escalon.api.models import ArchProfile
+from escalon.introspect.rules import infer_task_properties  # noqa: F401 — re-exported
 
 if TYPE_CHECKING:
-    from gamma.eval.client import LLMClient
+    from escalon.eval.client import LLMClient
 
 Archetype = Literal["solo", "multi-agent", "tool-heavy", "rag-heavy", "hybrid"]
 
@@ -88,7 +88,7 @@ async def introspect(
 # Bonus: LLM-based archetype classifier for unknown/custom agents
 # ---------------------------------------------------------------------------
 
-_CLASSIFY_PROMPT = """You are gamma, an architecture-aware meta-optimizer.
+_CLASSIFY_PROMPT = """You are escalon, an architecture-aware meta-optimizer.
 Given an agent spec summary, return ONLY one of these archetypes (exact string):
   solo | multi-agent | tool-heavy | rag-heavy | hybrid
 
@@ -112,10 +112,10 @@ async def classify_via_llm(
     a fresh LLMClient() when None. Returns a validated archetype string; on failure
     returns the heuristic result.
     """
-    from gamma.config import RUBRIC_JUDGE_MODEL
+    from escalon.config import RUBRIC_JUDGE_MODEL
 
     if client is None:
-        from gamma.eval.client import LLMClient
+        from escalon.eval.client import LLMClient
         client = LLMClient()
 
     prompt = _CLASSIFY_PROMPT.format(

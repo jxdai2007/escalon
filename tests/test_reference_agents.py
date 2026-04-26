@@ -9,7 +9,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from gamma.api.reference_agents import router
+from escalon.api.reference_agents import router
 
 app = FastAPI()
 app.include_router(router)

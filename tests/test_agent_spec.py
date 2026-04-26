@@ -1,8 +1,8 @@
-"""Tests for gamma.agents.base.AgentSpec transforms (used by strategies)."""
+"""Tests for escalon.agents.base.AgentSpec transforms (used by strategies)."""
 
 from __future__ import annotations
 
-from gamma.agents.base import AgentSpec, Block, get_runner, register_runner
+from escalon.agents.base import AgentSpec, Block, get_runner, register_runner
 
 
 def _mk_spec() -> AgentSpec:

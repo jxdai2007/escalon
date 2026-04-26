@@ -4,7 +4,7 @@
 
 **Goal:** Build the autoresearch loop engine (Layer 2 of 7) — iterative agent improvement via diagnose → pick → build → eval → accept-or-revert, producing a strict top-down lineage tree over a live event stream.
 
-**Architecture:** Pure-Python async engine. Reuses existing `AgentSpec`, `Trace`, strategy registry, and `orchestrator.runner._run_agent_batch` for batch eval. New `src/gamma/loop/` package holds lineage, events, budget, cost-meter, engine, and storage. New FastAPI routes `/api/loops/*` supersede the old `/api/agents/{id}/optimize` endpoint. Event-sourced design: every iter emits events to an append-only SQLite log; dashboard replays by sequence-id.
+**Architecture:** Pure-Python async engine. Reuses existing `AgentSpec`, `Trace`, strategy registry, and `orchestrator.runner._run_agent_batch` for batch eval. New `src/escalon/loop/` package holds lineage, events, budget, cost-meter, engine, and storage. New FastAPI routes `/api/loops/*` supersede the old `/api/agents/{id}/optimize` endpoint. Event-sourced design: every iter emits events to an append-only SQLite log; dashboard replays by sequence-id.
 
 **Tech Stack:** Python 3.12, Pydantic v2, FastAPI + sse-starlette, SQLite via `sqlite3` stdlib, pytest-asyncio.
 
@@ -19,7 +19,7 @@
 **New files:**
 
 ```
-src/gamma/loop/
+src/escalon/loop/
 ├── __init__.py              # package marker + re-exports
 ├── config.py                # LoopConfig, Budget, UserDirective, AgentVersion, StrategyPickExt
 ├── lineage.py               # LineageNode, LineageTree
@@ -32,7 +32,7 @@ src/gamma/loop/
 ├── engine.py                # run_loop() — the main algorithm
 └── errors.py                # BuildError + loop-specific exceptions
 
-src/gamma/api/
+src/escalon/api/
 └── loops.py                 # 11 REST endpoints for /api/loops/*
 
 tests/loop/
@@ -53,10 +53,10 @@ tests/loop/
 ```
 
 **Files modified:**
-- `src/gamma/api/main.py` — mount new loops router
-- `src/gamma/strategies/base.py` — add `BuildError` re-export (thin shim)
+- `src/escalon/api/main.py` — mount new loops router
+- `src/escalon/strategies/base.py` — add `BuildError` re-export (thin shim)
 
-**Files NOT touched:** existing `src/gamma/agents/*`, `src/gamma/eval/*`, `src/gamma/introspect/*`, `src/gamma/strategies/*` (except base.py shim), `src/gamma/orchestrator/*`. The loop wraps, not replaces.
+**Files NOT touched:** existing `src/escalon/agents/*`, `src/escalon/eval/*`, `src/escalon/introspect/*`, `src/escalon/strategies/*` (except base.py shim), `src/escalon/orchestrator/*`. The loop wraps, not replaces.
 
 ---
 
@@ -66,27 +66,27 @@ These are used by the engine but produced by other layers. The plan MOCKS them i
 
 | Dependency | Source | Used for |
 |---|---|---|
-| `AgentSpec`, `Trace`, `Block` | `src/gamma/agents/base.py` | Agent representation |
-| `get_strategy(name)` | `src/gamma/strategies/base.py` | Strategy lookup |
-| `StrategyPick`, `Diagnosis`, `Rubric`, `ArchProfile` | `src/gamma/api/models.py` | Pydantic types |
-| `_run_agent_batch(spec, rows, score_fn)` | `src/gamma/orchestrator/runner.py` | Batch eval primitive |
-| `diagnose_fn(agent, traces) -> Diagnosis` | `src/gamma/eval/diagnose.py` (exists) | Per-iter diagnosis |
-| `meta_select(...)` | `src/gamma/introspect/selector.py` (exists) | Strategy picking |
+| `AgentSpec`, `Trace`, `Block` | `src/escalon/agents/base.py` | Agent representation |
+| `get_strategy(name)` | `src/escalon/strategies/base.py` | Strategy lookup |
+| `StrategyPick`, `Diagnosis`, `Rubric`, `ArchProfile` | `src/escalon/api/models.py` | Pydantic types |
+| `_run_agent_batch(spec, rows, score_fn)` | `src/escalon/orchestrator/runner.py` | Batch eval primitive |
+| `diagnose_fn(agent, traces) -> Diagnosis` | `src/escalon/eval/diagnose.py` (exists) | Per-iter diagnosis |
+| `meta_select(...)` | `src/escalon/introspect/selector.py` (exists) | Strategy picking |
 
 ---
 
 ## Task 0: Setup
 
 **Files:**
-- Create: `src/gamma/loop/__init__.py`
+- Create: `src/escalon/loop/__init__.py`
 - Create: `tests/loop/__init__.py`
 - Modify: `pyproject.toml` (add `pytest-asyncio` was already present; no change needed — verify)
 
 - [ ] **Step 1: Create empty package markers**
 
 ```bash
-mkdir -p src/gamma/loop tests/loop
-touch src/gamma/loop/__init__.py tests/loop/__init__.py
+mkdir -p src/escalon/loop tests/loop
+touch src/escalon/loop/__init__.py tests/loop/__init__.py
 ```
 
 - [ ] **Step 2: Verify test harness runs**
@@ -97,7 +97,7 @@ Expected: collects existing tests without errors.
 - [ ] **Step 3: Commit**
 
 ```bash
-git add src/gamma/loop/__init__.py tests/loop/__init__.py
+git add src/escalon/loop/__init__.py tests/loop/__init__.py
 git commit -m "feat(loop): add empty loop package scaffold"
 ```
 
@@ -106,7 +106,7 @@ git commit -m "feat(loop): add empty loop package scaffold"
 ## Task 1: Pydantic models — Budget
 
 **Files:**
-- Create: `src/gamma/loop/config.py`
+- Create: `src/escalon/loop/config.py`
 - Create: `tests/loop/test_config.py`
 
 - [ ] **Step 1: Write failing test**
@@ -122,7 +122,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from gamma.loop.config import Budget
+from escalon.loop.config import Budget
 
 
 def _state(iter_n=0, total_cost=0.0, started_seconds_ago=0, plateau_counter=0):
@@ -178,11 +178,11 @@ def test_budget_plateau_disabled_when_none():
 - [ ] **Step 2: Run test to verify failure**
 
 Run: `uv run pytest tests/loop/test_config.py -v`
-Expected: FAIL — `ModuleNotFoundError: No module named 'gamma.loop.config'`.
+Expected: FAIL — `ModuleNotFoundError: No module named 'escalon.loop.config'`.
 
 - [ ] **Step 3: Implement Budget**
 
-Create `src/gamma/loop/config.py`:
+Create `src/escalon/loop/config.py`:
 
 ```python
 """Loop configuration + Pydantic models. Spec §1, §4."""
@@ -223,7 +223,7 @@ Expected: 6 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/loop/config.py tests/loop/test_config.py
+git add src/escalon/loop/config.py tests/loop/test_config.py
 git commit -m "feat(loop): Budget with iter/cost/wall/plateau caps"
 ```
 
@@ -232,7 +232,7 @@ git commit -m "feat(loop): Budget with iter/cost/wall/plateau caps"
 ## Task 2: Pydantic models — AgentVersion, LoopConfig, UserDirective, LoopResult
 
 **Files:**
-- Modify: `src/gamma/loop/config.py`
+- Modify: `src/escalon/loop/config.py`
 - Modify: `tests/loop/test_config.py`
 
 - [ ] **Step 1: Append failing tests**
@@ -240,8 +240,8 @@ git commit -m "feat(loop): Budget with iter/cost/wall/plateau caps"
 Append to `tests/loop/test_config.py`:
 
 ```python
-from gamma.agents.base import AgentSpec, Block
-from gamma.loop.config import (
+from escalon.agents.base import AgentSpec, Block
+from escalon.loop.config import (
     AgentVersion,
     LoopConfig,
     LoopMode,
@@ -302,7 +302,7 @@ Expected: 4 new FAILs for `ImportError` on AgentVersion, LoopConfig, UserDirecti
 
 - [ ] **Step 3: Extend config.py**
 
-Append to `src/gamma/loop/config.py`:
+Append to `src/escalon/loop/config.py`:
 
 ```python
 from ..agents.base import AgentSpec
@@ -371,7 +371,7 @@ Expected: 10 passed (6 original + 4 new).
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/loop/config.py tests/loop/test_config.py
+git add src/escalon/loop/config.py tests/loop/test_config.py
 git commit -m "feat(loop): AgentVersion, LoopConfig, UserDirective, LoopResult models"
 ```
 
@@ -380,7 +380,7 @@ git commit -m "feat(loop): AgentVersion, LoopConfig, UserDirective, LoopResult m
 ## Task 3: LineageNode + LineageTree
 
 **Files:**
-- Create: `src/gamma/loop/lineage.py`
+- Create: `src/escalon/loop/lineage.py`
 - Create: `tests/loop/test_lineage.py`
 
 - [ ] **Step 1: Write failing test**
@@ -392,9 +392,9 @@ Create `tests/loop/test_lineage.py`:
 
 from __future__ import annotations
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.loop.config import AgentVersion
-from gamma.loop.lineage import LineageNode, LineageTree
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.loop.config import AgentVersion
+from escalon.loop.lineage import LineageNode, LineageTree
 
 
 def _av(vid: str, score: float = 0.0, layer: int = 0) -> AgentVersion:
@@ -485,11 +485,11 @@ def test_worst_traces_of_returns_k_lowest_scored():
 - [ ] **Step 2: Run to verify failure**
 
 Run: `uv run pytest tests/loop/test_lineage.py -v`
-Expected: FAIL — `ModuleNotFoundError: No module named 'gamma.loop.lineage'`.
+Expected: FAIL — `ModuleNotFoundError: No module named 'escalon.loop.lineage'`.
 
 - [ ] **Step 3: Implement lineage.py**
 
-Create `src/gamma/loop/lineage.py`:
+Create `src/escalon/loop/lineage.py`:
 
 ```python
 """LineageTree — strict top-down accepted-spine tree. Spec §2."""
@@ -614,7 +614,7 @@ Don't commit yet — Task 4 creates `canonical.py` which `lineage.py` imports. P
 ## Task 4: Canonical form hashing
 
 **Files:**
-- Create: `src/gamma/loop/canonical.py`
+- Create: `src/escalon/loop/canonical.py`
 - Create: `tests/loop/test_canonical.py`
 
 - [ ] **Step 1: Write failing test**
@@ -626,8 +626,8 @@ Create `tests/loop/test_canonical.py`:
 
 from __future__ import annotations
 
-from gamma.agents.base import AgentSpec, Block
-from gamma.loop.canonical import canonical_form
+from escalon.agents.base import AgentSpec, Block
+from escalon.loop.canonical import canonical_form
 
 
 def _spec(prompt: str = "be funny", model: str = "m") -> AgentSpec:
@@ -674,7 +674,7 @@ Expected: FAIL — module not found.
 
 - [ ] **Step 3: Implement canonical.py**
 
-Create `src/gamma/loop/canonical.py`:
+Create `src/escalon/loop/canonical.py`:
 
 ```python
 """Canonical form hashing for duplicate-variant detection. Spec §6.6."""
@@ -715,7 +715,7 @@ Expected: all passed (4 canonical + 6 lineage = 10).
 - [ ] **Step 5: Commit both tasks together**
 
 ```bash
-git add src/gamma/loop/lineage.py src/gamma/loop/canonical.py tests/loop/test_lineage.py tests/loop/test_canonical.py
+git add src/escalon/loop/lineage.py src/escalon/loop/canonical.py tests/loop/test_lineage.py tests/loop/test_canonical.py
 git commit -m "feat(loop): LineageTree + canonical form hashing"
 ```
 
@@ -724,7 +724,7 @@ git commit -m "feat(loop): LineageTree + canonical form hashing"
 ## Task 5: Event model + EventEmitter
 
 **Files:**
-- Create: `src/gamma/loop/events.py`
+- Create: `src/escalon/loop/events.py`
 - Create: `tests/loop/test_events.py`
 
 - [ ] **Step 1: Write failing test**
@@ -738,7 +738,7 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.loop.events import EVENT_KINDS, Event, EventEmitter
+from escalon.loop.events import EVENT_KINDS, Event, EventEmitter
 
 
 def test_event_has_monotonic_sequence():
@@ -791,7 +791,7 @@ Expected: all fail — module missing.
 
 - [ ] **Step 3: Implement events.py**
 
-Create `src/gamma/loop/events.py`:
+Create `src/escalon/loop/events.py`:
 
 ```python
 """Event model + in-memory emitter. Spec §1, §5.5.
@@ -866,7 +866,7 @@ Expected: 5 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/loop/events.py tests/loop/test_events.py
+git add src/escalon/loop/events.py tests/loop/test_events.py
 git commit -m "feat(loop): Event + EventEmitter with kind registry + replay"
 ```
 
@@ -875,7 +875,7 @@ git commit -m "feat(loop): Event + EventEmitter with kind registry + replay"
 ## Task 6: CostMeter
 
 **Files:**
-- Create: `src/gamma/loop/cost_meter.py`
+- Create: `src/escalon/loop/cost_meter.py`
 - Create: `tests/loop/test_cost_meter.py`
 
 - [ ] **Step 1: Write failing test**
@@ -887,7 +887,7 @@ Create `tests/loop/test_cost_meter.py`:
 
 from __future__ import annotations
 
-from gamma.loop.cost_meter import CostMeter
+from escalon.loop.cost_meter import CostMeter
 
 
 def test_record_accumulates_by_provider():
@@ -918,7 +918,7 @@ Expected: FAIL — module missing.
 
 - [ ] **Step 3: Implement cost_meter.py**
 
-Create `src/gamma/loop/cost_meter.py`:
+Create `src/escalon/loop/cost_meter.py`:
 
 ```python
 """LLM call cost tracking. Spec §4."""
@@ -967,7 +967,7 @@ Expected: 3 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/loop/cost_meter.py tests/loop/test_cost_meter.py
+git add src/escalon/loop/cost_meter.py tests/loop/test_cost_meter.py
 git commit -m "feat(loop): CostMeter with per-provider pricing"
 ```
 
@@ -976,8 +976,8 @@ git commit -m "feat(loop): CostMeter with per-provider pricing"
 ## Task 7: Storage schema + SQLite helpers
 
 **Files:**
-- Create: `src/gamma/loop/schema.sql`
-- Create: `src/gamma/loop/storage.py`
+- Create: `src/escalon/loop/schema.sql`
+- Create: `src/escalon/loop/storage.py`
 - Create: `tests/loop/test_storage.py`
 - Create: `tests/loop/conftest.py`
 
@@ -995,7 +995,7 @@ from pathlib import Path
 
 import pytest
 
-from gamma.loop.storage import init_schema
+from escalon.loop.storage import init_schema
 
 
 @pytest.fixture
@@ -1018,8 +1018,8 @@ from __future__ import annotations
 
 import json
 
-from gamma.loop.events import Event
-from gamma.loop.storage import (
+from escalon.loop.events import Event
+from escalon.loop.storage import (
     get_events_since,
     init_schema,
     insert_event,
@@ -1080,7 +1080,7 @@ Expected: all fail — modules missing.
 
 - [ ] **Step 4: Create schema.sql**
 
-Create `src/gamma/loop/schema.sql`:
+Create `src/escalon/loop/schema.sql`:
 
 ```sql
 CREATE TABLE IF NOT EXISTS loops (
@@ -1138,7 +1138,7 @@ CREATE TABLE IF NOT EXISTS traces (
 
 - [ ] **Step 5: Implement storage.py**
 
-Create `src/gamma/loop/storage.py`:
+Create `src/escalon/loop/storage.py`:
 
 ```python
 """SQLite CRUD for loops, lineage_nodes, events, traces. Spec §7."""
@@ -1240,7 +1240,7 @@ Expected: 4 passed.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/gamma/loop/schema.sql src/gamma/loop/storage.py tests/loop/test_storage.py tests/loop/conftest.py
+git add src/escalon/loop/schema.sql src/escalon/loop/storage.py tests/loop/test_storage.py tests/loop/conftest.py
 git commit -m "feat(loop): SQLite schema + CRUD for loops/events/lineage/traces"
 ```
 
@@ -1249,7 +1249,7 @@ git commit -m "feat(loop): SQLite schema + CRUD for loops/events/lineage/traces"
 ## Task 8: Spot-check (regression detection)
 
 **Files:**
-- Create: `src/gamma/loop/spot_check.py`
+- Create: `src/escalon/loop/spot_check.py`
 - Create: `tests/loop/test_spot_check.py`
 
 - [ ] **Step 1: Write failing test**
@@ -1263,7 +1263,7 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.loop.spot_check import spot_check_ok
+from escalon.loop.spot_check import spot_check_ok
 
 
 @pytest.mark.asyncio
@@ -1314,7 +1314,7 @@ Expected: FAIL — module missing.
 
 - [ ] **Step 3: Implement spot_check.py**
 
-Create `src/gamma/loop/spot_check.py`:
+Create `src/escalon/loop/spot_check.py`:
 
 ```python
 """Regression spot-check. Spec §6.5.
@@ -1357,7 +1357,7 @@ Expected: 3 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/loop/spot_check.py tests/loop/test_spot_check.py
+git add src/escalon/loop/spot_check.py tests/loop/test_spot_check.py
 git commit -m "feat(loop): regression spot-check helper"
 ```
 
@@ -1366,7 +1366,7 @@ git commit -m "feat(loop): regression spot-check helper"
 ## Task 9: Loop errors module
 
 **Files:**
-- Create: `src/gamma/loop/errors.py`
+- Create: `src/escalon/loop/errors.py`
 
 - [ ] **Step 1: Create errors.py**
 
@@ -1396,7 +1396,7 @@ class LoopHalt(Exception):
 - [ ] **Step 2: Commit**
 
 ```bash
-git add src/gamma/loop/errors.py
+git add src/escalon/loop/errors.py
 git commit -m "feat(loop): BuildError + LoopHalt exceptions"
 ```
 
@@ -1405,7 +1405,7 @@ git commit -m "feat(loop): BuildError + LoopHalt exceptions"
 ## Task 10: Loop state + noise-floor measurement
 
 **Files:**
-- Create: `src/gamma/loop/state.py`
+- Create: `src/escalon/loop/state.py`
 - Create: `tests/loop/test_state.py`
 
 - [ ] **Step 1: Write failing test**
@@ -1420,7 +1420,7 @@ from __future__ import annotations
 import asyncio
 import pytest
 
-from gamma.loop.state import LoopState, measure_noise_floor
+from escalon.loop.state import LoopState, measure_noise_floor
 
 
 def test_loop_state_defaults():
@@ -1465,7 +1465,7 @@ Expected: FAIL — module missing.
 
 - [ ] **Step 3: Implement state.py**
 
-Create `src/gamma/loop/state.py`:
+Create `src/escalon/loop/state.py`:
 
 ```python
 """Runtime loop state + noise-floor measurement. Spec §6.1."""
@@ -1513,7 +1513,7 @@ Expected: 3 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/loop/state.py tests/loop/test_state.py
+git add src/escalon/loop/state.py tests/loop/test_state.py
 git commit -m "feat(loop): LoopState + noise-floor measurement"
 ```
 
@@ -1522,7 +1522,7 @@ git commit -m "feat(loop): LoopState + noise-floor measurement"
 ## Task 11: Engine scaffold + happy path
 
 **Files:**
-- Create: `src/gamma/loop/engine.py`
+- Create: `src/escalon/loop/engine.py`
 - Create: `tests/loop/test_engine_happy_path.py`
 
 - [ ] **Step 1: Write failing test**
@@ -1538,10 +1538,10 @@ from typing import Any
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import Diagnosis, StrategyPick
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import Diagnosis, StrategyPick
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
 
 
 def _spec() -> AgentSpec:
@@ -1611,7 +1611,7 @@ Expected: FAIL — module missing.
 
 - [ ] **Step 3: Implement engine.py (happy path only)**
 
-Create `src/gamma/loop/engine.py`:
+Create `src/escalon/loop/engine.py`:
 
 ```python
 """Autoresearch loop engine. Spec §2.
@@ -1773,7 +1773,7 @@ Expected: 1 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/loop/engine.py tests/loop/test_engine_happy_path.py
+git add src/escalon/loop/engine.py tests/loop/test_engine_happy_path.py
 git commit -m "feat(loop): run_loop engine — happy path"
 ```
 
@@ -1795,10 +1795,10 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import Diagnosis, StrategyPick
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import Diagnosis, StrategyPick
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
 
 
 def _spec():
@@ -1927,12 +1927,12 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import Diagnosis, StrategyPick
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
-from gamma.loop.errors import BuildError
-from gamma.loop.events import EventEmitter
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import Diagnosis, StrategyPick
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
+from escalon.loop.errors import BuildError
+from escalon.loop.events import EventEmitter
 
 
 def _spec():
@@ -2060,7 +2060,7 @@ git commit -m "test(loop): BuildError + None pick + duplicate handling"
 ## Task 14: Engine — persist events + lineage to SQLite
 
 **Files:**
-- Modify: `src/gamma/loop/engine.py`
+- Modify: `src/escalon/loop/engine.py`
 - Create: `tests/loop/test_engine_persistence.py`
 
 - [ ] **Step 1: Write failing test**
@@ -2074,11 +2074,11 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import Diagnosis, StrategyPick
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
-from gamma.loop.storage import get_events_since, load_lineage_nodes
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import Diagnosis, StrategyPick
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
+from escalon.loop.storage import get_events_since, load_lineage_nodes
 
 
 def _spec():
@@ -2126,7 +2126,7 @@ async def test_events_persisted_to_db(tmp_db):
 
 - [ ] **Step 2: Modify engine.py — add `conn` param**
 
-Edit `src/gamma/loop/engine.py`:
+Edit `src/escalon/loop/engine.py`:
 
 Find `async def run_loop(` signature. Replace with:
 
@@ -2214,7 +2214,7 @@ Expected: all pass.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add src/gamma/loop/engine.py tests/loop/test_engine_persistence.py
+git add src/escalon/loop/engine.py tests/loop/test_engine_persistence.py
 git commit -m "feat(loop): persist events + lineage to SQLite"
 ```
 
@@ -2223,7 +2223,7 @@ git commit -m "feat(loop): persist events + lineage to SQLite"
 ## Task 15: Wire 5 v0 strategies through loop via adapter
 
 **Files:**
-- Create: `src/gamma/loop/strategy_adapter.py`
+- Create: `src/escalon/loop/strategy_adapter.py`
 - Create: `tests/loop/test_strategy_adapter.py`
 
 - [ ] **Step 1: Write failing test**
@@ -2231,16 +2231,16 @@ git commit -m "feat(loop): persist events + lineage to SQLite"
 Create `tests/loop/test_strategy_adapter.py`:
 
 ```python
-"""Adapter that calls existing strategies via gamma.strategies.base.get(). Spec §3."""
+"""Adapter that calls existing strategies via escalon.strategies.base.get(). Spec §3."""
 
 from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import StrategyPick
-from gamma.loop.config import AgentVersion
-from gamma.loop.strategy_adapter import apply_strategy
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import StrategyPick
+from escalon.loop.config import AgentVersion
+from escalon.loop.strategy_adapter import apply_strategy
 
 
 @pytest.mark.asyncio
@@ -2255,7 +2255,7 @@ async def test_prompt_rewrite_adapter_returns_new_agent_version(monkeypatch):
                         expected_gain=0.1, rationale="r")
 
     # Mock the LLM-backed rewrite inside the existing strategy module
-    from gamma.strategies import prompt_rewrite
+    from escalon.strategies import prompt_rewrite
 
     async def fake_llm_rewrite(*args, **kwargs):
         return "rewritten prompt"
@@ -2272,7 +2272,7 @@ async def test_prompt_rewrite_adapter_returns_new_agent_version(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_unknown_strategy_raises_build_error():
-    from gamma.loop.errors import BuildError
+    from escalon.loop.errors import BuildError
     spec = AgentSpec(
         agent_id="t", archetype="solo", task_description="t",
         blocks=[Block(id="b0", name="n", prompt="p", model="m")],
@@ -2292,12 +2292,12 @@ Expected: FAIL — module missing.
 
 - [ ] **Step 3: Implement strategy_adapter.py**
 
-Create `src/gamma/loop/strategy_adapter.py`:
+Create `src/escalon/loop/strategy_adapter.py`:
 
 ```python
 """Bridge between loop's AgentVersion and the existing callable-strategy registry.
 
-The existing `gamma.strategies.base` uses `Callable[[AgentSpec, str, list[Trace]], AgentSpec]`.
+The existing `escalon.strategies.base` uses `Callable[[AgentSpec, str, list[Trace]], AgentSpec]`.
 The loop speaks AgentVersion. This adapter unwraps, calls, and re-wraps.
 """
 
@@ -2345,12 +2345,12 @@ async def apply_strategy(
 - [ ] **Step 4: Run tests**
 
 Run: `uv run pytest tests/loop/test_strategy_adapter.py -v`
-Expected: 2 passed (the fake_llm_rewrite monkeypatch may need a real attribute on prompt_rewrite; if it fails, inspect `src/gamma/strategies/prompt_rewrite.py` and patch the correct symbol).
+Expected: 2 passed (the fake_llm_rewrite monkeypatch may need a real attribute on prompt_rewrite; if it fails, inspect `src/escalon/strategies/prompt_rewrite.py` and patch the correct symbol).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/loop/strategy_adapter.py tests/loop/test_strategy_adapter.py
+git add src/escalon/loop/strategy_adapter.py tests/loop/test_strategy_adapter.py
 git commit -m "feat(loop): adapter bridging AgentVersion and callable strategies"
 ```
 
@@ -2359,8 +2359,8 @@ git commit -m "feat(loop): adapter bridging AgentVersion and callable strategies
 ## Task 16: API — POST /api/loops + GET /tree + GET /result
 
 **Files:**
-- Create: `src/gamma/api/loops.py`
-- Modify: `src/gamma/api/main.py`
+- Create: `src/escalon/api/loops.py`
+- Modify: `src/escalon/api/main.py`
 - Create: `tests/loop/test_api_loops.py`
 
 - [ ] **Step 1: Write failing test**
@@ -2375,12 +2375,12 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import create_app
+from escalon.api.main import create_app
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     with TestClient(app) as c:
         yield c
@@ -2419,7 +2419,7 @@ def test_get_tree_404_unknown_loop(client):
 Run: `uv run pytest tests/loop/test_api_loops.py -v`
 Expected: 404 on missing route (if `create_app` already exists) or ImportError.
 
-- [ ] **Step 3: Create src/gamma/api/loops.py**
+- [ ] **Step 3: Create src/escalon/api/loops.py**
 
 ```python
 """FastAPI routes for /api/loops/*. Spec §9."""
@@ -2447,7 +2447,7 @@ router = APIRouter(prefix="/api/loops", tags=["loops"])
 
 
 def _conn() -> sqlite3.Connection:
-    path = os.environ.get("GAMMA_DB_PATH", "gamma.db")
+    path = os.environ.get("ESCALON_DB_PATH", "escalon.db")
     conn = sqlite3.connect(path, isolation_level=None)
     conn.row_factory = sqlite3.Row
     init_schema(conn)
@@ -2528,7 +2528,7 @@ async def get_result(loop_id: str) -> dict:
 
 - [ ] **Step 4: Mount router in main.py**
 
-Open `src/gamma/api/main.py`. Find `create_app()` or the FastAPI instance. Add:
+Open `src/escalon/api/main.py`. Find `create_app()` or the FastAPI instance. Add:
 
 ```python
 from .loops import router as loops_router
@@ -2547,7 +2547,7 @@ Expected: 2 passed.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/gamma/api/loops.py src/gamma/api/main.py tests/loop/test_api_loops.py
+git add src/escalon/api/loops.py src/escalon/api/main.py tests/loop/test_api_loops.py
 git commit -m "feat(api): POST /api/loops + GET /tree + GET /result"
 ```
 
@@ -2556,7 +2556,7 @@ git commit -m "feat(api): POST /api/loops + GET /tree + GET /result"
 ## Task 17: API — SSE event stream
 
 **Files:**
-- Modify: `src/gamma/api/loops.py`
+- Modify: `src/escalon/api/loops.py`
 - Create: `tests/loop/test_api_sse.py`
 
 - [ ] **Step 1: Write failing test**
@@ -2573,15 +2573,15 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import create_app
-from gamma.api.loops import _conn
-from gamma.loop.events import Event
-from gamma.loop.storage import insert_event, insert_loop
+from escalon.api.main import create_app
+from escalon.api.loops import _conn
+from escalon.loop.events import Event
+from escalon.loop.storage import insert_event, insert_loop
 
 
 @pytest.fixture
 def client_with_seeded_events(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     # Seed a loop + 3 events
     conn = _conn()
@@ -2614,7 +2614,7 @@ def test_sse_respects_since_param(client_with_seeded_events):
 
 - [ ] **Step 2: Add SSE endpoint**
 
-Append to `src/gamma/api/loops.py`:
+Append to `src/escalon/api/loops.py`:
 
 ```python
 from fastapi import Query
@@ -2651,7 +2651,7 @@ Expected: 2 passed.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add src/gamma/api/loops.py tests/loop/test_api_sse.py
+git add src/escalon/api/loops.py tests/loop/test_api_sse.py
 git commit -m "feat(api): SSE event stream with sequence-id replay"
 ```
 
@@ -2677,18 +2677,18 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.main import create_app
-from gamma.api.models import Diagnosis, StrategyPick
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.main import create_app
+from escalon.api.models import Diagnosis, StrategyPick
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
 
 
 @pytest.mark.asyncio
 async def test_full_pipeline_writes_tree_and_result(tmp_path, monkeypatch):
     """Run engine directly against a SQLite DB; verify tree + result endpoints read back cleanly."""
-    db = tmp_path / "gamma.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
+    db = tmp_path / "escalon.db"
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
     app = create_app()
 
     # Run the loop inline (bypass REST for the run; endpoint for inspection)
@@ -2712,7 +2712,7 @@ async def test_full_pipeline_writes_tree_and_result(tmp_path, monkeypatch):
         )
 
     import sqlite3
-    from gamma.loop.storage import init_schema
+    from escalon.loop.storage import init_schema
     conn = sqlite3.connect(db, isolation_level=None)
     conn.row_factory = sqlite3.Row
     init_schema(conn)
@@ -2769,10 +2769,10 @@ git commit -m "test(loop): end-to-end smoke — engine + REST tree/result"
 
 ## Task 19: Integrate with real eval_fn, diagnose_fn, meta_select_fn
 
-This task wires the engine to real implementations in `gamma.eval.*` and `gamma.introspect.*`. Do this only once all the mock tests pass.
+This task wires the engine to real implementations in `escalon.eval.*` and `escalon.introspect.*`. Do this only once all the mock tests pass.
 
 **Files:**
-- Create: `src/gamma/loop/integrations.py`
+- Create: `src/escalon/loop/integrations.py`
 - Create: `tests/loop/test_integrations.py`
 
 - [ ] **Step 1: Write failing test**
@@ -2780,7 +2780,7 @@ This task wires the engine to real implementations in `gamma.eval.*` and `gamma.
 Create `tests/loop/test_integrations.py`:
 
 ```python
-"""Tests for real-eval adapters. Uses existing gamma.eval primitives.
+"""Tests for real-eval adapters. Uses existing escalon.eval primitives.
 
 Integration tests — mocked LLM calls, real orchestration code.
 """
@@ -2789,8 +2789,8 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block
-from gamma.loop.integrations import make_eval_fn, make_diagnose_fn, make_meta_select_fn
+from escalon.agents.base import AgentSpec, Block
+from escalon.loop.integrations import make_eval_fn, make_diagnose_fn, make_meta_select_fn
 
 
 def _spec():
@@ -2821,10 +2821,10 @@ def test_make_meta_select_fn_returns_callable():
 
 - [ ] **Step 2: Implement integrations.py**
 
-Create `src/gamma/loop/integrations.py`:
+Create `src/escalon/loop/integrations.py`:
 
 ```python
-"""Adapters from gamma.eval + gamma.introspect to the loop engine's pluggable fns.
+"""Adapters from escalon.eval + escalon.introspect to the loop engine's pluggable fns.
 
 Each `make_*` builder returns an async callable with the engine's expected signature,
 closing over the real dependencies. This is the seam between Layer 2 (loop) and Layer 1 (eval stack).
@@ -2852,7 +2852,7 @@ def make_eval_fn(
 
 
 def make_diagnose_fn() -> Callable[[AgentVersion, list[Trace]], Awaitable[Diagnosis]]:
-    """Wraps gamma.eval.diagnose's entry point. If that module expects different args, thin-wrap here."""
+    """Wraps escalon.eval.diagnose's entry point. If that module expects different args, thin-wrap here."""
     from ..eval import diagnose as _diag
 
     async def diagnose_fn(agent: AgentVersion, traces: list[Trace]) -> Diagnosis:
@@ -2867,7 +2867,7 @@ def make_diagnose_fn() -> Callable[[AgentVersion, list[Trace]], Awaitable[Diagno
 
 
 def make_meta_select_fn() -> Callable[..., Awaitable[StrategyPick | None]]:
-    """Wraps gamma.introspect.selector.select_strategies. Returns TOP-1 pick."""
+    """Wraps escalon.introspect.selector.select_strategies. Returns TOP-1 pick."""
     from ..introspect import selector
 
     async def meta_select_fn(**kwargs) -> StrategyPick | None:
@@ -2888,7 +2888,7 @@ Expected: 3 passed.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add src/gamma/loop/integrations.py tests/loop/test_integrations.py
+git add src/escalon/loop/integrations.py tests/loop/test_integrations.py
 git commit -m "feat(loop): integration adapters for real eval/diagnose/selector"
 ```
 
@@ -2897,14 +2897,14 @@ git commit -m "feat(loop): integration adapters for real eval/diagnose/selector"
 ## Task 20: Package re-exports + final sweep
 
 **Files:**
-- Modify: `src/gamma/loop/__init__.py`
+- Modify: `src/escalon/loop/__init__.py`
 
 - [ ] **Step 1: Add re-exports**
 
-Overwrite `src/gamma/loop/__init__.py`:
+Overwrite `src/escalon/loop/__init__.py`:
 
 ```python
-"""gamma autoresearch loop. See docs/superpowers/specs/2026-04-24-autoresearch-loop-design.md."""
+"""escalon autoresearch loop. See docs/superpowers/specs/2026-04-24-autoresearch-loop-design.md."""
 
 from __future__ import annotations
 
@@ -2950,8 +2950,8 @@ __all__ = [
 
 Run:
 ```bash
-uv run ruff check src/gamma/loop tests/loop
-uv run mypy src/gamma/loop 2>&1 | tail -20
+uv run ruff check src/escalon/loop tests/loop
+uv run mypy src/escalon/loop 2>&1 | tail -20
 ```
 Expected: ruff clean. Mypy may surface issues — fix trivial (add `from __future__ import annotations`, type hints) but skip deep typing for hackathon.
 
@@ -2963,7 +2963,7 @@ Expected: all green.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add src/gamma/loop/__init__.py
+git add src/escalon/loop/__init__.py
 git commit -m "feat(loop): package re-exports"
 ```
 
@@ -2973,7 +2973,7 @@ git commit -m "feat(loop): package re-exports"
 
 - [ ] All files listed in "File Structure" exist and have tests
 - [ ] `uv run pytest tests/loop/ -v` → all green
-- [ ] `uv run ruff check src/gamma/loop tests/loop` → clean
+- [ ] `uv run ruff check src/escalon/loop tests/loop` → clean
 - [ ] POST /api/loops → loop_id returned, row in `loops` table
 - [ ] GET /api/loops/{id}/tree → JSON tree with at least the root node
 - [ ] GET /api/loops/{id}/events?since=0&replay_only=1 → SSE stream of stored events

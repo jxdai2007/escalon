@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.loop.cost_meter import CostMeter
-from gamma.loop.real_pipeline import build_real_pipeline
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.loop.cost_meter import CostMeter
+from escalon.loop.real_pipeline import build_real_pipeline
 
 
 def _spec():
@@ -23,7 +23,7 @@ def _spec():
 @pytest.mark.asyncio
 async def test_batch_runs_in_parallel(monkeypatch):
     """A batch of 5 rows where each runner takes 0.1s should complete in <0.3s, not 0.5s."""
-    monkeypatch.setenv("GAMMA_LLM_CONCURRENCY", "8")
+    monkeypatch.setenv("ESCALON_LLM_CONCURRENCY", "8")
 
     async def slow_runner(spec, row):
         await asyncio.sleep(0.1)
@@ -35,10 +35,10 @@ async def test_batch_runs_in_parallel(monkeypatch):
         cost_meter=CostMeter(),
     )
 
-    with patch("gamma.loop.real_pipeline.get_runner",
+    with patch("escalon.loop.real_pipeline.get_runner",
                new=lambda agent_id: slow_runner):
         # Stub the rubric eval to be fast
-        with patch("gamma.loop.real_pipeline.RubricEvaluator") as MockEval:
+        with patch("escalon.loop.real_pipeline.RubricEvaluator") as MockEval:
             instance = MockEval.return_value
             async def fake_eval(td, rubric, steps):
                 # 0.05s per call — should also parallelize
@@ -47,7 +47,7 @@ async def test_batch_runs_in_parallel(monkeypatch):
                 return SimpleNamespace(total=4.0)
             instance.evaluate_trajectory = fake_eval
 
-            with patch("gamma.loop.real_pipeline.generate_rubric_from_task",
+            with patch("escalon.loop.real_pipeline.generate_rubric_from_task",
                        new=AsyncMock(return_value=type("R", (), {"criteria": []})())):
                 start = time.monotonic()
                 traces, mean = await pipeline["eval_fn"](_spec(), [
@@ -63,7 +63,7 @@ async def test_batch_runs_in_parallel(monkeypatch):
 @pytest.mark.asyncio
 async def test_batch_concurrency_limit_respected(monkeypatch):
     """With concurrency=2, a batch of 6 takes 3 waves at 0.1s each = ~0.3s, not <0.15s."""
-    monkeypatch.setenv("GAMMA_LLM_CONCURRENCY", "2")
+    monkeypatch.setenv("ESCALON_LLM_CONCURRENCY", "2")
 
     in_flight = 0
     max_in_flight = 0
@@ -83,16 +83,16 @@ async def test_batch_concurrency_limit_respected(monkeypatch):
         agent_id="solo_generic", rubric_obj=None, cost_meter=CostMeter(),
     )
 
-    with patch("gamma.loop.real_pipeline.get_runner",
+    with patch("escalon.loop.real_pipeline.get_runner",
                new=lambda agent_id: tracked_runner):
-        with patch("gamma.loop.real_pipeline.RubricEvaluator") as MockEval:
+        with patch("escalon.loop.real_pipeline.RubricEvaluator") as MockEval:
             instance = MockEval.return_value
             async def fake_eval(td, rubric, steps):
                 from types import SimpleNamespace
                 return SimpleNamespace(total=4.0)
             instance.evaluate_trajectory = fake_eval
 
-            with patch("gamma.loop.real_pipeline.generate_rubric_from_task",
+            with patch("escalon.loop.real_pipeline.generate_rubric_from_task",
                        new=AsyncMock(return_value=type("R", (), {"criteria": []})())):
                 await pipeline["eval_fn"](_spec(), [
                     {"input": f"r{i}"} for i in range(6)
@@ -104,7 +104,7 @@ async def test_batch_concurrency_limit_respected(monkeypatch):
 @pytest.mark.asyncio
 async def test_batch_handles_runner_exceptions(monkeypatch):
     """When some runner calls raise, the rest of the batch still produces traces with error meta."""
-    monkeypatch.setenv("GAMMA_LLM_CONCURRENCY", "8")
+    monkeypatch.setenv("ESCALON_LLM_CONCURRENCY", "8")
 
     async def flaky_runner(spec, row):
         if row.get("input") == "row-2":
@@ -115,16 +115,16 @@ async def test_batch_handles_runner_exceptions(monkeypatch):
         agent_id="solo_generic", rubric_obj=None, cost_meter=CostMeter(),
     )
 
-    with patch("gamma.loop.real_pipeline.get_runner",
+    with patch("escalon.loop.real_pipeline.get_runner",
                new=lambda agent_id: flaky_runner):
-        with patch("gamma.loop.real_pipeline.RubricEvaluator") as MockEval:
+        with patch("escalon.loop.real_pipeline.RubricEvaluator") as MockEval:
             instance = MockEval.return_value
             async def fake_eval(td, rubric, steps):
                 from types import SimpleNamespace
                 return SimpleNamespace(total=4.0)
             instance.evaluate_trajectory = fake_eval
 
-            with patch("gamma.loop.real_pipeline.generate_rubric_from_task",
+            with patch("escalon.loop.real_pipeline.generate_rubric_from_task",
                        new=AsyncMock(return_value=type("R", (), {"criteria": []})())):
                 traces, _ = await pipeline["eval_fn"](_spec(), [
                     {"input": f"row-{i}"} for i in range(5)

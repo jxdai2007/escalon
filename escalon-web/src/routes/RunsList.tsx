@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
 import { AnimatedNumber, HelpHint, Kbd, Sparkline, StatusDot } from "@/components/primitives";
 import { api } from "@/lib/api";
-import { ARCHETYPE_GLYPH, GLOSSARY } from "@/lib/gamma-data";
+import { ARCHETYPE_GLYPH, GLOSSARY } from "@/lib/escalon-data";
 import type { LoopListEntry, LoopStatus } from "@/lib/types";
 import { useUIStore } from "@/store/useUIStore";
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.loop.spot_check import spot_check_ok
+from escalon.loop.spot_check import spot_check_ok
 
 
 @pytest.mark.asyncio

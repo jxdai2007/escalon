@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from gamma.loop.storage import init_schema
+from escalon.loop.storage import init_schema
 
 
 @pytest.fixture
@@ -60,7 +60,7 @@ def test_init_schema_idempotent(conn):
 def test_init_schema_migrates_partial_v1_db(tmp_path):
     """init_schema must add missing v2 columns to a pre-existing v1 DB."""
     import sqlite3 as _sql
-    from gamma.loop.storage import init_schema as _init
+    from escalon.loop.storage import init_schema as _init
 
     db = tmp_path / "v1.db"
     c = _sql.connect(db, isolation_level=None)

@@ -15,9 +15,9 @@ import asyncio
 from collections import deque
 from typing import Any
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.agents.react_rag import build_spec, run_rag
-from gamma.eval.client import LLMClient
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.agents.react_rag import build_spec, run_rag
+from escalon.eval.client import LLMClient
 
 # ---------------------------------------------------------------------------
 # Helpers

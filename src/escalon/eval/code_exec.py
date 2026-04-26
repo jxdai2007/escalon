@@ -52,7 +52,7 @@ def run_humaneval(
 check({entry_point})
 print("__OK__")
 """
-    tmp = Path(tempfile.mkdtemp(prefix="gamma_humaneval_"))
+    tmp = Path(tempfile.mkdtemp(prefix="escalon_humaneval_"))
     try:
         script = tmp / "runner.py"
         script.write_text(runner)

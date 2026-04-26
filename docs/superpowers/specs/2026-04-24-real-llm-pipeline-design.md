@@ -1,4 +1,4 @@
-# gamma Real LLM Pipeline — Design Spec
+# escalon Real LLM Pipeline — Design Spec
 
 **Layer:** 7 (B: Real LLM Pipeline swap-in — distinct from Layer 7-A Platform scaffolding)
 **Status:** APPROVED (post-brainstorm, 2026-04-24)
@@ -12,7 +12,7 @@
 
 Layers 2 and 6 ship with a MOCK pipeline in `background.py::_run_mock_pipeline` — fake eval / diagnose / meta-select / strategy-apply functions that produce realistic-looking lineage trees without real LLM calls. This lets the UI and backend be tested end-to-end, but every "improvement" is the mock incrementing a placeholder prompt.
 
-Layer 7-B replaces the mock with real LLM calls using the existing `integrations.py` adapters (which wrap `gamma.eval` + `gamma.introspect`). Adds cost safety, concurrency control, failure handling, and demo seed data for the 3 reference agents (humor / coder / rag).
+Layer 7-B replaces the mock with real LLM calls using the existing `integrations.py` adapters (which wrap `escalon.eval` + `escalon.introspect`). Adds cost safety, concurrency control, failure handling, and demo seed data for the 3 reference agents (humor / coder / rag).
 
 **Locked brainstorm decisions:**
 
@@ -21,7 +21,7 @@ Layer 7-B replaces the mock with real LLM calls using the existing `integrations
 | Q1 demo agents | All 3 reference agents (humor + coder + rag), staged rollout if time short |
 | Q2 model routing | Mixed per-role: Haiku for high-volume eval/diagnose, Sonnet for judge+strategy, Opus for meta-selector + codegen |
 | Q3 cost safety | All 4 layers: absolute env kill + wizard UX + 80% warning + per-iter cap |
-| Q4 mock preservation | Keep mock behind env var `GAMMA_USE_MOCK_PIPELINE=1` for demo fallback |
+| Q4 mock preservation | Keep mock behind env var `ESCALON_USE_MOCK_PIPELINE=1` for demo fallback |
 
 **Provider constraint:** no direct Anthropic key. All Anthropic models routed through OpenRouter. Only 2 keys needed: `OPENROUTER_API_KEY` + `GEMINI_API_KEY`.
 
@@ -34,10 +34,10 @@ Layer 7-B replaces the mock with real LLM calls using the existing `integrations
 ```
 POST /api/loops/{id}/start
   ↓
-background.py::start_in_background reads env GAMMA_USE_MOCK_PIPELINE
+background.py::start_in_background reads env ESCALON_USE_MOCK_PIPELINE
   ├── "1" → _run_mock_pipeline (demo fallback, existing)
   └── "0" → _run_real_pipeline (new):
-       ├── check OPENROUTER_API_KEY + GAMMA_MAX_TOTAL_USD_PER_LOOP
+       ├── check OPENROUTER_API_KEY + ESCALON_MAX_TOTAL_USD_PER_LOOP
        ├── instantiate CostMeter(max_concurrency=10) + LLMClient(cost_meter)
        ├── load AgentSpec from reference-agent catalog (or stored root version_json)
        ├── load eval_batch from data/{agent_id}_eval.json
@@ -49,21 +49,21 @@ background.py::start_in_background reads env GAMMA_USE_MOCK_PIPELINE
 ### New + modified files
 
 **New:**
-- `src/gamma/loop/real_pipeline.py` — assembles real adapter fns for `run_loop`
+- `src/escalon/loop/real_pipeline.py` — assembles real adapter fns for `run_loop`
 - `scripts/download_data.py` — HuggingFace dataset seeding (3 datasets)
 - `scripts/dogfood_client.py` through `scripts/dogfood_integration.py` — 10 standalone smoke-test scripts
 - `data/humor_eval.json` / `data/coder_eval.json` / `data/rag_eval.json` — seeded eval batches (gitignored)
 - `runs/{loop_id}.log` — per-loop JSON-lines log file (gitignored)
 
 **Modified:**
-- `src/gamma/loop/background.py` — add `_run_real_pipeline`, env-based selector
-- `src/gamma/eval/client.py` — add concurrency semaphore + retry policy + CostMeter recording
-- `src/gamma/api/reference_agents.py` — load `default_eval_batch` from `data/` if available
-- `src/gamma/api/loops.py` — add `POST /api/loops/estimate-cost` + wire `POST /halt`
-- `src/gamma/loop/config.py` — extend `HaltReason` with new literals
-- `src/gamma/eval/rubric.py`, `judge_panel.py`, `tournament.py`, `diagnose.py` — bug fixes from dogfood (TBD based on actual bugs)
-- `src/gamma/agents/humor_captioner.py`, `multi_agent_coder.py`, `react_rag.py` — wire to LLMClient + CostMeter
-- `src/gamma/introspect/selector.py` — wire to LLMClient
+- `src/escalon/loop/background.py` — add `_run_real_pipeline`, env-based selector
+- `src/escalon/eval/client.py` — add concurrency semaphore + retry policy + CostMeter recording
+- `src/escalon/api/reference_agents.py` — load `default_eval_batch` from `data/` if available
+- `src/escalon/api/loops.py` — add `POST /api/loops/estimate-cost` + wire `POST /halt`
+- `src/escalon/loop/config.py` — extend `HaltReason` with new literals
+- `src/escalon/eval/rubric.py`, `judge_panel.py`, `tournament.py`, `diagnose.py` — bug fixes from dogfood (TBD based on actual bugs)
+- `src/escalon/agents/humor_captioner.py`, `multi_agent_coder.py`, `react_rag.py` — wire to LLMClient + CostMeter
+- `src/escalon/introspect/selector.py` — wire to LLMClient
 - `.env.example` — add new env vars
 
 **Unchanged:**
@@ -81,18 +81,18 @@ background.py::start_in_background reads env GAMMA_USE_MOCK_PIPELINE
 | Role | Env var | Default |
 |---|---|---|
 | Agent block models | Spec'd per block in `AgentSpec` | `openrouter/anthropic/claude-haiku-4-5` |
-| Rubric gen (Stage 1) | `GAMMA_MODEL_RUBRIC_GEN` | `openrouter/anthropic/claude-sonnet-4-5` |
-| Rubric eval (Stage 2) | `GAMMA_MODEL_RUBRIC_EVAL` | `openrouter/anthropic/claude-haiku-4-5` |
-| Diagnose (SBC + JudgeFlow) | `GAMMA_MODEL_DIAGNOSE` | `openrouter/anthropic/claude-haiku-4-5` |
-| Meta-selector | `GAMMA_MODEL_SELECTOR` | `openrouter/anthropic/claude-opus-4-7` |
-| Strategy apply | `GAMMA_MODEL_STRATEGY` | `openrouter/anthropic/claude-sonnet-4-5` |
-| Codegen (v1) | `GAMMA_MODEL_CODEGEN` | `openrouter/anthropic/claude-opus-4-7` |
-| Judge panel | `GAMMA_JUDGE_PANEL` | `openrouter/anthropic/claude-sonnet-4-5,google/gemini-2.5-flash,openrouter/openai/gpt-4.1-mini` |
+| Rubric gen (Stage 1) | `ESCALON_MODEL_RUBRIC_GEN` | `openrouter/anthropic/claude-sonnet-4-5` |
+| Rubric eval (Stage 2) | `ESCALON_MODEL_RUBRIC_EVAL` | `openrouter/anthropic/claude-haiku-4-5` |
+| Diagnose (SBC + JudgeFlow) | `ESCALON_MODEL_DIAGNOSE` | `openrouter/anthropic/claude-haiku-4-5` |
+| Meta-selector | `ESCALON_MODEL_SELECTOR` | `openrouter/anthropic/claude-opus-4-7` |
+| Strategy apply | `ESCALON_MODEL_STRATEGY` | `openrouter/anthropic/claude-sonnet-4-5` |
+| Codegen (v1) | `ESCALON_MODEL_CODEGEN` | `openrouter/anthropic/claude-opus-4-7` |
+| Judge panel | `ESCALON_JUDGE_PANEL` | `openrouter/anthropic/claude-sonnet-4-5,google/gemini-2.5-flash,openrouter/openai/gpt-4.1-mini` |
 
 ### Client routing
 
 ```python
-# src/gamma/eval/client.py
+# src/escalon/eval/client.py
 ROUTES = {
     "openrouter/": ("https://openrouter.ai/api/v1/", "OPENROUTER_API_KEY"),
     "google/":     ("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY"),
@@ -119,7 +119,7 @@ Approximate cost per iter with mixed routing:
 
 ### Layer A — Absolute kill switch
 
-**Env:** `GAMMA_MAX_TOTAL_USD_PER_LOOP=10.0` (default)
+**Env:** `ESCALON_MAX_TOTAL_USD_PER_LOOP=10.0` (default)
 
 **Enforced in:** `background.py::_run_real_pipeline` between iters. Emits `loop_paused(reason="absolute_cap")`. Independent of user config.
 
@@ -187,7 +187,7 @@ Each script ends with cost printout + assertion on output shape. Dogfood scripts
 
 ## 5. Real Pipeline Assembly
 
-### `src/gamma/loop/real_pipeline.py` (NEW)
+### `src/escalon/loop/real_pipeline.py` (NEW)
 
 ```python
 def build_real_pipeline(
@@ -198,7 +198,7 @@ def build_real_pipeline(
     """Return {eval_fn, diagnose_fn, meta_select_fn, apply_strategy_fn} for run_loop."""
 ```
 
-Closes over `LLMClient(cost_meter)`. Lazy-caches rubric per task_description. Calls existing `gamma.eval.*` + `gamma.introspect.*` modules.
+Closes over `LLMClient(cost_meter)`. Lazy-caches rubric per task_description. Calls existing `escalon.eval.*` + `escalon.introspect.*` modules.
 
 ### `background.py` modifications
 
@@ -206,7 +206,7 @@ Closes over `LLMClient(cost_meter)`. Lazy-caches rubric per task_description. Ca
 def start_in_background(loop_id: str, db_path: str) -> bool:
     if is_running(loop_id):
         return False
-    use_mock = os.environ.get("GAMMA_USE_MOCK_PIPELINE", "0") == "1"
+    use_mock = os.environ.get("ESCALON_USE_MOCK_PIPELINE", "0") == "1"
     pipeline_fn = _run_mock_pipeline if use_mock else _run_real_pipeline
     task = asyncio.create_task(pipeline_fn(loop_id, db_path))
     _RUNNING_TASKS[loop_id] = task
@@ -224,13 +224,13 @@ async def _run_real_pipeline(loop_id: str, db_path: str) -> None:
 ### LLM client extensions
 
 ```python
-# src/gamma/eval/client.py
+# src/escalon/eval/client.py
 class LLMClient:
     def __init__(self, cost_meter: CostMeter, max_concurrency: int = 10):
         self._sem = asyncio.Semaphore(max_concurrency)
         self._cost_meter = cost_meter
-        self._retry_max = int(os.environ.get("GAMMA_LLM_RETRY_MAX", "3"))
-        self._timeout = float(os.environ.get("GAMMA_LLM_TIMEOUT_SEC", "60"))
+        self._retry_max = int(os.environ.get("ESCALON_LLM_RETRY_MAX", "3"))
+        self._timeout = float(os.environ.get("ESCALON_LLM_TIMEOUT_SEC", "60"))
 
     async def complete(self, model: str, messages: list[dict], **kwargs) -> Response:
         async with self._sem:
@@ -253,9 +253,9 @@ class LLMClient:
 
 ## 6. Concurrency + Retries
 
-- Global semaphore in `LLMClient`: default 10 concurrent calls. Env: `GAMMA_LLM_CONCURRENCY`.
-- Exponential backoff on 429/503: 1s → 2s → 4s. Max 3 retries. Env: `GAMMA_LLM_RETRY_MAX`.
-- Timeout 60s per call, 1 retry. Env: `GAMMA_LLM_TIMEOUT_SEC`.
+- Global semaphore in `LLMClient`: default 10 concurrent calls. Env: `ESCALON_LLM_CONCURRENCY`.
+- Exponential backoff on 429/503: 1s → 2s → 4s. Max 3 retries. Env: `ESCALON_LLM_RETRY_MAX`.
+- Timeout 60s per call, 1 retry. Env: `ESCALON_LLM_TIMEOUT_SEC`.
 - Judge panel internal parallelism: within a pair's 6 calls (3 judges × 2 orderings), fire concurrently. Sequential across pairs (sem controls fan-out).
 - Rubric Stage 1 cached per `task_description` (in `build_real_pipeline._rubric_cache`).
 
@@ -280,7 +280,7 @@ Frontend halt-reason → banner color/CTA mapping:
 |---|---|---|
 | `budget_*` (iter/cost/wall) | Green | "Continue with +N" |
 | `plateau` | Yellow | "Expand library / add examples" |
-| `absolute_cap` | Red | "Raise GAMMA_MAX_TOTAL_USD_PER_LOOP" |
+| `absolute_cap` | Red | "Raise ESCALON_MAX_TOTAL_USD_PER_LOOP" |
 | `missing_api_key` | Red | "Set OPENROUTER_API_KEY + restart" |
 | `agent_broken` | Orange | "View failing traces" |
 | `network_error` | Orange | "Retry" |
@@ -310,8 +310,8 @@ Stored at `data/{agent_id}_eval.json` (gitignored). Reference-agent endpoint (`G
 - [ ] Each agent's dogfood integration script passed (`dogfood_integration.py --agent humor`, etc.)
 - [ ] Pre-recorded 3 `deep` runs as demo fallback videos
 - [ ] `.env` has valid keys
-- [ ] `GAMMA_MAX_TOTAL_USD_PER_LOOP=3.0` for live
-- [ ] `GAMMA_USE_MOCK_PIPELINE=1` tested as fallback
+- [ ] `ESCALON_MAX_TOTAL_USD_PER_LOOP=3.0` for live
+- [ ] `ESCALON_USE_MOCK_PIPELINE=1` tested as fallback
 
 ---
 

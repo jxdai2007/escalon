@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch
 
-from gamma.api.main import app
+from escalon.api.main import app
 
 
 @pytest.fixture
@@ -11,9 +11,9 @@ def client():
 
 
 def test_patch_tasks_updates_acceptance(client):
-    from gamma.bakeoff.api import get_storage
-    from gamma.bakeoff.config import Bakeoff, BakeoffTask
-    from gamma.api.models import Rubric, RubricCriterion
+    from escalon.bakeoff.api import get_storage
+    from escalon.bakeoff.config import Bakeoff, BakeoffTask
+    from escalon.api.models import Rubric, RubricCriterion
 
     storage = get_storage()
     storage.insert_bakeoff(Bakeoff(id="bx1", models=["m"], evaluator="rubric", status="ready"))
@@ -36,9 +36,9 @@ def test_patch_tasks_updates_acceptance(client):
 
 
 def test_run_endpoint_kicks_off_runner(client):
-    from gamma.bakeoff.api import get_storage
-    from gamma.bakeoff.config import Bakeoff, BakeoffTask
-    from gamma.api.models import Rubric, RubricCriterion
+    from escalon.bakeoff.api import get_storage
+    from escalon.bakeoff.config import Bakeoff, BakeoffTask
+    from escalon.api.models import Rubric, RubricCriterion
 
     storage = get_storage()
     storage.insert_bakeoff(Bakeoff(id="bx2", models=["m1"], evaluator="rubric", status="ready"))
@@ -49,15 +49,15 @@ def test_run_endpoint_kicks_off_runner(client):
         source_files=[],
     )])
 
-    with patch("gamma.bakeoff.api.run_bakeoff", AsyncMock()):
+    with patch("escalon.bakeoff.api.run_bakeoff", AsyncMock()):
         resp = client.post("/api/bakeoffs/bx2/run")
     assert resp.status_code == 202
 
 
 def test_get_matrix_returns_results(client):
-    from gamma.bakeoff.api import get_storage
-    from gamma.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
-    from gamma.api.models import Rubric, RubricCriterion
+    from escalon.bakeoff.api import get_storage
+    from escalon.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
+    from escalon.api.models import Rubric, RubricCriterion
 
     storage = get_storage()
     storage.insert_bakeoff(Bakeoff(id="bx3", models=["m1"], evaluator="rubric", status="complete"))

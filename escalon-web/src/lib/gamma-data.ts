@@ -1,5 +1,5 @@
-// Static catalog data, ported from the prototype's gamma-data.jsx.
-// Sourced from src/gamma/{introspect,eval,api}/* — see prototype comments.
+// Static catalog data, ported from the prototype's escalon-data.jsx.
+// Sourced from src/escalon/{introspect,eval,api}/* — see prototype comments.
 
 import type { Archetype } from "./types";
 

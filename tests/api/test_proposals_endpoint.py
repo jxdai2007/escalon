@@ -6,7 +6,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.loop.storage import (
+from escalon.loop.storage import (
     init_schema, insert_loop, insert_strategy_proposal,
 )
 
@@ -14,14 +14,14 @@ from gamma.loop.storage import (
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db_path = tmp_path / "p.sqlite"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db_path))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db_path))
     c = sqlite3.connect(db_path, isolation_level=None)
     c.row_factory = sqlite3.Row
     init_schema(c)
     insert_loop(c, loop_id="loop-1", agent_id="t", mode="one_shot",
                 budget_json='{"max_iterations": 1}', continues_from_loop_id=None)
     c.close()
-    from gamma.api.main import app
+    from escalon.api.main import app
     return TestClient(app)
 
 

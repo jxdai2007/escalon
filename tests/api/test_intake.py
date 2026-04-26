@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "loops.db"))
-    from gamma.api.main import app
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "loops.db"))
+    from escalon.api.main import app
     return TestClient(app)
 
 
@@ -27,7 +27,7 @@ def test_intake_infer_returns_full_payload(client):
     async def fake_complete(*args, **kw):
         return canned_response
 
-    with patch("gamma.eval.client.LLMClient.complete",
+    with patch("escalon.eval.client.LLMClient.complete",
                new=AsyncMock(side_effect=fake_complete)):
         resp = client.post("/api/intake/infer", json={
             "description": "an agent that writes dark humor",
@@ -64,7 +64,7 @@ def test_intake_infer_only_description_required(client):
     async def fake_complete(*args, **kw):
         return canned_response
 
-    with patch("gamma.eval.client.LLMClient.complete",
+    with patch("escalon.eval.client.LLMClient.complete",
                new=AsyncMock(side_effect=fake_complete)):
         resp = client.post("/api/intake/infer", json={
             "description": "an X agent",

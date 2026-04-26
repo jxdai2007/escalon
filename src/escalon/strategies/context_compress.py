@@ -5,7 +5,7 @@ Reference: Xu et al. 2310.04408 RECOMP (Improving Retrieval Augmented Generation
 through Compression and Selective Augmentation).
 
 HARDCODED FORBIDDEN on multi_hop_reasoning tasks (meta-selector enforces via
-src/gamma/introspect/rules.py: faithfulness drops 80→67% on HotpotQA).
+src/escalon/introspect/rules.py: faithfulness drops 80→67% on HotpotQA).
 
 This strategy does NOT make LLM calls at apply time. It inserts a summarizer
 Block whose prompt instructs the runtime to compress context before the target

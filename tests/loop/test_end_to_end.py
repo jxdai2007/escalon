@@ -7,18 +7,18 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.main import create_app
-from gamma.api.models import Diagnosis, StrategyPick
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
-from gamma.loop.storage import init_schema
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.main import create_app
+from escalon.api.models import Diagnosis, StrategyPick
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
+from escalon.loop.storage import init_schema
 
 
 @pytest.mark.asyncio
 async def test_full_pipeline_writes_tree_and_result(tmp_path, monkeypatch):
-    db = tmp_path / "gamma.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
+    db = tmp_path / "escalon.db"
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
     app = create_app()
 
     async def fake_eval(spec: AgentSpec, batch):

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.eval.client import LLMClient
-from gamma.strategies import critic_insert
-from gamma.strategies.base import get
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.eval.client import LLMClient
+from escalon.strategies import critic_insert
+from escalon.strategies.base import get
 
 
 def _mk_agent(num_blocks: int = 3) -> AgentSpec:

@@ -4,7 +4,7 @@
 
 **Goal:** Swap `background.py::_run_mock_pipeline` for a real LLM pipeline that calls OpenRouter + Gemini via the existing `integrations.py` adapters. Adds cost safety (4 layers), concurrency control, retry policy, and demo seed data for all 3 reference agents (humor / coder / rag).
 
-**Architecture:** Preserve mock pipeline behind `GAMMA_USE_MOCK_PIPELINE=1` env var. New `_run_real_pipeline` assembles real adapter fns via new `real_pipeline.py`. Extend `LLMClient` with concurrency semaphore + exponential-backoff retry + cost tracking. Dogfood each eval module via standalone smoke-test scripts before integrating.
+**Architecture:** Preserve mock pipeline behind `ESCALON_USE_MOCK_PIPELINE=1` env var. New `_run_real_pipeline` assembles real adapter fns via new `real_pipeline.py`. Extend `LLMClient` with concurrency semaphore + exponential-backoff retry + cost tracking. Dogfood each eval module via standalone smoke-test scripts before integrating.
 
 **Tech Stack:** Python 3.12, FastAPI, asyncio, OpenRouter + Gemini (via OpenAI-compatible HTTP clients), HuggingFace `datasets` for eval batches.
 
@@ -19,7 +19,7 @@
 **New files:**
 
 ```
-src/gamma/loop/real_pipeline.py         # assembles real adapter fns for run_loop
+src/escalon/loop/real_pipeline.py         # assembles real adapter fns for run_loop
 scripts/download_data.py                # HuggingFace dataset seed
 scripts/dogfood_client.py               # 10 standalone smoke-test scripts
 scripts/dogfood_judge_panel.py
@@ -40,11 +40,11 @@ data/.gitkeep                           # placeholder for gitignored dataset fil
 **Modified files:**
 
 ```
-src/gamma/eval/client.py                # concurrency sem + retry + cost tracking
-src/gamma/loop/background.py            # env selector + _run_real_pipeline
-src/gamma/loop/config.py                # HaltReason literals
-src/gamma/api/loops.py                  # /estimate-cost + /halt endpoints
-src/gamma/api/reference_agents.py       # load default_eval_batch from data/
+src/escalon/eval/client.py                # concurrency sem + retry + cost tracking
+src/escalon/loop/background.py            # env selector + _run_real_pipeline
+src/escalon/loop/config.py                # HaltReason literals
+src/escalon/api/loops.py                  # /estimate-cost + /halt endpoints
+src/escalon/api/reference_agents.py       # load default_eval_batch from data/
 .env.example                            # new env vars documented
 .gitignore                              # data/ + runs/
 pyproject.toml                          # add datasets dep if missing
@@ -53,25 +53,25 @@ pyproject.toml                          # add datasets dep if missing
 **Bug-fix files (inline during dogfood — content unknown until bugs surface):**
 
 ```
-src/gamma/eval/rubric.py
-src/gamma/eval/judge_panel.py
-src/gamma/eval/tournament.py
-src/gamma/eval/diagnose.py
-src/gamma/introspect/selector.py
-src/gamma/agents/humor_captioner.py
-src/gamma/agents/multi_agent_coder.py
-src/gamma/agents/react_rag.py
+src/escalon/eval/rubric.py
+src/escalon/eval/judge_panel.py
+src/escalon/eval/tournament.py
+src/escalon/eval/diagnose.py
+src/escalon/introspect/selector.py
+src/escalon/agents/humor_captioner.py
+src/escalon/agents/multi_agent_coder.py
+src/escalon/agents/react_rag.py
 ```
 
 ---
 
 ## Dependencies assumed present
 
-- `gamma.loop.*` (Layer 2) shipped + stable
-- `gamma.api.*` with `/api/loops` routes (Layer 2 + Layer 6)
-- `gamma.eval.*` (rubric / judge_panel / tournament / diagnose / client) — code exists, untested with real LLMs
-- `gamma.introspect.*` (selector / rules / introspector)
-- `gamma.agents.*` with 3 reference agents
+- `escalon.loop.*` (Layer 2) shipped + stable
+- `escalon.api.*` with `/api/loops` routes (Layer 2 + Layer 6)
+- `escalon.eval.*` (rubric / judge_panel / tournament / diagnose / client) — code exists, untested with real LLMs
+- `escalon.introspect.*` (selector / rules / introspector)
+- `escalon.agents.*` with 3 reference agents
 - `.env` file present with `OPENROUTER_API_KEY` + `GEMINI_API_KEY` for dogfood
 
 ---
@@ -92,24 +92,24 @@ OPENROUTER_API_KEY=sk-or-v1-...
 GEMINI_API_KEY=AI...
 
 # --- Model routing (role → model string) ---
-GAMMA_MODEL_RUBRIC_GEN=openrouter/anthropic/claude-sonnet-4-5
-GAMMA_MODEL_RUBRIC_EVAL=openrouter/anthropic/claude-haiku-4-5
-GAMMA_MODEL_DIAGNOSE=openrouter/anthropic/claude-haiku-4-5
-GAMMA_MODEL_SELECTOR=openrouter/anthropic/claude-opus-4-7
-GAMMA_MODEL_STRATEGY=openrouter/anthropic/claude-sonnet-4-5
-GAMMA_MODEL_CODEGEN=openrouter/anthropic/claude-opus-4-7
-GAMMA_JUDGE_PANEL=openrouter/anthropic/claude-sonnet-4-5,google/gemini-2.5-flash,openrouter/openai/gpt-4.1-mini
+ESCALON_MODEL_RUBRIC_GEN=openrouter/anthropic/claude-sonnet-4-5
+ESCALON_MODEL_RUBRIC_EVAL=openrouter/anthropic/claude-haiku-4-5
+ESCALON_MODEL_DIAGNOSE=openrouter/anthropic/claude-haiku-4-5
+ESCALON_MODEL_SELECTOR=openrouter/anthropic/claude-opus-4-7
+ESCALON_MODEL_STRATEGY=openrouter/anthropic/claude-sonnet-4-5
+ESCALON_MODEL_CODEGEN=openrouter/anthropic/claude-opus-4-7
+ESCALON_JUDGE_PANEL=openrouter/anthropic/claude-sonnet-4-5,google/gemini-2.5-flash,openrouter/openai/gpt-4.1-mini
 
 # --- Pipeline selector ---
-GAMMA_USE_MOCK_PIPELINE=0
+ESCALON_USE_MOCK_PIPELINE=0
 
 # --- Cost safety ---
-GAMMA_MAX_TOTAL_USD_PER_LOOP=10.0
+ESCALON_MAX_TOTAL_USD_PER_LOOP=10.0
 
 # --- Concurrency + retries ---
-GAMMA_LLM_CONCURRENCY=10
-GAMMA_LLM_RETRY_MAX=3
-GAMMA_LLM_TIMEOUT_SEC=60
+ESCALON_LLM_CONCURRENCY=10
+ESCALON_LLM_RETRY_MAX=3
+ESCALON_LLM_TIMEOUT_SEC=60
 ```
 
 - [ ] **Step 2: Update `.gitignore`**
@@ -117,7 +117,7 @@ GAMMA_LLM_TIMEOUT_SEC=60
 Run:
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 grep -q "^data/" .gitignore || echo "data/" >> .gitignore
 grep -q "^runs/" .gitignore || echo "runs/" >> .gitignore
 mkdir -p data runs && touch data/.gitkeep runs/.gitkeep
@@ -128,7 +128,7 @@ grep -q "^runs/.gitkeep" .gitignore || echo "!runs/.gitkeep" >> .gitignore
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 git add .env.example .gitignore data/.gitkeep runs/.gitkeep
 git commit -m "chore: env vars + gitignore for real LLM pipeline"
 ```
@@ -143,7 +143,7 @@ git commit -m "chore: env vars + gitignore for real LLM pipeline"
 
 - [ ] **Step 1: Check if `datasets` dep present**
 
-Run: `cd /Users/jollenshoulddai/Desktop/gamma && grep -q "datasets" pyproject.toml && echo "yes" || echo "no"`
+Run: `cd /Users/jollenshoulddai/Desktop/escalon && grep -q "datasets" pyproject.toml && echo "yes" || echo "no"`
 
 If `no`, append `"datasets>=3.0.0",` to dependencies array in `pyproject.toml`. Run `uv sync` to install.
 
@@ -230,7 +230,7 @@ if __name__ == "__main__":
 - [ ] **Step 3: Run + verify**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run python scripts/download_data.py --all --n 20
+cd /Users/jollenshoulddai/Desktop/escalon && uv run python scripts/download_data.py --all --n 20
 ```
 
 Expected: 3 JSON files created in `data/`. Each has 20 entries. Errors acceptable (e.g. gated dataset needs `HF_TOKEN`) — document in DONE_WITH_CONCERNS if so.
@@ -238,7 +238,7 @@ Expected: 3 JSON files created in `data/`. Each has 20 entries. Errors acceptabl
 - [ ] **Step 4: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 git add scripts/download_data.py pyproject.toml uv.lock 2>/dev/null || true
 git commit -m "feat(data): HF dataset seeding for 3 reference agents"
 ```
@@ -248,13 +248,13 @@ git commit -m "feat(data): HF dataset seeding for 3 reference agents"
 ## Task 3: LLMClient extensions (concurrency + retry + cost)
 
 **Files:**
-- Modify: `src/gamma/eval/client.py`
+- Modify: `src/escalon/eval/client.py`
 - Create: `tests/loop/test_llm_client.py`
 
 - [ ] **Step 1: Read current client.py**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && cat src/gamma/eval/client.py | head -50
+cd /Users/jollenshoulddai/Desktop/escalon && cat src/escalon/eval/client.py | head -50
 ```
 
 Note existing interface. Your modifications must preserve backward-compat where possible.
@@ -273,8 +273,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gamma.eval.client import LLMClient
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.loop.cost_meter import CostMeter
 
 
 @pytest.mark.asyncio
@@ -356,12 +356,12 @@ async def test_client_retries_on_rate_limit(monkeypatch):
 - [ ] **Step 3: Verify failure**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_llm_client.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_llm_client.py -v
 ```
 
 Expected: at least `test_client_records_cost` fails (LLMClient doesn't take `cost_meter` kwarg, or isn't wired). Others may pass if client is already partially there.
 
-- [ ] **Step 4: Modify `src/gamma/eval/client.py`**
+- [ ] **Step 4: Modify `src/escalon/eval/client.py`**
 
 Read the full file first. Then add/modify:
 
@@ -388,10 +388,10 @@ class LLMClient:
         max_concurrency: int | None = None,
     ):
         self._cost_meter = cost_meter or CostMeter()
-        conc = max_concurrency or int(os.environ.get("GAMMA_LLM_CONCURRENCY", "10"))
+        conc = max_concurrency or int(os.environ.get("ESCALON_LLM_CONCURRENCY", "10"))
         self._sem = asyncio.Semaphore(conc)
-        self._retry_max = int(os.environ.get("GAMMA_LLM_RETRY_MAX", "3"))
-        self._timeout = float(os.environ.get("GAMMA_LLM_TIMEOUT_SEC", "60"))
+        self._retry_max = int(os.environ.get("ESCALON_LLM_RETRY_MAX", "3"))
+        self._timeout = float(os.environ.get("ESCALON_LLM_TIMEOUT_SEC", "60"))
         # Subclasses OR callers can override with actual provider exception types:
         self._rate_limit_exc_types: tuple[type[Exception], ...] = ()
 
@@ -437,8 +437,8 @@ The test uses a dummy `RateLimitError` — once you know the real exception clas
 - [ ] **Step 6: Run tests**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_llm_client.py -v
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/ -q 2>&1 | tail -3
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_llm_client.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/ -q 2>&1 | tail -3
 ```
 
 Expected: 3 new tests pass, no regressions.
@@ -446,8 +446,8 @@ Expected: 3 new tests pass, no regressions.
 - [ ] **Step 7: Ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/eval/client.py tests/loop/test_llm_client.py
-git add src/gamma/eval/client.py tests/loop/test_llm_client.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/eval/client.py tests/loop/test_llm_client.py
+git add src/escalon/eval/client.py tests/loop/test_llm_client.py
 git commit -m "feat(eval): LLMClient concurrency + retry + cost tracking"
 ```
 
@@ -473,8 +473,8 @@ import asyncio
 import os
 import sys
 
-from gamma.eval.client import LLMClient
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:
@@ -488,7 +488,7 @@ async def main() -> int:
     resp = await client.complete(
         model="openrouter/anthropic/claude-haiku-4-5",
         messages=[
-            {"role": "user", "content": "Respond with exactly the four words: 'hello from gamma dogfood'."},
+            {"role": "user", "content": "Respond with exactly the four words: 'hello from escalon dogfood'."},
         ],
     )
     content = getattr(resp, "content", None) or getattr(resp, "choices", [{}])[0].get("message", {}).get("content", "")
@@ -511,7 +511,7 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run + verify**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run python scripts/dogfood_client.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run python scripts/dogfood_client.py
 ```
 
 Expected: prints model response, token counts, cost. Exits 0.
@@ -526,8 +526,8 @@ Fix inline. This is the first real-LLM contact — discover + fix together.
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add scripts/dogfood_client.py src/gamma/eval/client.py 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon
+git add scripts/dogfood_client.py src/escalon/eval/client.py 2>/dev/null || true
 git commit -m "test(dogfood): client.py smoke test + bug fixes from live call"
 ```
 
@@ -551,9 +551,9 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from gamma.eval.client import LLMClient
-from gamma.eval.judge_panel import judge_pairwise
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.eval.judge_panel import judge_pairwise
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:
@@ -601,18 +601,18 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run + verify**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run python scripts/dogfood_judge_panel.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run python scripts/dogfood_judge_panel.py
 ```
 
 **Expected:** verdict=A. Cost ~$0.01-0.02.
 
-**If `judge_pairwise` signature differs** from the import above, inspect `src/gamma/eval/judge_panel.py`, adapt the script to match, OR refactor `judge_panel.py` to accept this canonical signature. Prefer adapting the script first (less risky).
+**If `judge_pairwise` signature differs** from the import above, inspect `src/escalon/eval/judge_panel.py`, adapt the script to match, OR refactor `judge_panel.py` to accept this canonical signature. Prefer adapting the script first (less risky).
 
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add scripts/dogfood_judge_panel.py src/gamma/eval/judge_panel.py 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon
+git add scripts/dogfood_judge_panel.py src/escalon/eval/judge_panel.py 2>/dev/null || true
 git commit -m "test(dogfood): judge_panel smoke test + bug fixes"
 ```
 
@@ -633,9 +633,9 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from gamma.eval.client import LLMClient
-from gamma.eval.tournament import run_tournament
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.eval.tournament import run_tournament
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:
@@ -687,18 +687,18 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run + verify**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run python scripts/dogfood_tournament.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run python scripts/dogfood_tournament.py
 ```
 
 **Expected:** ranking respects quality. Cost ~$0.05-0.10 (8 pairs × 6 judge calls = 48 calls × $0.001).
 
-**If `run_tournament` signature differs,** inspect `src/gamma/eval/tournament.py` and adapt.
+**If `run_tournament` signature differs,** inspect `src/escalon/eval/tournament.py` and adapt.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add scripts/dogfood_tournament.py src/gamma/eval/tournament.py 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon
+git add scripts/dogfood_tournament.py src/escalon/eval/tournament.py 2>/dev/null || true
 git commit -m "test(dogfood): tournament smoke test + bug fixes"
 ```
 
@@ -719,9 +719,9 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from gamma.eval.client import LLMClient
-from gamma.eval.rubric import generate as generate_rubric
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.eval.rubric import generate as generate_rubric
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:
@@ -755,13 +755,13 @@ if __name__ == "__main__":
 
 - [ ] **Step 2: Run + verify**
 
-Run. Likely bug: AdaRubric Stage 1 returns malformed JSON on first try. Fix inline in `src/gamma/eval/rubric.py` — add one retry with stricter prompt, OR add JSON schema validation + fallback to hand-written rubric.
+Run. Likely bug: AdaRubric Stage 1 returns malformed JSON on first try. Fix inline in `src/escalon/eval/rubric.py` — add one retry with stricter prompt, OR add JSON schema validation + fallback to hand-written rubric.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add scripts/dogfood_rubric_gen.py src/gamma/eval/rubric.py 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon
+git add scripts/dogfood_rubric_gen.py src/escalon/eval/rubric.py 2>/dev/null || true
 git commit -m "test(dogfood): rubric generation smoke test + bug fixes"
 ```
 
@@ -782,10 +782,10 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from gamma.agents.base import Trace, TraceStep
-from gamma.eval.client import LLMClient
-from gamma.eval.rubric import evaluate as evaluate_rubric, generate as generate_rubric
-from gamma.loop.cost_meter import CostMeter
+from escalon.agents.base import Trace, TraceStep
+from escalon.eval.client import LLMClient
+from escalon.eval.rubric import evaluate as evaluate_rubric, generate as generate_rubric
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:
@@ -822,13 +822,13 @@ if __name__ == "__main__":
 
 - [ ] **Step 2: Run + verify**
 
-Run. Likely bug: score not normalized to [0,1] (AdaRubric uses 1-5 scale internally — needs division). Fix in `src/gamma/eval/rubric.py`.
+Run. Likely bug: score not normalized to [0,1] (AdaRubric uses 1-5 scale internally — needs division). Fix in `src/escalon/eval/rubric.py`.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add scripts/dogfood_rubric_eval.py src/gamma/eval/rubric.py 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon
+git add scripts/dogfood_rubric_eval.py src/escalon/eval/rubric.py 2>/dev/null || true
 git commit -m "test(dogfood): rubric eval smoke test + bug fixes"
 ```
 
@@ -849,10 +849,10 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from gamma.agents.base import Trace, TraceStep
-from gamma.eval.client import LLMClient
-from gamma.eval.diagnose import run_diagnosis
-from gamma.loop.cost_meter import CostMeter
+from escalon.agents.base import Trace, TraceStep
+from escalon.eval.client import LLMClient
+from escalon.eval.diagnose import run_diagnosis
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:
@@ -905,8 +905,8 @@ Run. Likely bug: `vendor/sbc-replication/` path missing — prompts not found. W
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add scripts/dogfood_diagnose_sbc.py src/gamma/eval/diagnose.py 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon
+git add scripts/dogfood_diagnose_sbc.py src/escalon/eval/diagnose.py 2>/dev/null || true
 git commit -m "test(dogfood): SBC diagnose smoke test + inline prompt"
 ```
 
@@ -927,10 +927,10 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from gamma.agents.base import Trace, TraceStep
-from gamma.eval.client import LLMClient
-from gamma.eval.diagnose import run_diagnosis
-from gamma.loop.cost_meter import CostMeter
+from escalon.agents.base import Trace, TraceStep
+from escalon.eval.client import LLMClient
+from escalon.eval.diagnose import run_diagnosis
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:
@@ -988,8 +988,8 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run + verify + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run python scripts/dogfood_diagnose_judgeflow.py
-git add scripts/dogfood_diagnose_judgeflow.py src/gamma/eval/diagnose.py 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon && uv run python scripts/dogfood_diagnose_judgeflow.py
+git add scripts/dogfood_diagnose_judgeflow.py src/escalon/eval/diagnose.py 2>/dev/null || true
 git commit -m "test(dogfood): JudgeFlow block-blame smoke test + fixes"
 ```
 
@@ -1010,10 +1010,10 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from gamma.api.models import ArchProfile, BlockBlame, Diagnosis, FailureMode
-from gamma.eval.client import LLMClient
-from gamma.introspect.selector import select_strategies
-from gamma.loop.cost_meter import CostMeter
+from escalon.api.models import ArchProfile, BlockBlame, Diagnosis, FailureMode
+from escalon.eval.client import LLMClient
+from escalon.introspect.selector import select_strategies
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:
@@ -1064,8 +1064,8 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run + verify + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run python scripts/dogfood_selector.py
-git add scripts/dogfood_selector.py src/gamma/introspect/selector.py 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon && uv run python scripts/dogfood_selector.py
+git add scripts/dogfood_selector.py src/escalon/introspect/selector.py 2>/dev/null || true
 git commit -m "test(dogfood): meta-selector smoke test + fixes"
 ```
 
@@ -1086,9 +1086,9 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from gamma.agents.base import get_runner
-from gamma.eval.client import LLMClient
-from gamma.loop.cost_meter import CostMeter
+from escalon.agents.base import get_runner
+from escalon.eval.client import LLMClient
+from escalon.loop.cost_meter import CostMeter
 
 
 SAMPLES = {
@@ -1102,14 +1102,14 @@ async def main() -> int:
     cm = CostMeter()
     total_cost = 0.0
     # Import agent modules to trigger runner registration
-    import gamma.agents.humor_captioner  # noqa
-    import gamma.agents.multi_agent_coder  # noqa
-    import gamma.agents.react_rag  # noqa
+    import escalon.agents.humor_captioner  # noqa
+    import escalon.agents.multi_agent_coder  # noqa
+    import escalon.agents.react_rag  # noqa
 
     # The agent runners may not take a client arg directly — they may read it from env
     # or construct internally. For dogfood, we just call them and check trace shape.
 
-    from gamma.agents.base import AgentSpec, Block
+    from escalon.agents.base import AgentSpec, Block
 
     for agent_id, sample in SAMPLES.items():
         runner = get_runner(agent_id)
@@ -1138,7 +1138,7 @@ if __name__ == "__main__":
 
 Run. Each agent likely has hardcoded model strings that may or may not match `openrouter/anthropic/...` format. If any agent fails:
 
-- Inspect `src/gamma/agents/{humor_captioner,multi_agent_coder,react_rag}.py`
+- Inspect `src/escalon/agents/{humor_captioner,multi_agent_coder,react_rag}.py`
 - Update their `AgentSpec` default blocks + internal model string format to use `openrouter/` prefix
 - Ensure they use `LLMClient` for LLM calls (not raw anthropic/openai SDK)
 
@@ -1147,8 +1147,8 @@ Fix inline. Budget 30 min per agent.
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add scripts/dogfood_agents.py src/gamma/agents/ 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon
+git add scripts/dogfood_agents.py src/escalon/agents/ 2>/dev/null || true
 git commit -m "test(dogfood): reference agents smoke test + runner fixes"
 ```
 
@@ -1157,7 +1157,7 @@ git commit -m "test(dogfood): reference agents smoke test + runner fixes"
 ## Task 13: Real pipeline assembler
 
 **Files:**
-- Create: `src/gamma/loop/real_pipeline.py`
+- Create: `src/escalon/loop/real_pipeline.py`
 - Create: `tests/loop/test_real_pipeline.py`
 
 - [ ] **Step 1: Write failing test**
@@ -1171,11 +1171,11 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.loop.cost_meter import CostMeter
+from escalon.loop.cost_meter import CostMeter
 
 
 def test_build_real_pipeline_returns_4_fns():
-    from gamma.loop.real_pipeline import build_real_pipeline
+    from escalon.loop.real_pipeline import build_real_pipeline
     cm = CostMeter()
     pipeline = build_real_pipeline(agent_id="humor", rubric_obj=None, cost_meter=cm)
     for key in ("eval_fn", "diagnose_fn", "meta_select_fn", "apply_strategy_fn"):
@@ -1186,10 +1186,10 @@ def test_build_real_pipeline_returns_4_fns():
 - [ ] **Step 2: Verify failure**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_real_pipeline.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_real_pipeline.py -v
 ```
 
-- [ ] **Step 3: Create `src/gamma/loop/real_pipeline.py`**
+- [ ] **Step 3: Create `src/escalon/loop/real_pipeline.py`**
 
 ```python
 """Real LLM pipeline assembler. Layer 7 spec §5."""
@@ -1335,7 +1335,7 @@ def _infer_task_properties(kwargs: dict) -> set[str]:
 - [ ] **Step 4: Verify test passes**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_real_pipeline.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_real_pipeline.py -v
 ```
 
 Expected: 1 passed.
@@ -1343,8 +1343,8 @@ Expected: 1 passed.
 - [ ] **Step 5: Ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/loop/real_pipeline.py tests/loop/test_real_pipeline.py
-git add src/gamma/loop/real_pipeline.py tests/loop/test_real_pipeline.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/loop/real_pipeline.py tests/loop/test_real_pipeline.py
+git add src/escalon/loop/real_pipeline.py tests/loop/test_real_pipeline.py
 git commit -m "feat(loop): real_pipeline.py assembles real adapter fns for run_loop"
 ```
 
@@ -1353,7 +1353,7 @@ git commit -m "feat(loop): real_pipeline.py assembles real adapter fns for run_l
 ## Task 14: Background runner — env selector + `_run_real_pipeline`
 
 **Files:**
-- Modify: `src/gamma/loop/background.py`
+- Modify: `src/escalon/loop/background.py`
 
 - [ ] **Step 1: Read current `background.py`**
 
@@ -1361,7 +1361,7 @@ Existing file has `start_in_background` + `_run_mock_pipeline` + `is_running` + 
 
 - [ ] **Step 2: Replace `start_in_background` to select pipeline**
 
-Open `src/gamma/loop/background.py`. Replace the existing `start_in_background` function with:
+Open `src/escalon/loop/background.py`. Replace the existing `start_in_background` function with:
 
 ```python
 def start_in_background(loop_id: str, db_path: str) -> bool:
@@ -1369,7 +1369,7 @@ def start_in_background(loop_id: str, db_path: str) -> bool:
     if is_running(loop_id):
         return False
 
-    use_mock = os.environ.get("GAMMA_USE_MOCK_PIPELINE", "0") == "1"
+    use_mock = os.environ.get("ESCALON_USE_MOCK_PIPELINE", "0") == "1"
     pipeline_fn = _run_mock_pipeline if use_mock else _run_real_pipeline
     task = asyncio.create_task(pipeline_fn(loop_id, db_path))
     _RUNNING_TASKS[loop_id] = task
@@ -1505,7 +1505,7 @@ def _build_default_spec_for(agent_id: str, task_description: str):
 - [ ] **Step 4: Run regression check**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/ -q 2>&1 | tail -3
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/ -q 2>&1 | tail -3
 ```
 
 Expected: all pass.
@@ -1513,8 +1513,8 @@ Expected: all pass.
 - [ ] **Step 5: Ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/loop/background.py
-git add src/gamma/loop/background.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/loop/background.py
+git add src/escalon/loop/background.py
 git commit -m "feat(loop): _run_real_pipeline + env-based mock/real selector"
 ```
 
@@ -1523,11 +1523,11 @@ git commit -m "feat(loop): _run_real_pipeline + env-based mock/real selector"
 ## Task 15: New halt reasons in HaltReason
 
 **Files:**
-- Modify: `src/gamma/loop/config.py`
+- Modify: `src/escalon/loop/config.py`
 
 - [ ] **Step 1: Update HaltReason Literal**
 
-Read `src/gamma/loop/config.py`. Find the line:
+Read `src/escalon/loop/config.py`. Find the line:
 
 ```python
 HaltReason = Literal[
@@ -1551,9 +1551,9 @@ HaltReason = Literal[
 - [ ] **Step 2: Verify + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_config.py -v
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/loop/config.py
-git add src/gamma/loop/config.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_config.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/loop/config.py
+git add src/escalon/loop/config.py
 git commit -m "feat(loop): HaltReason literals for real pipeline failures"
 ```
 
@@ -1562,7 +1562,7 @@ git commit -m "feat(loop): HaltReason literals for real pipeline failures"
 ## Task 16: `POST /api/loops/estimate-cost` endpoint
 
 **Files:**
-- Modify: `src/gamma/api/loops.py`
+- Modify: `src/escalon/api/loops.py`
 - Create: `tests/loop/test_cost_estimate_endpoint.py`
 
 - [ ] **Step 1: Write failing test**
@@ -1577,12 +1577,12 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import create_app
+from escalon.api.main import create_app
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     with TestClient(app) as c:
         yield c
@@ -1616,10 +1616,10 @@ def test_estimate_cost_returns_ranges(client):
 - [ ] **Step 2: Verify failure**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_cost_estimate_endpoint.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_cost_estimate_endpoint.py -v
 ```
 
-- [ ] **Step 3: Add endpoint to `src/gamma/api/loops.py`**
+- [ ] **Step 3: Add endpoint to `src/escalon/api/loops.py`**
 
 Append:
 
@@ -1641,9 +1641,9 @@ async def estimate_cost(cfg: LoopConfig) -> dict:
 - [ ] **Step 4: Verify + ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_cost_estimate_endpoint.py -v
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/api/loops.py tests/loop/test_cost_estimate_endpoint.py
-git add src/gamma/api/loops.py tests/loop/test_cost_estimate_endpoint.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_cost_estimate_endpoint.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/api/loops.py tests/loop/test_cost_estimate_endpoint.py
+git add src/escalon/api/loops.py tests/loop/test_cost_estimate_endpoint.py
 git commit -m "feat(api): POST /api/loops/estimate-cost for wizard pre-flight"
 ```
 
@@ -1652,8 +1652,8 @@ git commit -m "feat(api): POST /api/loops/estimate-cost for wizard pre-flight"
 ## Task 17: `POST /api/loops/{id}/halt` endpoint
 
 **Files:**
-- Modify: `src/gamma/api/loops.py`
-- Modify: `src/gamma/loop/background.py`
+- Modify: `src/escalon/api/loops.py`
+- Modify: `src/escalon/loop/background.py`
 - Create: `tests/loop/test_halt_endpoint.py`
 
 - [ ] **Step 1: Write failing test**
@@ -1668,14 +1668,14 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.loops import _conn
-from gamma.api.main import create_app
-from gamma.loop.storage import insert_loop
+from escalon.api.loops import _conn
+from escalon.api.main import create_app
+from escalon.loop.storage import insert_loop
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     with TestClient(app) as c:
         yield c
@@ -1702,12 +1702,12 @@ def test_halt_unknown_loop_404(client):
 - [ ] **Step 2: Verify failure**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_halt_endpoint.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_halt_endpoint.py -v
 ```
 
 - [ ] **Step 3: Add halt function to `background.py`**
 
-Append to `src/gamma/loop/background.py`:
+Append to `src/escalon/loop/background.py`:
 
 ```python
 def halt_loop(loop_id: str) -> bool:
@@ -1720,7 +1720,7 @@ def halt_loop(loop_id: str) -> bool:
     return True
 ```
 
-- [ ] **Step 4: Add endpoint to `src/gamma/api/loops.py`**
+- [ ] **Step 4: Add endpoint to `src/escalon/api/loops.py`**
 
 Append:
 
@@ -1753,9 +1753,9 @@ async def halt_loop_endpoint(loop_id: str) -> dict:
 - [ ] **Step 5: Verify + ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_halt_endpoint.py -v
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/api/loops.py src/gamma/loop/background.py tests/loop/test_halt_endpoint.py
-git add src/gamma/api/loops.py src/gamma/loop/background.py tests/loop/test_halt_endpoint.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_halt_endpoint.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/api/loops.py src/escalon/loop/background.py tests/loop/test_halt_endpoint.py
+git add src/escalon/api/loops.py src/escalon/loop/background.py tests/loop/test_halt_endpoint.py
 git commit -m "feat(api): POST /api/loops/{id}/halt for user-initiated halt"
 ```
 
@@ -1764,12 +1764,12 @@ git commit -m "feat(api): POST /api/loops/{id}/halt for user-initiated halt"
 ## Task 18: Reference-agents endpoint loads eval batches from data/
 
 **Files:**
-- Modify: `src/gamma/api/reference_agents.py`
+- Modify: `src/escalon/api/reference_agents.py`
 
 - [ ] **Step 1: Read current file**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && cat src/gamma/api/reference_agents.py
+cd /Users/jollenshoulddai/Desktop/escalon && cat src/escalon/api/reference_agents.py
 ```
 
 - [ ] **Step 2: Replace `REFERENCE_AGENTS` computation to load from data/**
@@ -1835,7 +1835,7 @@ Keep the existing DATASETS list + `/datasets/match` endpoint unchanged. Keep the
 - [ ] **Step 3: Verify existing tests still pass**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_reference_agents.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_reference_agents.py -v
 ```
 
 Expected: 2 passed (test only checks agent_id set; batches may be from fallback if data/ empty, still works).
@@ -1843,8 +1843,8 @@ Expected: 2 passed (test only checks agent_id set; batches may be from fallback 
 - [ ] **Step 4: Ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/api/reference_agents.py
-git add src/gamma/api/reference_agents.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/api/reference_agents.py
+git add src/escalon/api/reference_agents.py
 git commit -m "feat(api): reference-agents loads eval_batch from data/ with fallback"
 ```
 
@@ -1875,9 +1875,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from gamma.api.reference_agents import REFERENCE_AGENTS
-from gamma.loop.background import _run_real_pipeline
-from gamma.loop.storage import init_schema, insert_loop
+from escalon.api.reference_agents import REFERENCE_AGENTS
+from escalon.loop.background import _run_real_pipeline
+from escalon.loop.storage import init_schema, insert_loop
 
 
 async def main() -> int:
@@ -1892,8 +1892,8 @@ async def main() -> int:
     # Use a tmp DB
     with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
         db_path = f.name
-    os.environ["GAMMA_DB_PATH"] = db_path
-    os.environ["GAMMA_MAX_TOTAL_USD_PER_LOOP"] = "2.0"    # tight cap for dogfood
+    os.environ["ESCALON_DB_PATH"] = db_path
+    os.environ["ESCALON_MAX_TOTAL_USD_PER_LOOP"] = "2.0"    # tight cap for dogfood
 
     conn = sqlite3.connect(db_path, isolation_level=None)
     conn.row_factory = sqlite3.Row
@@ -1958,9 +1958,9 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run for each agent**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run python scripts/dogfood_integration.py --agent humor
-cd /Users/jollenshoulddai/Desktop/gamma && uv run python scripts/dogfood_integration.py --agent coder
-cd /Users/jollenshoulddai/Desktop/gamma && uv run python scripts/dogfood_integration.py --agent rag
+cd /Users/jollenshoulddai/Desktop/escalon && uv run python scripts/dogfood_integration.py --agent humor
+cd /Users/jollenshoulddai/Desktop/escalon && uv run python scripts/dogfood_integration.py --agent coder
+cd /Users/jollenshoulddai/Desktop/escalon && uv run python scripts/dogfood_integration.py --agent rag
 ```
 
 Expected: each produces ≥1 node, emits baseline_scored + iteration_start. Halt reason: `budget_iter` or `plateau` or `absolute_cap`.
@@ -1968,14 +1968,14 @@ Expected: each produces ≥1 node, emits baseline_scored + iteration_start. Halt
 **If any fails:** debug using the specific error. Likely issues:
 - Rubric/judge/diagnose bugs not surfaced in isolated dogfood (integrated fail)
 - Agent runner timeout or malformed output
-- Cost overrun trips `absolute_cap` early — raise `GAMMA_MAX_TOTAL_USD_PER_LOOP` temporarily for dogfood
+- Cost overrun trips `absolute_cap` early — raise `ESCALON_MAX_TOTAL_USD_PER_LOOP` temporarily for dogfood
 
 Budget ~$2-5 per agent × 3 agents = ~$6-15 for this dogfood round.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 git add scripts/dogfood_integration.py
 git commit -m "test(dogfood): end-to-end real-pipeline integration for 3 agents"
 ```
@@ -1987,8 +1987,8 @@ git commit -m "test(dogfood): end-to-end real-pipeline integration for 3 agents"
 - [ ] **Step 1: Run everything**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/ -q 2>&1 | tail -3
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/ tests/
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/ -q 2>&1 | tail -3
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/ tests/
 ```
 
 Expected: all green.
@@ -1996,7 +1996,7 @@ Expected: all green.
 - [ ] **Step 2: Mock pipeline fallback test**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && GAMMA_USE_MOCK_PIPELINE=1 uv run python scripts/dogfood_integration.py --agent humor
+cd /Users/jollenshoulddai/Desktop/escalon && ESCALON_USE_MOCK_PIPELINE=1 uv run python scripts/dogfood_integration.py --agent humor
 ```
 
 Expected: runs using mock pipeline, produces nodes + events. Proves env var toggle works.
@@ -2004,7 +2004,7 @@ Expected: runs using mock pipeline, produces nodes + events. Proves env var togg
 - [ ] **Step 3: Missing-key fallback test**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && OPENROUTER_API_KEY="" uv run python scripts/dogfood_integration.py --agent humor
+cd /Users/jollenshoulddai/Desktop/escalon && OPENROUTER_API_KEY="" uv run python scripts/dogfood_integration.py --agent humor
 ```
 
 Expected: warning printed about missing key, pipeline auto-falls-back to mock, still produces nodes.
@@ -2012,7 +2012,7 @@ Expected: warning printed about missing key, pipeline auto-falls-back to mock, s
 - [ ] **Step 4: Commit (if any trivial fixes needed)**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 git status --short
 git add -A && git commit -m "chore: final sweep for real LLM pipeline" 2>/dev/null || echo "nothing to commit"
 ```

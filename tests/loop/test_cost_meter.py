@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from gamma.loop.cost_meter import CostMeter
+from escalon.loop.cost_meter import CostMeter
 
 
 def test_record_accumulates_by_provider():

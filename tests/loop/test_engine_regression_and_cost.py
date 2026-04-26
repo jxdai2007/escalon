@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import Diagnosis, StrategyPick
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.cost_meter import CostMeter
-from gamma.loop.engine import run_loop
-from gamma.loop.events import EventEmitter
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import Diagnosis, StrategyPick
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.cost_meter import CostMeter
+from escalon.loop.engine import run_loop
+from escalon.loop.events import EventEmitter
 
 
 def _spec():

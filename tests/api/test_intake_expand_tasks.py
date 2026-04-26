@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import app
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.bakeoff.config import BakeoffTask
+from escalon.api.main import app
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import BakeoffTask
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def _fake_tasks() -> list[BakeoffTask]:
 
 def test_expand_tasks_returns_inferred_tasks(client, monkeypatch):
     monkeypatch.setattr(
-        "gamma.api.intake.expand_intent_to_tasks",
+        "escalon.api.intake.expand_intent_to_tasks",
         AsyncMock(return_value=_fake_tasks()),
     )
     res = client.post("/api/intake/expand-tasks", json={
@@ -63,7 +63,7 @@ def test_expand_tasks_default_n(client, monkeypatch):
         captured.update(kwargs)
         return _fake_tasks()
 
-    monkeypatch.setattr("gamma.api.intake.expand_intent_to_tasks", fake)
+    monkeypatch.setattr("escalon.api.intake.expand_intent_to_tasks", fake)
 
     res = client.post("/api/intake/expand-tasks", json={
         "description": "x",

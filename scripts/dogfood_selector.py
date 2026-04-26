@@ -12,7 +12,7 @@ import sys
 
 from dotenv import load_dotenv
 
-from gamma.api.models import (
+from escalon.api.models import (
     ArchProfile,
     BlockBlame,
     Diagnosis,
@@ -20,9 +20,9 @@ from gamma.api.models import (
     Rubric,
     RubricCriterion,
 )
-from gamma.eval.client import LLMClient
-from gamma.introspect.selector import select_strategies
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.introspect.selector import select_strategies
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:

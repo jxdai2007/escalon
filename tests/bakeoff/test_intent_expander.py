@@ -1,4 +1,4 @@
-"""Unit tests for src/gamma/bakeoff/intent_expander.py.
+"""Unit tests for src/escalon/bakeoff/intent_expander.py.
 LLM is mocked — we only verify the prompt shape and parsing of structured output."""
 
 from __future__ import annotations
@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gamma.bakeoff.intent_expander import expand_intent_to_tasks
-from gamma.eval.openrouter_client import ChatResult
+from escalon.bakeoff.intent_expander import expand_intent_to_tasks
+from escalon.eval.openrouter_client import ChatResult
 
 
 def _chat_returning(content: str) -> AsyncMock:

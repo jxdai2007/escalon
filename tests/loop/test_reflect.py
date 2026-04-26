@@ -5,12 +5,12 @@ import sqlite3
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import Diagnosis, StrategyPick
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
-from gamma.loop.reflect import ReflectionNote, synthesize_reflection
-from gamma.loop.storage import init_schema
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import Diagnosis, StrategyPick
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
+from escalon.loop.reflect import ReflectionNote, synthesize_reflection
+from escalon.loop.storage import init_schema
 
 
 def test_synthesize_reflection_accepted():

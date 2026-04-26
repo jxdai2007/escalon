@@ -16,9 +16,9 @@ from fastapi.testclient import TestClient
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     db = tmp_path / "loops.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
-    monkeypatch.setenv("GAMMA_USE_MOCK_PIPELINE", "1")
-    from gamma.api.main import app
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
+    monkeypatch.setenv("ESCALON_USE_MOCK_PIPELINE", "1")
+    from escalon.api.main import app
     return TestClient(app)
 
 
@@ -54,7 +54,7 @@ def test_create_custom_loop_persists_full_payload(client):
     assert resp.status_code == 200, resp.text
     loop_id = resp.json()["loop_id"]
 
-    conn = sqlite3.connect(os.environ["GAMMA_DB_PATH"])
+    conn = sqlite3.connect(os.environ["ESCALON_DB_PATH"])
     conn.row_factory = sqlite3.Row
     row = conn.execute("SELECT * FROM loops WHERE id=?", (loop_id,)).fetchone()
     conn.close()
@@ -87,7 +87,7 @@ def test_legacy_reference_loop_still_works(client):
     resp = client.post("/api/loops", json=body)
     assert resp.status_code == 200, resp.text
     loop_id = resp.json()["loop_id"]
-    conn = sqlite3.connect(os.environ["GAMMA_DB_PATH"])
+    conn = sqlite3.connect(os.environ["ESCALON_DB_PATH"])
     row = conn.execute("SELECT agent_id, agent_spec_json FROM loops WHERE id=?", (loop_id,)).fetchone()
     conn.close()
     assert row[0] == "humor"

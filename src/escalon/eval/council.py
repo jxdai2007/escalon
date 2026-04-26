@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
 
-from gamma.eval.personas import load_personas
+from escalon.eval.personas import load_personas
 
 
 DEFAULT_ROSTER = [
@@ -341,7 +341,7 @@ def aggregate_council(results: list[SeatResult], *, n_intended: int) -> dict[str
 # === CouncilEvaluator (T14) ===
 
 import time
-from gamma.eval.base import EvaluatorResult
+from escalon.eval.base import EvaluatorResult
 
 
 class CouncilEvaluator:
@@ -356,7 +356,7 @@ class CouncilEvaluator:
     @property
     def client(self):
         if self._client is None:
-            from gamma.eval.openrouter_client import OpenRouterClient
+            from escalon.eval.openrouter_client import OpenRouterClient
             self._client = OpenRouterClient()
         return self._client
 

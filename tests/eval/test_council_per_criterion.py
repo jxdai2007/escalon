@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from gamma.eval.council import (
+from escalon.eval.council import (
     _build_judge_prompt,
     _parse_seat_response,
     aggregate_council,
@@ -16,7 +16,7 @@ from gamma.eval.council import (
 
 def _rubric():
     """Test rubric with 3 criteria."""
-    from gamma.api.models import Rubric, RubricCriterion
+    from escalon.api.models import Rubric, RubricCriterion
     return Rubric(criteria=[
         RubricCriterion(name="clarity", description="is the output clear", weight=0.4),
         RubricCriterion(name="brevity", description="is the output concise", weight=0.3),

@@ -1,6 +1,6 @@
 """Bridge between loop's AgentVersion and the existing callable-strategy registry.
 
-The existing `gamma.strategies.base` uses `Callable[[AgentSpec, str, list[Trace]], AgentSpec]`.
+The existing `escalon.strategies.base` uses `Callable[[AgentSpec, str, list[Trace]], AgentSpec]`.
 The loop speaks AgentVersion. This adapter unwraps, calls, and re-wraps.
 """
 

@@ -7,7 +7,7 @@ import {
   type StampedSimEvent,
   type StrategyPick,
 } from "@/lib/sim-engine";
-import type { DemoReferenceAgent } from "@/lib/gamma-data";
+import type { DemoReferenceAgent } from "@/lib/escalon-data";
 
 export interface UseSimulationOpts {
   speed?: number;

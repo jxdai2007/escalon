@@ -2,8 +2,8 @@ import json
 import sqlite3
 import pytest
 from datetime import datetime, timezone
-from gamma.loop.lineage import LineageNode
-from gamma.loop.config import AgentVersion, AgentSpec
+from escalon.loop.lineage import LineageNode
+from escalon.loop.config import AgentVersion, AgentSpec
 
 
 def _make_node(eval_metadata: dict | None = None) -> LineageNode:
@@ -30,7 +30,7 @@ def test_lineage_node_accepts_eval_metadata_dict():
 
 
 def test_storage_roundtrip_preserves_eval_metadata(tmp_path):
-    from gamma.loop.storage import init_schema, insert_loop, insert_lineage_node, load_lineage_nodes
+    from escalon.loop.storage import init_schema, insert_loop, insert_lineage_node, load_lineage_nodes
 
     db_path = tmp_path / "test.db"
     conn = sqlite3.connect(str(db_path))

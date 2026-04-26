@@ -1,6 +1,6 @@
 import pytest
-from gamma.bakeoff.config import BakeoffTask, BakeoffResult, Bakeoff
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import BakeoffTask, BakeoffResult, Bakeoff
+from escalon.api.models import Rubric, RubricCriterion
 
 
 def test_bakeoff_task_construction():

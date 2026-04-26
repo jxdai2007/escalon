@@ -1,8 +1,8 @@
-# QA Report — gamma-web @ localhost:5173
+# QA Report — escalon-web @ localhost:5173
 
 **Date:** 2026-04-25
 **Branch:** `master`
-**Last commit at QA start:** `21307c9` feat: swap to cognition-aesthetic gamma-web + backend wizard contract
+**Last commit at QA start:** `21307c9` feat: swap to cognition-aesthetic escalon-web + backend wizard contract
 **Mode:** diff-aware, full
 **Tier:** standard
 **Duration:** ~10 min
@@ -63,7 +63,7 @@ Wizard navigates to `/loops/{id}` but viewer shows "loop not found. back to loop
 - `GET /api/loops` skipped loops without nodes via `if not nodes: continue`.
 - Combined: a freshly-created loop is invisible to the frontend until the background pipeline writes the baseline node. If the pipeline errors (no API key in dev), the loop is permanently invisible.
 
-### Fix — `src/gamma/api/loops.py`
+### Fix — `src/escalon/api/loops.py`
 1. `get_tree` now distinguishes "loop unknown" (404) from "loop empty" (200 with `nodes: []`) by querying the `loops` table when no rows are returned from `lineage_nodes`.
 2. `list_loops` now includes node-less loops with placeholder values (`baseline_score: 0.0`, `score_by_layer: []`, etc.) so they appear in the list and sidebar.
 
@@ -96,7 +96,7 @@ Shows `-25005s ago` / `-23713s ago` (negative seconds).
 ### Root cause
 SQLite `CURRENT_TIMESTAMP` returns `"YYYY-MM-DD HH:MM:SS"` — naive UTC, no timezone marker, space separator. JS `new Date()` parses this in **local time**, not UTC. On a UTC-7 machine, "now - then" overshoots into negative because the parsed time is 7 hours in the future.
 
-### Fix — `src/gamma/api/loops.py`
+### Fix — `src/escalon/api/loops.py`
 In `list_loops`, convert SQLite's timestamp to ISO 8601 with explicit `Z`:
 ```python
 if started_iso and "T" not in started_iso:
@@ -146,9 +146,9 @@ if started_iso and "T" not in started_iso:
 The 2 fixes are uncommitted in the working tree at the time of report writing. Stage and commit:
 
 ```bash
-git add src/gamma/api/loops.py
+git add src/escalon/api/loops.py
 git commit -m "fix(qa): ISSUE-001 — list/tree show node-less loops instead of 404"
-git add src/gamma/api/loops.py    # already added; second hunk = ISSUE-002
+git add src/escalon/api/loops.py    # already added; second hunk = ISSUE-002
 git commit -m "fix(qa): ISSUE-002 — return ISO 8601 with Z for started_at"
 ```
 

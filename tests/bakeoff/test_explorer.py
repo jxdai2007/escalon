@@ -1,7 +1,7 @@
 import pytest
 from pathlib import Path
 from unittest.mock import AsyncMock
-from gamma.bakeoff.explorer import (
+from escalon.bakeoff.explorer import (
     heuristic_shortlist,
     pick_files_via_llm,
 )

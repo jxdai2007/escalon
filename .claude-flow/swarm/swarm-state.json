@@ -35,6 +35,24 @@
       },
       "createdAt": "2026-04-25T12:09:07.788Z",
       "updatedAt": "2026-04-25T12:09:07.788Z"
+    },
+    "swarm-1777179652855-90sxpb": {
+      "swarmId": "swarm-1777179652855-90sxpb",
+      "topology": "hierarchical-mesh",
+      "maxAgents": 15,
+      "status": "running",
+      "agents": [],
+      "tasks": [],
+      "config": {
+        "topology": "hierarchical-mesh",
+        "maxAgents": 15,
+        "strategy": "specialized",
+        "communicationProtocol": "message-bus",
+        "autoScaling": true,
+        "consensusMechanism": "majority"
+      },
+      "createdAt": "2026-04-26T05:00:52.855Z",
+      "updatedAt": "2026-04-26T05:00:52.855Z"
     }
   },
   "version": "3.0.0"

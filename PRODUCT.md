@@ -12,9 +12,9 @@ The job-to-be-done: *give us your agent, see specifically how it fails at the co
 
 ## Product Purpose
 
-gamma is an architecture-aware meta-optimizer for LLM agents. Drop in any agent (code or trace), it classifies the archetype (solo / multi-agent / tool-heavy / RAG-heavy / hybrid), diagnoses where it's failing at the block level, vetoes inappropriate strategies via a meta-selector, picks 2-3 most-likely-to-win optimizations from a strategy library, runs them in parallel against a task-appropriate rubric scored by a judge panel (PoLL + MT-Bench hybrid), and returns the winner with full lineage.
+escalon is an architecture-aware meta-optimizer for LLM agents. Drop in any agent (code or trace), it classifies the archetype (solo / multi-agent / tool-heavy / RAG-heavy / hybrid), diagnoses where it's failing at the block level, vetoes inappropriate strategies via a meta-selector, picks 2-3 most-likely-to-win optimizations from a strategy library, runs them in parallel against a task-appropriate rubric scored by a judge panel (PoLL + MT-Bench hybrid), and returns the winner with full lineage.
 
-The novelty: nobody else routes across optimizer *families* based on architecture inspection. DSPy applies bootstrap few-shot universally. TextGrad needs a user-defined graph. OPRO/PromptBreeder evolve prompts blindly. JudgeFlow fixes block-level blame but applies a single optimizer. gamma picks the *method class* itself.
+The novelty: nobody else routes across optimizer *families* based on architecture inspection. DSPy applies bootstrap few-shot universally. TextGrad needs a user-defined graph. OPRO/PromptBreeder evolve prompts blindly. JudgeFlow fixes block-level blame but applies a single optimizer. escalon picks the *method class* itself.
 
 Success looks like: an engineer drops in an underperforming agent, watches the pipeline reason through diagnosis → veto → pick → tournament → winner, accepts (or overrides via directive) the recommendation, exports the improved agent, and trusts what they got because they saw every decision with its provenance.
 
@@ -30,7 +30,7 @@ Existing voice rules live in `DESIGN.md §9` — terse, lowercase body, mono upp
 
 The interface must not look or feel like any of the following. Each is explicitly rejected.
 
-- **Generic SaaS dashboard** — no purple-blue gradient hero, no 3-column equal feature grid as the homepage, no "powered by AI" badge, no centered CTA on a white rounded card. No "Welcome to gamma, here's your dashboard" copy. No emoji as section icons. No icon-in-circle + bold title + 2-line description triplet.
+- **Generic SaaS dashboard** — no purple-blue gradient hero, no 3-column equal feature grid as the homepage, no "powered by AI" badge, no centered CTA on a white rounded card. No "Welcome to escalon, here's your dashboard" copy. No emoji as section icons. No icon-in-circle + bold title + 2-line description triplet.
 - **AI-product clichés** — no magic-wand iconography, no "Ask anything" shimmer input as the default surface, no chat bubbles dropped into product UI, no sparkle emoji, no "✨ AI-powered" labels. The system *is* AI; saying so is throat-clearing.
 - **Crypto / Web3 aesthetic** — no neon-on-pure-black, no fluorescent gradients, no holographic foil, no "futuristic" grid backgrounds, no glowing borders that don't communicate state.
 - **Notion-clone / consumer-friendly** — no rounded-cuddly cards everywhere, no emoji as section icons, no soft pastels, no "Welcome to your workspace" copy, no "👋 Let's get started" empty states.
@@ -39,7 +39,7 @@ The interface must not look or feel like any of the following. Each is explicitl
 
 Five principles that apply to every design decision. When two principles conflict, earlier wins.
 
-1. **Show the work.** gamma's value is making optimization legible. Every screen should make the system's reasoning visible — block-blame percentages, selector vetoes with citations, judge votes with split detection, variant tournaments with sparklines. Hiding computation behind a "Run" button and a result is the failure mode. If the user can't trace a decision back to the inputs, the design has lost its job.
+1. **Show the work.** escalon's value is making optimization legible. Every screen should make the system's reasoning visible — block-blame percentages, selector vetoes with citations, judge votes with split detection, variant tournaments with sparklines. Hiding computation behind a "Run" button and a result is the failure mode. If the user can't trace a decision back to the inputs, the design has lost its job.
 
 2. **Specificity over vibes.** Every metric has a number. Every status has a precise meaning. Replace "good progress" with "μ = 0.550 → 0.696, Δ = +0.146." Replace "loading…" with what's loading and how far. Replace "no items found" with what would be there and how to put it there. The user is technical; rounding to "nice" is condescending.
 

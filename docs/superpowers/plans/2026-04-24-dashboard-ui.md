@@ -2,15 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ship Layer 6 — gamma's dashboard UI. Backend API extensions enabling the UI + frontend project scaffold (Vite + React + TypeScript + Tailwind + React Flow) with types, API client, SSE manager, zustand store, and router wired. The teammate + Claude Design builds the actual JSX components against this scaffold.
+**Goal:** Ship Layer 6 — escalon's dashboard UI. Backend API extensions enabling the UI + frontend project scaffold (Vite + React + TypeScript + Tailwind + React Flow) with types, API client, SSE manager, zustand store, and router wired. The teammate + Claude Design builds the actual JSX components against this scaffold.
 
-**Architecture:** Two deliverables: (1) Python FastAPI additions to `src/gamma/api/` — 5 new endpoints the UI needs. (2) Separate Node project at `gamma-web/` next to the backend — Vite SPA with all non-visual plumbing wired (routing, state, data fetching, SSE, TypeScript contracts). JSX is left as minimal stubs marked for Claude Design to fill.
+**Architecture:** Two deliverables: (1) Python FastAPI additions to `src/escalon/api/` — 5 new endpoints the UI needs. (2) Separate Node project at `escalon-web/` next to the backend — Vite SPA with all non-visual plumbing wired (routing, state, data fetching, SSE, TypeScript contracts). JSX is left as minimal stubs marked for Claude Design to fill.
 
-**Tech Stack (backend):** Python 3.12, FastAPI, sse-starlette, sqlite3 (stdlib). Existing gamma patterns.
+**Tech Stack (backend):** Python 3.12, FastAPI, sse-starlette, sqlite3 (stdlib). Existing escalon patterns.
 
 **Tech Stack (frontend):** React 18, TypeScript 5, Vite 5, React Router 6, Tailwind CSS v4, @xyflow/react, @tanstack/react-query, zustand.
 
-**Spec reference:** `/Users/jollenshoulddai/Desktop/gamma/docs/superpowers/specs/2026-04-24-dashboard-ui-design.md`
+**Spec reference:** `/Users/jollenshoulddai/Desktop/escalon/docs/superpowers/specs/2026-04-24-dashboard-ui-design.md`
 
 **Scope:** MUST-SHIP items from spec §13 only. Stretch features (directives wired end-to-end, pause/resume/halt functional, compare runs, PNG export) are separate plans.
 
@@ -21,11 +21,11 @@
 ### Backend additions (Python)
 
 ```
-src/gamma/api/
+src/escalon/api/
 ├── loops.py             # MODIFY — add 5 endpoints below existing POST/GET
 └── reference_agents.py  # CREATE — stub data for the 3 demo agents
 
-src/gamma/loop/
+src/escalon/loop/
 └── background.py        # CREATE — async task runner for POST /start
 
 tests/loop/
@@ -39,7 +39,7 @@ tests/loop/
 ### Frontend (new Node project)
 
 ```
-gamma-web/                           # NEW top-level directory (next to src/, tests/)
+escalon-web/                           # NEW top-level directory (next to src/, tests/)
 ├── package.json
 ├── vite.config.ts
 ├── tailwind.config.ts
@@ -97,8 +97,8 @@ docs/superpowers/specs/
 Wizard Step 1 needs a list of built-in reference agents users can pick from.
 
 **Files:**
-- Create: `src/gamma/api/reference_agents.py`
-- Modify: `src/gamma/api/loops.py` (add import + mount)
+- Create: `src/escalon/api/reference_agents.py`
+- Modify: `src/escalon/api/loops.py` (add import + mount)
 - Test: `tests/loop/test_api_reference_agents.py`
 
 - [ ] **Step 1: Write failing test**
@@ -113,12 +113,12 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import create_app
+from escalon.api.main import create_app
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     with TestClient(app) as c:
         yield c
@@ -145,12 +145,12 @@ def test_reference_agents_have_required_fields(client):
 
 - [ ] **Step 2: Verify failure**
 
-Run: `cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_reference_agents.py -v`
+Run: `cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_reference_agents.py -v`
 Expected: 404 (endpoint not present).
 
 - [ ] **Step 3: Create reference_agents.py**
 
-Create `src/gamma/api/reference_agents.py`:
+Create `src/escalon/api/reference_agents.py`:
 
 ```python
 """Reference agent catalog for the wizard. Spec §7.2."""
@@ -200,7 +200,7 @@ async def list_reference_agents() -> dict:
 
 - [ ] **Step 4: Mount router in main.py**
 
-Open `src/gamma/api/main.py`. Inside `create_app()`, after `app.include_router(loops_router)`, add:
+Open `src/escalon/api/main.py`. Inside `create_app()`, after `app.include_router(loops_router)`, add:
 
 ```python
 from .reference_agents import router as reference_agents_router
@@ -209,14 +209,14 @@ app.include_router(reference_agents_router)
 
 - [ ] **Step 5: Verify passing**
 
-Run: `cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_reference_agents.py -v`
+Run: `cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_reference_agents.py -v`
 Expected: 2 passed.
 
 - [ ] **Step 6: Ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/api/reference_agents.py src/gamma/api/main.py tests/loop/test_api_reference_agents.py
-git add src/gamma/api/reference_agents.py src/gamma/api/main.py tests/loop/test_api_reference_agents.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/api/reference_agents.py src/escalon/api/main.py tests/loop/test_api_reference_agents.py
+git add src/escalon/api/reference_agents.py src/escalon/api/main.py tests/loop/test_api_reference_agents.py
 git commit -m "feat(api): GET /api/reference-agents for wizard step 1"
 ```
 
@@ -229,7 +229,7 @@ git commit -m "feat(api): GET /api/reference-agents for wizard step 1"
 Wizard Step 2 uses this to suggest benchmark datasets matching the task description.
 
 **Files:**
-- Modify: `src/gamma/api/reference_agents.py` (append to file, or split — pick split if it grows > 150 lines)
+- Modify: `src/escalon/api/reference_agents.py` (append to file, or split — pick split if it grows > 150 lines)
 - Test: `tests/loop/test_api_dataset_match.py`
 
 - [ ] **Step 1: Write failing test**
@@ -244,12 +244,12 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import create_app
+from escalon.api.main import create_app
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     with TestClient(app) as c:
         yield c
@@ -290,12 +290,12 @@ def test_match_response_shape(client):
 
 - [ ] **Step 2: Verify failure**
 
-Run: `cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_dataset_match.py -v`
+Run: `cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_dataset_match.py -v`
 Expected: 404s.
 
 - [ ] **Step 3: Append to reference_agents.py**
 
-Append to `src/gamma/api/reference_agents.py`:
+Append to `src/escalon/api/reference_agents.py`:
 
 ```python
 from fastapi import Query
@@ -347,9 +347,9 @@ async def match_datasets(task: str = Query(..., min_length=4)) -> dict:
 - [ ] **Step 4: Verify + ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_dataset_match.py -v
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/api/reference_agents.py tests/loop/test_api_dataset_match.py
-git add src/gamma/api/reference_agents.py tests/loop/test_api_dataset_match.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_dataset_match.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/api/reference_agents.py tests/loop/test_api_dataset_match.py
+git add src/escalon/api/reference_agents.py tests/loop/test_api_dataset_match.py
 git commit -m "feat(api): GET /api/datasets/match keyword-based suggestions"
 ```
 
@@ -360,7 +360,7 @@ git commit -m "feat(api): GET /api/datasets/match keyword-based suggestions"
 Loop list page. Returns loops with derived fields (status, delta, sparkline data).
 
 **Files:**
-- Modify: `src/gamma/api/loops.py`
+- Modify: `src/escalon/api/loops.py`
 - Test: `tests/loop/test_api_list.py`
 
 - [ ] **Step 1: Write failing test**
@@ -378,14 +378,14 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.loops import _conn
-from gamma.api.main import create_app
-from gamma.loop.storage import init_schema, insert_lineage_node, insert_loop
+from escalon.api.loops import _conn
+from escalon.api.main import create_app
+from escalon.loop.storage import init_schema, insert_lineage_node, insert_loop
 
 
 @pytest.fixture
 def client_with_seed(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     conn = _conn()
     try:
@@ -468,12 +468,12 @@ def test_list_respects_limit(client_with_seed):
 
 - [ ] **Step 2: Verify failure**
 
-Run: `cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_list.py -v`
+Run: `cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_list.py -v`
 Expected: 404.
 
-- [ ] **Step 3: Append to `src/gamma/api/loops.py`**
+- [ ] **Step 3: Append to `src/escalon/api/loops.py`**
 
-At the bottom of `src/gamma/api/loops.py`, add:
+At the bottom of `src/escalon/api/loops.py`, add:
 
 ```python
 from fastapi import Query as _Query   # alias if Query already imported from Task 17
@@ -558,9 +558,9 @@ If `Query` is already imported at the top of the file, drop the `_Query` alias a
 - [ ] **Step 4: Verify + ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_list.py -v
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/api/loops.py tests/loop/test_api_list.py
-git add src/gamma/api/loops.py tests/loop/test_api_list.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_list.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/api/loops.py tests/loop/test_api_list.py
+git add src/escalon/api/loops.py tests/loop/test_api_list.py
 git commit -m "feat(api): GET /api/loops list with derived status + sparkline data"
 ```
 
@@ -571,7 +571,7 @@ git commit -m "feat(api): GET /api/loops list with derived status + sparkline da
 Returns full node detail (all stored fields + top-3 worst failing traces for rejected nodes).
 
 **Files:**
-- Modify: `src/gamma/api/loops.py`
+- Modify: `src/escalon/api/loops.py`
 - Test: `tests/loop/test_api_node_detail.py`
 
 - [ ] **Step 1: Write failing test**
@@ -588,14 +588,14 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.loops import _conn
-from gamma.api.main import create_app
-from gamma.loop.storage import insert_lineage_node, insert_loop
+from escalon.api.loops import _conn
+from escalon.api.main import create_app
+from escalon.loop.storage import insert_lineage_node, insert_loop
 
 
 @pytest.fixture
 def client_with_node(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     conn = _conn()
     try:
@@ -647,10 +647,10 @@ def test_get_node_rejected_includes_failure_reason(client_with_node):
 
 - [ ] **Step 2: Verify failure**
 
-Run: `cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_node_detail.py -v`
+Run: `cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_node_detail.py -v`
 Expected: 404.
 
-- [ ] **Step 3: Append endpoint to `src/gamma/api/loops.py`**
+- [ ] **Step 3: Append endpoint to `src/escalon/api/loops.py`**
 
 ```python
 @router.get("/{loop_id}/nodes/{node_id}")
@@ -702,9 +702,9 @@ Ensure `import json` and `from fastapi import HTTPException` are already at top 
 - [ ] **Step 4: Verify + ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_node_detail.py -v
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/api/loops.py tests/loop/test_api_node_detail.py
-git add src/gamma/api/loops.py tests/loop/test_api_node_detail.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_node_detail.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/api/loops.py tests/loop/test_api_node_detail.py
+git add src/escalon/api/loops.py tests/loop/test_api_node_detail.py
 git commit -m "feat(api): GET /api/loops/{id}/nodes/{node_id} full detail + worst traces"
 ```
 
@@ -715,8 +715,8 @@ git commit -m "feat(api): GET /api/loops/{id}/nodes/{node_id} full detail + wors
 Kicks off `run_loop()` as a detached asyncio task so the HTTP request returns immediately with 202 while the loop runs in background.
 
 **Files:**
-- Create: `src/gamma/loop/background.py`
-- Modify: `src/gamma/api/loops.py`
+- Create: `src/escalon/loop/background.py`
+- Modify: `src/escalon/api/loops.py`
 - Test: `tests/loop/test_api_start.py`
 
 - [ ] **Step 1: Write failing test**
@@ -734,14 +734,14 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.loops import _conn
-from gamma.api.main import create_app
-from gamma.loop.storage import insert_loop
+from escalon.api.loops import _conn
+from escalon.api.main import create_app
+from escalon.loop.storage import insert_loop
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     with TestClient(app) as c:
         yield c
@@ -771,10 +771,10 @@ def test_start_unknown_loop_404(client):
 
 - [ ] **Step 2: Verify failure**
 
-Run: `cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_start.py -v`
+Run: `cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_start.py -v`
 Expected: 404 on endpoint.
 
-- [ ] **Step 3: Create `src/gamma/loop/background.py`**
+- [ ] **Step 3: Create `src/escalon/loop/background.py`**
 
 ```python
 """Detached background loop runner. Spec §5.2 (simple asyncio variant for v0)."""
@@ -876,7 +876,7 @@ def start_in_background(loop_id: str, db_path: str) -> bool:
     return True
 ```
 
-- [ ] **Step 4: Append endpoint to `src/gamma/api/loops.py`**
+- [ ] **Step 4: Append endpoint to `src/escalon/api/loops.py`**
 
 ```python
 from ..loop.background import start_in_background, is_running
@@ -892,7 +892,7 @@ async def start_loop(loop_id: str) -> dict:
     finally:
         conn.close()
 
-    db_path = os.environ.get("GAMMA_DB_PATH", "gamma.db")
+    db_path = os.environ.get("ESCALON_DB_PATH", "escalon.db")
     started = start_in_background(loop_id, db_path)
     return {"started": started, "already_running": not started and is_running(loop_id)}
 ```
@@ -900,9 +900,9 @@ async def start_loop(loop_id: str) -> dict:
 - [ ] **Step 5: Verify + ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_start.py -v
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/gamma/loop/background.py src/gamma/api/loops.py tests/loop/test_api_start.py
-git add src/gamma/loop/background.py src/gamma/api/loops.py tests/loop/test_api_start.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_start.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/escalon/loop/background.py src/escalon/api/loops.py tests/loop/test_api_start.py
+git add src/escalon/loop/background.py src/escalon/api/loops.py tests/loop/test_api_start.py
 git commit -m "feat(api): POST /api/loops/{id}/start async runner (mock pipeline)"
 ```
 
@@ -912,22 +912,22 @@ git commit -m "feat(api): POST /api/loops/{id}/start async runner (mock pipeline
 
 ## Task 6: Frontend — Vite + React + TypeScript scaffold
 
-Initialize `gamma-web/` directory with Vite, TypeScript, Tailwind v4.
+Initialize `escalon-web/` directory with Vite, TypeScript, Tailwind v4.
 
 **Files:**
-- Create: `gamma-web/` directory with Vite project files
+- Create: `escalon-web/` directory with Vite project files
 
 - [ ] **Step 1: Create directory and initialize Vite project**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-mkdir -p gamma-web
-cd gamma-web
+cd /Users/jollenshoulddai/Desktop/escalon
+mkdir -p escalon-web
+cd escalon-web
 
 # Create package.json manually (skip npx create-vite to control exact deps)
 cat > package.json <<'EOF'
 {
-  "name": "gamma-web",
+  "name": "escalon-web",
   "private": true,
   "version": "0.0.1",
   "type": "module",
@@ -961,7 +961,7 @@ EOF
 
 - [ ] **Step 2: Create config files**
 
-Create `gamma-web/tsconfig.json`:
+Create `escalon-web/tsconfig.json`:
 
 ```json
 {
@@ -987,7 +987,7 @@ Create `gamma-web/tsconfig.json`:
 }
 ```
 
-Create `gamma-web/vite.config.ts`:
+Create `escalon-web/vite.config.ts`:
 
 ```ts
 import { defineConfig } from "vite";
@@ -1011,7 +1011,7 @@ export default defineConfig({
 });
 ```
 
-Create `gamma-web/postcss.config.js`:
+Create `escalon-web/postcss.config.js`:
 
 ```js
 export default {
@@ -1022,7 +1022,7 @@ export default {
 };
 ```
 
-Create `gamma-web/tailwind.config.ts`:
+Create `escalon-web/tailwind.config.ts`:
 
 ```ts
 import type { Config } from "tailwindcss";
@@ -1054,19 +1054,19 @@ export default {
 } satisfies Config;
 ```
 
-Create `gamma-web/.env.development`:
+Create `escalon-web/.env.development`:
 
 ```
 VITE_API_BASE=/api
 ```
 
-Create `gamma-web/.env.example`:
+Create `escalon-web/.env.example`:
 
 ```
 VITE_API_BASE=/api
 ```
 
-Create `gamma-web/index.html`:
+Create `escalon-web/index.html`:
 
 ```html
 <!doctype html>
@@ -1074,7 +1074,7 @@ Create `gamma-web/index.html`:
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>gamma</title>
+    <title>escalon</title>
   </head>
   <body>
     <div id="root"></div>
@@ -1086,7 +1086,7 @@ Create `gamma-web/index.html`:
 - [ ] **Step 3: Install dependencies**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma/gamma-web && npm install
+cd /Users/jollenshoulddai/Desktop/escalon/escalon-web && npm install
 ```
 
 Expected: installs without errors. May take 30-60s.
@@ -1094,8 +1094,8 @@ Expected: installs without errors. May take 30-60s.
 - [ ] **Step 4: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/package.json gamma-web/tsconfig.json gamma-web/vite.config.ts gamma-web/postcss.config.js gamma-web/tailwind.config.ts gamma-web/.env.example gamma-web/.env.development gamma-web/index.html
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/package.json escalon-web/tsconfig.json escalon-web/vite.config.ts escalon-web/postcss.config.js escalon-web/tailwind.config.ts escalon-web/.env.example escalon-web/.env.development escalon-web/index.html
 # Don't commit node_modules or package-lock if .gitignore doesn't cover them
 git commit -m "feat(web): scaffold Vite + React + TypeScript + Tailwind v4"
 ```
@@ -1103,10 +1103,10 @@ git commit -m "feat(web): scaffold Vite + React + TypeScript + Tailwind v4"
 Update root `.gitignore` (if not already present):
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 grep -q "node_modules" .gitignore || echo "node_modules/" >> .gitignore
-grep -q "gamma-web/dist" .gitignore || echo "gamma-web/dist/" >> .gitignore
-grep -q ".env.development" .gitignore || echo "gamma-web/.env.development" >> .gitignore
+grep -q "escalon-web/dist" .gitignore || echo "escalon-web/dist/" >> .gitignore
+grep -q ".env.development" .gitignore || echo "escalon-web/.env.development" >> .gitignore
 git add .gitignore
 git commit -m "chore: gitignore node_modules + web build artifacts"
 ```
@@ -1118,14 +1118,14 @@ git commit -m "chore: gitignore node_modules + web build artifacts"
 Modal-inspired dark theme via CSS variables.
 
 **Files:**
-- Create: `gamma-web/src/design-system/tokens.css`
-- Create: `gamma-web/src/design-system/global.css`
+- Create: `escalon-web/src/design-system/tokens.css`
+- Create: `escalon-web/src/design-system/global.css`
 
-- [ ] **Step 1: Create `gamma-web/src/design-system/tokens.css`**
+- [ ] **Step 1: Create `escalon-web/src/design-system/tokens.css`**
 
 ```css
 :root {
-  /* Colors — Modal-inspired, adjusted for gamma */
+  /* Colors — Modal-inspired, adjusted for escalon */
   --color-bg: #0e0e0e;
   --color-surface: #161615;
   --color-surface-hover: #1d1d1c;
@@ -1174,7 +1174,7 @@ Modal-inspired dark theme via CSS variables.
 }
 ```
 
-- [ ] **Step 2: Create `gamma-web/src/design-system/global.css`**
+- [ ] **Step 2: Create `escalon-web/src/design-system/global.css`**
 
 ```css
 @import "./tokens.css";
@@ -1225,8 +1225,8 @@ code, pre, .mono {
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/src/design-system/tokens.css gamma-web/src/design-system/global.css
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/src/design-system/tokens.css escalon-web/src/design-system/global.css
 git commit -m "feat(web): design tokens + global styles (Modal-inspired)"
 ```
 
@@ -1235,14 +1235,14 @@ git commit -m "feat(web): design tokens + global styles (Modal-inspired)"
 ## Task 8: Frontend — TypeScript types (mirror backend)
 
 **Files:**
-- Create: `gamma-web/src/lib/types.ts`
+- Create: `escalon-web/src/lib/types.ts`
 
-- [ ] **Step 1: Create `gamma-web/src/lib/types.ts`**
+- [ ] **Step 1: Create `escalon-web/src/lib/types.ts`**
 
 ```typescript
 /**
  * TypeScript types mirroring backend pydantic models.
- * Hand-maintained — keep in sync with src/gamma/api/models.py and src/gamma/loop/*.py
+ * Hand-maintained — keep in sync with src/escalon/api/models.py and src/escalon/loop/*.py
  */
 
 export type Archetype =
@@ -1398,8 +1398,8 @@ export interface UserDirective {
 - [ ] **Step 2: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/src/lib/types.ts
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/src/lib/types.ts
 git commit -m "feat(web): TypeScript types mirroring backend models"
 ```
 
@@ -1408,10 +1408,10 @@ git commit -m "feat(web): TypeScript types mirroring backend models"
 ## Task 9: Frontend — API client
 
 **Files:**
-- Create: `gamma-web/src/lib/api.ts`
-- Create: `gamma-web/src/lib/queryClient.ts`
+- Create: `escalon-web/src/lib/api.ts`
+- Create: `escalon-web/src/lib/queryClient.ts`
 
-- [ ] **Step 1: Create `gamma-web/src/lib/api.ts`**
+- [ ] **Step 1: Create `escalon-web/src/lib/api.ts`**
 
 ```typescript
 import type {
@@ -1502,7 +1502,7 @@ export const api = {
 };
 ```
 
-- [ ] **Step 2: Create `gamma-web/src/lib/queryClient.ts`**
+- [ ] **Step 2: Create `escalon-web/src/lib/queryClient.ts`**
 
 ```typescript
 import { QueryClient } from "@tanstack/react-query";
@@ -1521,8 +1521,8 @@ export const queryClient = new QueryClient({
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/src/lib/api.ts gamma-web/src/lib/queryClient.ts
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/src/lib/api.ts escalon-web/src/lib/queryClient.ts
 git commit -m "feat(web): API client + react-query setup"
 ```
 
@@ -1531,9 +1531,9 @@ git commit -m "feat(web): API client + react-query setup"
 ## Task 10: Frontend — SSE manager
 
 **Files:**
-- Create: `gamma-web/src/lib/sse.ts`
+- Create: `escalon-web/src/lib/sse.ts`
 
-- [ ] **Step 1: Create `gamma-web/src/lib/sse.ts`**
+- [ ] **Step 1: Create `escalon-web/src/lib/sse.ts`**
 
 ```typescript
 import { useEffect, useRef } from "react";
@@ -1619,7 +1619,7 @@ export function useLoopEvents(
 - A: Frontend adds `es.addEventListener(kind, ...)` for each kind in EVENT_KINDS
 - B: Backend emits only unnamed events (no `event:` line), with kind inside the data
 
-Pick B for simplicity. Modify `src/gamma/api/loops.py` stream_events:
+Pick B for simplicity. Modify `src/escalon/api/loops.py` stream_events:
 
 ```python
 # Yield unnamed event with kind inside data:
@@ -1638,7 +1638,7 @@ Update existing SSE tests if this breaks them. Run `uv run pytest tests/loop/tes
 
 - [ ] **Step 2: Refactor backend SSE to emit unnamed events**
 
-Open `src/gamma/api/loops.py`. Find the SSE stream function. Change the yielded dict to drop the `"event"` key:
+Open `src/escalon/api/loops.py`. Find the SSE stream function. Change the yielded dict to drop the `"event"` key:
 
 ```python
 yield {
@@ -1664,15 +1664,15 @@ for both tests.
 - [ ] **Step 4: Verify backend still works**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_api_sse.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_api_sse.py -v
 ```
 Expected: 2 passed.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/src/lib/sse.ts src/gamma/api/loops.py tests/loop/test_api_sse.py
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/src/lib/sse.ts src/escalon/api/loops.py tests/loop/test_api_sse.py
 git commit -m "feat(web+api): SSE manager + backend emits unnamed events with kind in data"
 ```
 
@@ -1681,9 +1681,9 @@ git commit -m "feat(web+api): SSE manager + backend emits unnamed events with ki
 ## Task 11: Frontend — Zustand store
 
 **Files:**
-- Create: `gamma-web/src/store/useLoopStore.ts`
+- Create: `escalon-web/src/store/useLoopStore.ts`
 
-- [ ] **Step 1: Create `gamma-web/src/store/useLoopStore.ts`**
+- [ ] **Step 1: Create `escalon-web/src/store/useLoopStore.ts`**
 
 ```typescript
 import { create } from "zustand";
@@ -1718,7 +1718,7 @@ export const useLoopStore = create<LoopStore>()(
         set((s) => ({ eventCursors: { ...s.eventCursors, [loopId]: seq } })),
     }),
     {
-      name: "gamma-loop-store",
+      name: "escalon-loop-store",
       partialize: (s) => ({
         wizardDraft: s.wizardDraft,
         eventCursors: s.eventCursors,
@@ -1731,8 +1731,8 @@ export const useLoopStore = create<LoopStore>()(
 - [ ] **Step 2: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/src/store/useLoopStore.ts
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/src/store/useLoopStore.ts
 git commit -m "feat(web): zustand store for wizard draft + selected node + event cursors"
 ```
 
@@ -1743,13 +1743,13 @@ git commit -m "feat(web): zustand store for wizard draft + selected node + event
 `App.tsx` wires React Router. Each route is a minimal stub that Claude Design will fill.
 
 **Files:**
-- Create: `gamma-web/src/main.tsx`
-- Create: `gamma-web/src/App.tsx`
-- Create: `gamma-web/src/routes/LoopList.tsx`
-- Create: `gamma-web/src/routes/LoopViewer.tsx`
-- Create: `gamma-web/src/routes/NewLoop.tsx`
+- Create: `escalon-web/src/main.tsx`
+- Create: `escalon-web/src/App.tsx`
+- Create: `escalon-web/src/routes/LoopList.tsx`
+- Create: `escalon-web/src/routes/LoopViewer.tsx`
+- Create: `escalon-web/src/routes/NewLoop.tsx`
 
-- [ ] **Step 1: Create `gamma-web/src/main.tsx`**
+- [ ] **Step 1: Create `escalon-web/src/main.tsx`**
 
 ```tsx
 import React from "react";
@@ -1771,7 +1771,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 );
 ```
 
-- [ ] **Step 2: Create `gamma-web/src/App.tsx`**
+- [ ] **Step 2: Create `escalon-web/src/App.tsx`**
 
 ```tsx
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -1797,7 +1797,7 @@ export default function App() {
 }
 ```
 
-- [ ] **Step 3: Create route stubs — `gamma-web/src/routes/LoopList.tsx`**
+- [ ] **Step 3: Create route stubs — `escalon-web/src/routes/LoopList.tsx`**
 
 ```tsx
 import { useQuery } from "@tanstack/react-query";
@@ -1843,7 +1843,7 @@ export default function LoopList() {
 }
 ```
 
-- [ ] **Step 4: Create `gamma-web/src/routes/LoopViewer.tsx`**
+- [ ] **Step 4: Create `escalon-web/src/routes/LoopViewer.tsx`**
 
 ```tsx
 import { useEffect, useState } from "react";
@@ -1913,7 +1913,7 @@ export default function LoopViewer() {
 }
 ```
 
-- [ ] **Step 5: Create `gamma-web/src/routes/NewLoop.tsx`**
+- [ ] **Step 5: Create `escalon-web/src/routes/NewLoop.tsx`**
 
 ```tsx
 import { useState } from "react";
@@ -1983,8 +1983,8 @@ export default function NewLoop() {
 - [ ] **Step 6: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/src/main.tsx gamma-web/src/App.tsx gamma-web/src/routes/
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/src/main.tsx escalon-web/src/App.tsx escalon-web/src/routes/
 git commit -m "feat(web): router + route stubs with data wiring for Claude Design"
 ```
 
@@ -1995,19 +1995,19 @@ git commit -m "feat(web): router + route stubs with data wiring for Claude Desig
 Each component exports a typed React component with minimal scaffolding + TODO comment for Claude Design. Props interfaces are locked so Claude Design can't break the contract.
 
 **Files:**
-- Create: `gamma-web/src/components/Sidebar.tsx`
-- Create: `gamma-web/src/components/Header.tsx`
-- Create: `gamma-web/src/components/LineageTree.tsx`
-- Create: `gamma-web/src/components/NodeDetailPanel.tsx`
-- Create: `gamma-web/src/components/EventLog.tsx`
-- Create: `gamma-web/src/components/CurrentBestCard.tsx`
-- Create: `gamma-web/src/components/DirectiveForm.tsx`
-- Create: `gamma-web/src/components/Sparkline.tsx`
-- Create: `gamma-web/src/components/wizard/Step1Agent.tsx`
-- Create: `gamma-web/src/components/wizard/Step2EvalData.tsx`
-- Create: `gamma-web/src/components/wizard/Step3Budget.tsx`
+- Create: `escalon-web/src/components/Sidebar.tsx`
+- Create: `escalon-web/src/components/Header.tsx`
+- Create: `escalon-web/src/components/LineageTree.tsx`
+- Create: `escalon-web/src/components/NodeDetailPanel.tsx`
+- Create: `escalon-web/src/components/EventLog.tsx`
+- Create: `escalon-web/src/components/CurrentBestCard.tsx`
+- Create: `escalon-web/src/components/DirectiveForm.tsx`
+- Create: `escalon-web/src/components/Sparkline.tsx`
+- Create: `escalon-web/src/components/wizard/Step1Agent.tsx`
+- Create: `escalon-web/src/components/wizard/Step2EvalData.tsx`
+- Create: `escalon-web/src/components/wizard/Step3Budget.tsx`
 
-- [ ] **Step 1: Create `gamma-web/src/components/Sidebar.tsx`**
+- [ ] **Step 1: Create `escalon-web/src/components/Sidebar.tsx`**
 
 ```tsx
 import { Link, useLocation } from "react-router-dom";
@@ -2038,7 +2038,7 @@ export function Sidebar() {
   return (
     <nav className="w-[var(--sidebar-w)] h-full flex flex-col border-r border-border bg-bg p-4">
       <div className="mb-6">
-        <h2 className="font-mono text-lg font-semibold">gamma</h2>
+        <h2 className="font-mono text-lg font-semibold">escalon</h2>
         <p className="text-[11px] uppercase tracking-wider text-text-secondary">
           autoresearch for agents
         </p>
@@ -2079,7 +2079,7 @@ export function Sidebar() {
 
 - [ ] **Step 2: Create remaining component stubs**
 
-`gamma-web/src/components/Header.tsx`:
+`escalon-web/src/components/Header.tsx`:
 
 ```tsx
 /**
@@ -2095,7 +2095,7 @@ export function Header(): JSX.Element {
 }
 ```
 
-`gamma-web/src/components/LineageTree.tsx`:
+`escalon-web/src/components/LineageTree.tsx`:
 
 ```tsx
 import { ReactFlow, Background, Controls } from "@xyflow/react";
@@ -2163,7 +2163,7 @@ export function LineageTree({ nodes, selectedNodeId, onNodeClick }: LineageTreeP
 }
 ```
 
-`gamma-web/src/components/NodeDetailPanel.tsx`:
+`escalon-web/src/components/NodeDetailPanel.tsx`:
 
 ```tsx
 import { useQuery } from "@tanstack/react-query";
@@ -2207,7 +2207,7 @@ export function NodeDetailPanel({ loopId, nodeId, onClose }: NodeDetailPanelProp
 }
 ```
 
-`gamma-web/src/components/EventLog.tsx`:
+`escalon-web/src/components/EventLog.tsx`:
 
 ```tsx
 import type { LoopEvent } from "../lib/types";
@@ -2237,7 +2237,7 @@ export function EventLog({ events }: EventLogProps) {
 }
 ```
 
-`gamma-web/src/components/CurrentBestCard.tsx`:
+`escalon-web/src/components/CurrentBestCard.tsx`:
 
 ```tsx
 import type { LineageNode } from "../lib/types";
@@ -2274,7 +2274,7 @@ export function CurrentBestCard({ node, baselineScore, onOpenDetail }: CurrentBe
 }
 ```
 
-`gamma-web/src/components/DirectiveForm.tsx`:
+`escalon-web/src/components/DirectiveForm.tsx`:
 
 ```tsx
 import { useState } from "react";
@@ -2334,7 +2334,7 @@ export function DirectiveForm({ strategies, targets, onSubmit }: DirectiveFormPr
 }
 ```
 
-`gamma-web/src/components/Sparkline.tsx`:
+`escalon-web/src/components/Sparkline.tsx`:
 
 ```tsx
 interface SparklineProps {
@@ -2372,7 +2372,7 @@ export function Sparkline({ values, width = 80, height = 20 }: SparklineProps) {
 }
 ```
 
-`gamma-web/src/components/wizard/Step1Agent.tsx`:
+`escalon-web/src/components/wizard/Step1Agent.tsx`:
 
 ```tsx
 /**
@@ -2396,7 +2396,7 @@ export default function Step1Agent({ onNext }: { onNext: () => void }) {
 }
 ```
 
-`gamma-web/src/components/wizard/Step2EvalData.tsx`:
+`escalon-web/src/components/wizard/Step2EvalData.tsx`:
 
 ```tsx
 /**
@@ -2427,7 +2427,7 @@ export default function Step2EvalData({
 }
 ```
 
-`gamma-web/src/components/wizard/Step3Budget.tsx`:
+`escalon-web/src/components/wizard/Step3Budget.tsx`:
 
 ```tsx
 /**
@@ -2461,8 +2461,8 @@ export default function Step3Budget({
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/src/components/
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/src/components/
 git commit -m "feat(web): component stubs with locked prop interfaces for Claude Design"
 ```
 
@@ -2477,7 +2477,7 @@ Ensure the scaffold compiles cleanly before handing off.
 - [ ] **Step 1: Run TypeScript check**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma/gamma-web && npm run lint
+cd /Users/jollenshoulddai/Desktop/escalon/escalon-web && npm run lint
 ```
 
 Expected: no type errors. If errors surface (imports, prop types), fix inline — common issues:
@@ -2488,7 +2488,7 @@ Expected: no type errors. If errors surface (imports, prop types), fix inline �
 - [ ] **Step 2: Run production build**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma/gamma-web && npm run build
+cd /Users/jollenshoulddai/Desktop/escalon/escalon-web && npm run build
 ```
 
 Expected: `vite build` succeeds, produces `dist/` directory. If build fails:
@@ -2499,7 +2499,7 @@ Expected: `vite build` succeeds, produces `dist/` directory. If build fails:
 - [ ] **Step 3: Dev-server smoke test**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma/gamma-web && npm run dev &
+cd /Users/jollenshoulddai/Desktop/escalon/escalon-web && npm run dev &
 DEV_PID=$!
 sleep 3
 curl -sf http://localhost:5173/ > /dev/null && echo "dev server OK"
@@ -2513,8 +2513,8 @@ Expected: "dev server OK". HTML returned with `<div id="root"></div>`.
 If `package-lock.json` or `pnpm-lock.yaml` was updated by `npm install`, commit the lockfile now:
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/package-lock.json 2>/dev/null || true
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/package-lock.json 2>/dev/null || true
 git commit -m "chore(web): lockfile after install + build verification" || echo "nothing to commit"
 ```
 
@@ -2530,10 +2530,10 @@ git commit -m "chore(web): lockfile after install + build verification" || echo 
 Create `docs/superpowers/specs/design-system.md`:
 
 ```markdown
-# gamma Design System — Claude Design Handoff
+# escalon Design System — Claude Design Handoff
 
 **Status:** STARTER (fill in with scraped Modal reference + actual palette)
-**Target consumer:** Claude Design + teammate building `gamma-web/`
+**Target consumer:** Claude Design + teammate building `escalon-web/`
 **Related spec:** `2026-04-24-dashboard-ui-design.md`
 
 ---
@@ -2560,7 +2560,7 @@ Save to `refs/modal-*.png` and reference in handoff to Claude Design.
 
 ---
 
-## Tokens (exposed as CSS vars in `gamma-web/src/design-system/tokens.css`)
+## Tokens (exposed as CSS vars in `escalon-web/src/design-system/tokens.css`)
 
 See the live `tokens.css` — already seeded with Modal-inspired values. Adjust after scraping exact Modal hex values:
 
@@ -2642,7 +2642,7 @@ Paste this verbatim into Claude Design's context:
 ## File structure Claude Design fills
 
 ```
-gamma-web/src/
+escalon-web/src/
 ├── routes/
 │   ├── LoopList.tsx          # TODO marker inside
 │   ├── LoopViewer.tsx        # TODO marker
@@ -2669,8 +2669,8 @@ Each file has a `TODO(claude-design)` JSDoc at the top describing exactly what t
 ## Handoff checklist for teammate
 
 1. Scrape Modal for exact palette/type (Firecrawl + refs/)
-2. Update `gamma-web/src/design-system/tokens.css` with scraped hex values
-3. Run `cd gamma-web && npm run dev` — backend at :8000, frontend at :5173
+2. Update `escalon-web/src/design-system/tokens.css` with scraped hex values
+3. Run `cd escalon-web && npm run dev` — backend at :8000, frontend at :5173
 4. Open `http://localhost:5173/` — placeholder UI loads
 5. Feed Claude Design: this doc + one ref screenshot + one file at a time
 6. Iterate on each component with visual verification in browser
@@ -2679,31 +2679,31 @@ Each file has a `TODO(claude-design)` JSDoc at the top describing exactly what t
 - [ ] **Step 2: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 git add docs/superpowers/specs/design-system.md
 git commit -m "docs: design system handoff for Claude Design teammate"
 ```
 
 ---
 
-## Task 16: README for gamma-web
+## Task 16: README for escalon-web
 
 **Files:**
-- Create: `gamma-web/README.md`
+- Create: `escalon-web/README.md`
 
 - [ ] **Step 1: Create README**
 
-Create `gamma-web/README.md`:
+Create `escalon-web/README.md`:
 
 ```markdown
-# gamma-web
+# escalon-web
 
-Frontend dashboard for gamma autoresearch platform. Vite + React + TypeScript + Tailwind v4.
+Frontend dashboard for escalon autoresearch platform. Vite + React + TypeScript + Tailwind v4.
 
 ## Setup
 
 ```bash
-cd gamma-web
+cd escalon-web
 npm install
 ```
 
@@ -2711,7 +2711,7 @@ npm install
 
 Run backend first (from repo root):
 ```bash
-cd .. && uv run uvicorn gamma.api.main:app --reload --port 8000
+cd .. && uv run uvicorn escalon.api.main:app --reload --port 8000
 ```
 
 Then run frontend:
@@ -2753,8 +2753,8 @@ Prop interfaces are locked — do not change them without updating `src/lib/type
 - [ ] **Step 2: Commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
-git add gamma-web/README.md
+cd /Users/jollenshoulddai/Desktop/escalon
+git add escalon-web/README.md
 git commit -m "docs(web): README with setup + Claude Design pointer"
 ```
 
@@ -2783,12 +2783,12 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import create_app
+from escalon.api.main import create_app
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     with TestClient(app) as c:
         yield c
@@ -2869,7 +2869,7 @@ def test_create_list_start_tree_flow(client):
 - [ ] **Step 2: Run the test**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/loop/test_dashboard_integration.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/loop/test_dashboard_integration.py -v
 ```
 
 Expected: all 3 tests pass. The third is the critical one — verifies the full create → start → tree flow.
@@ -2879,7 +2879,7 @@ Expected: all 3 tests pass. The third is the critical one — verifies the full 
 - [ ] **Step 3: Run full backend suite (regression check)**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/ -q 2>&1 | tail -5
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/ -q 2>&1 | tail -5
 ```
 
 Expected: all green.
@@ -2887,7 +2887,7 @@ Expected: all green.
 - [ ] **Step 4: Ruff + commit**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check tests/loop/test_dashboard_integration.py
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check tests/loop/test_dashboard_integration.py
 git add tests/loop/test_dashboard_integration.py
 git commit -m "test(api): end-to-end dashboard integration smoke"
 ```
@@ -2899,10 +2899,10 @@ git commit -m "test(api): end-to-end dashboard integration smoke"
 - [ ] **Step 1: Run everything**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/ -q 2>&1 | tail -5
-cd /Users/jollenshoulddai/Desktop/gamma && uv run ruff check src/ tests/
-cd /Users/jollenshoulddai/Desktop/gamma/gamma-web && npm run lint
-cd /Users/jollenshoulddai/Desktop/gamma/gamma-web && npm run build
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/ -q 2>&1 | tail -5
+cd /Users/jollenshoulddai/Desktop/escalon && uv run ruff check src/ tests/
+cd /Users/jollenshoulddai/Desktop/escalon/escalon-web && npm run lint
+cd /Users/jollenshoulddai/Desktop/escalon/escalon-web && npm run build
 ```
 
 All must pass / be clean.
@@ -2910,7 +2910,7 @@ All must pass / be clean.
 - [ ] **Step 2: Commit (if any trivial lint fixes needed)**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 # Only if fixes landed
 git add -A && git commit -m "chore: final lint sweep" || echo "nothing to commit"
 ```
@@ -2926,8 +2926,8 @@ Report: task count shipped, total backend + frontend lines, all tests passing, h
 - [ ] 5 new backend endpoints land: `GET /api/reference-agents`, `GET /api/datasets/match`, `GET /api/loops`, `GET /api/loops/{id}/nodes/{node_id}`, `POST /api/loops/{id}/start`
 - [ ] Background mock pipeline runs on POST /start and populates lineage table
 - [ ] All backend tests green
-- [ ] `gamma-web/` compiles (`npm run build` succeeds)
-- [ ] `gamma-web/` type-checks clean (`npm run lint`)
+- [ ] `escalon-web/` compiles (`npm run build` succeeds)
+- [ ] `escalon-web/` type-checks clean (`npm run lint`)
 - [ ] Frontend dev server runs, `/` renders without console errors
 - [ ] All TypeScript types mirror backend pydantic (LineageNode, LoopConfig, LoopEvent, LoopListEntry)
 - [ ] API client has every endpoint wrapped with typed signatures
@@ -2936,7 +2936,7 @@ Report: task count shipped, total backend + frontend lines, all tests passing, h
 - [ ] Router has 3 routes
 - [ ] 11 component stubs with locked prop interfaces + `TODO(claude-design)` comments
 - [ ] `design-system.md` handoff doc written
-- [ ] `gamma-web/README.md` written
+- [ ] `escalon-web/README.md` written
 
 ---
 

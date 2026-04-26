@@ -1,4 +1,4 @@
-# gamma-web · UI polish plan
+# escalon-web · UI polish plan
 
 **Owner**: jxdai · **Branch**: `feat/bakeoff` · **Started**: 2026-04-24
 **Source of truth for design system**: `/DESIGN.md` (root) · bootstrapped from `cognition.css`.
@@ -10,7 +10,7 @@
 
 ## 0. Goal (one sentence)
 
-Bring all 6 routes of `gamma-web` to ship-quality polish — intentional information hierarchy, complete interaction states, reusable token system, AA accessibility, and zero AI-slop patterns — without changing the lab/cognition aesthetic.
+Bring all 6 routes of `escalon-web` to ship-quality polish — intentional information hierarchy, complete interaction states, reusable token system, AA accessibility, and zero AI-slop patterns — without changing the lab/cognition aesthetic.
 
 ## 1. Scope
 

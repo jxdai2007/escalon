@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import AsyncMock
 
-from gamma.eval.council import (
+from escalon.eval.council import (
     CouncilConfig,
     Seat,
     SeatResult,
@@ -57,7 +57,7 @@ async def test_runner_raises_quorum_failed_below_threshold():
         return SeatResult(seat=seat, score=0.5, justification="ok", tokens_in=1, tokens_out=1)
 
     cfg = CouncilConfig(quorum_threshold=0.7)
-    from gamma.eval.council import QuorumFailed
+    from escalon.eval.council import QuorumFailed
     with pytest.raises(QuorumFailed):
         await run_council(
             seats=seats, score_fn=fake_score, config=cfg,

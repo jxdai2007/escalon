@@ -17,13 +17,13 @@ from __future__ import annotations
 import pytest
 from unittest.mock import AsyncMock
 
-from gamma.eval.council import (
+from escalon.eval.council import (
     CouncilConfig,
     CouncilEvaluator,
     Seat,
     SeatResult,
 )
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.api.models import Rubric, RubricCriterion
 
 
 # ---------------------------------------------------------------------------
@@ -37,7 +37,7 @@ async def test_council_evaluator_metadata_flows_to_evaluator_result(monkeypatch)
     async def fake_score_seat(*, seat, **kwargs):
         return SeatResult(seat=seat, score=0.7, justification="ok", tokens_in=10, tokens_out=10)
 
-    monkeypatch.setattr("gamma.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat))
+    monkeypatch.setattr("escalon.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat))
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
 
     class FakeTrace:

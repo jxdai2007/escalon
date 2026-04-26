@@ -1,9 +1,9 @@
 import pytest
 from unittest.mock import AsyncMock, patch
 
-from gamma.eval.base import Evaluator, EvaluatorResult
-from gamma.eval.council import CouncilEvaluator, CouncilConfig, Seat, SeatResult
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.eval.base import Evaluator, EvaluatorResult
+from escalon.eval.council import CouncilEvaluator, CouncilConfig, Seat, SeatResult
+from escalon.api.models import Rubric, RubricCriterion
 
 
 class _FakeTrace:
@@ -23,7 +23,7 @@ async def test_council_evaluator_returns_normalized_score():
     rubric = Rubric(criteria=[RubricCriterion(name="q", description="d", weight=1.0)])
     trace = _FakeTrace(input="i", output="o")
 
-    with patch("gamma.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat)):
+    with patch("escalon.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat)):
         evaluator = CouncilEvaluator(config=cfg, openrouter_client=AsyncMock())
         result = await evaluator.score(trace=trace, rubric=rubric, ideal_output=None)
 
@@ -48,7 +48,7 @@ async def test_council_evaluator_handles_quorum_failure():
     rubric = Rubric(criteria=[RubricCriterion(name="q", description="d", weight=1.0)])
     trace = _FakeTrace()
 
-    with patch("gamma.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat)):
+    with patch("escalon.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat)):
         evaluator = CouncilEvaluator(config=cfg, openrouter_client=AsyncMock())
         result = await evaluator.score(trace=trace, rubric=rubric, ideal_output=None)
 

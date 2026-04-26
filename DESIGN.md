@@ -1,6 +1,6 @@
-# gamma · design system
+# escalon · design system
 
-**Status**: bootstrapped from `gamma-web/src/design-system/cognition.css` (source of truth: this file going forward).
+**Status**: bootstrapped from `escalon-web/src/design-system/cognition.css` (source of truth: this file going forward).
 **Aesthetic**: deep navy canvas, blue + mint accents, condensed display sans, ASCII halftone texture, brackets-as-decoration. Lab-instrument / cognition vocabulary.
 **Brand voice in UI**: terse, mono-typeset labels, lowercase section heads, technical specificity. No marketing voice. No emoji. No decorative gradient blobs.
 
@@ -179,7 +179,7 @@ Canonical 4px-based scale. All padding/gap/margin values must come from here:
 4. Decorative blobs / wavy SVG dividers / floating circles.
 5. Emoji as design elements.
 6. Colored left-border on cards (`border-left: 3px solid <accent>`) — reserved for active sidebar item only.
-7. Generic "Welcome to gamma" hero copy.
+7. Generic "Welcome to escalon" hero copy.
 8. Cookie-cutter section rhythm (hero → 3 features → testimonials → CTA).
 9. system-ui / -apple-system as primary display font.
 10. Cards used as decoration, not interaction.
@@ -209,8 +209,8 @@ Canonical 4px-based scale. All padding/gap/margin values must come from here:
 
 ## 11. File locations
 
-- Tokens: `gamma-web/src/design-system/cognition.css` `:root` block (lines 18-56) + readable.css scale (`--fs-*`).
-- Global resets: `gamma-web/src/design-system/global.css`.
+- Tokens: `escalon-web/src/design-system/cognition.css` `:root` block (lines 18-56) + readable.css scale (`--fs-*`).
+- Global resets: `escalon-web/src/design-system/global.css`.
 - Component CSS: inline in `cognition.css` (1612 lines). **Polish pass should split into named files**.
 
 ---

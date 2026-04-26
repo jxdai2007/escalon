@@ -1,5 +1,5 @@
-from gamma.eval.rubric import RUBRIC_PRESET_6DIM
-from gamma.api.models import Rubric
+from escalon.eval.rubric import RUBRIC_PRESET_6DIM
+from escalon.api.models import Rubric
 
 
 def test_rubric_preset_6dim_has_six_criteria():

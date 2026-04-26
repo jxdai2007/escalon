@@ -1,4 +1,4 @@
-from gamma.loop.config import LoopConfig
+from escalon.loop.config import LoopConfig
 
 
 def test_default_evaluator_is_rubric():

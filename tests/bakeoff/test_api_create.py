@@ -2,9 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch
 
-from gamma.api.main import app
-from gamma.bakeoff.config import BakeoffTask
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.api.main import app
+from escalon.bakeoff.config import BakeoffTask
+from escalon.api.models import Rubric, RubricCriterion
 
 
 @pytest.fixture
@@ -22,8 +22,8 @@ def test_create_bakeoff_starts_proposing(client):
         ),
     ]
 
-    with patch("gamma.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
-         patch("gamma.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
+    with patch("escalon.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
+         patch("escalon.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
         resp = client.post("/api/bakeoffs", json={
             "repo_url": "https://github.com/foo/bar",
             "models": ["openai/gpt-4o-mini"],
@@ -46,8 +46,8 @@ def test_get_bakeoff_returns_tasks(client):
             source_files=[],
         ),
     ]
-    with patch("gamma.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
-         patch("gamma.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
+    with patch("escalon.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
+         patch("escalon.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
         create_resp = client.post("/api/bakeoffs", json={
             "repo_url": "https://github.com/foo/bar",
             "models": ["openai/gpt-4o-mini"],

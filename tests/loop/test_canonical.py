@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from gamma.agents.base import AgentSpec, Block
-from gamma.loop.canonical import canonical_form
+from escalon.agents.base import AgentSpec, Block
+from escalon.loop.canonical import canonical_form
 
 
 def _spec(prompt: str = "be funny", model: str = "m") -> AgentSpec:

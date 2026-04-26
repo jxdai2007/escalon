@@ -5,10 +5,10 @@ import re
 import uuid
 from pathlib import Path
 
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.eval.openrouter_client import OpenRouterClient
-from gamma.eval.rubric import RUBRIC_PRESET_6DIM
-from gamma.bakeoff.config import BakeoffTask
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.eval.openrouter_client import OpenRouterClient
+from escalon.eval.rubric import RUBRIC_PRESET_6DIM
+from escalon.bakeoff.config import BakeoffTask
 
 
 def _build_proposer_prompt(file_blocks: list[tuple[str, str]], max_tasks: int) -> str:

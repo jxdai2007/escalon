@@ -5,13 +5,13 @@ import sqlite3
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import (
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import (
     BlockBlame, Diagnosis, FailureMode, StrategyPick, StrategyProposal,
 )
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
-from gamma.loop.storage import init_schema, load_strategy_proposals
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
+from escalon.loop.storage import init_schema, load_strategy_proposals
 
 
 def _spec():
@@ -34,7 +34,7 @@ def conn(tmp_path):
 @pytest.mark.asyncio
 async def test_nth_layer_trigger_fires_at_correct_layer(conn, monkeypatch):
     """Discovery fires at layer 2 with discovery_interval_layers=2."""
-    monkeypatch.setenv("GAMMA_DISCOVERY_ENABLED", "1")
+    monkeypatch.setenv("ESCALON_DISCOVERY_ENABLED", "1")
 
     calls = []
     async def fake_discover(**kwargs):
@@ -45,7 +45,7 @@ async def test_nth_layer_trigger_fires_at_correct_layer(conn, monkeypatch):
             estimated_effort="composed", pseudocode="...", status="pending",
         )]
 
-    import gamma.loop.discover as discover_mod
+    import escalon.loop.discover as discover_mod
     monkeypatch.setattr(discover_mod, "discover", fake_discover)
 
     # Improving eval so variants accept and lineage advances
@@ -88,7 +88,7 @@ async def test_nth_layer_trigger_fires_at_correct_layer(conn, monkeypatch):
 @pytest.mark.asyncio
 async def test_plateau_trigger_fires(conn, monkeypatch):
     """Plateau fires with trigger='plateau' and persists pending proposals."""
-    monkeypatch.setenv("GAMMA_DISCOVERY_ENABLED", "1")
+    monkeypatch.setenv("ESCALON_DISCOVERY_ENABLED", "1")
 
     calls = []
     async def fake_discover(**kwargs):
@@ -99,7 +99,7 @@ async def test_plateau_trigger_fires(conn, monkeypatch):
             pseudocode="...", status="pending",
         )]
 
-    import gamma.loop.discover as discover_mod
+    import escalon.loop.discover as discover_mod
     monkeypatch.setattr(discover_mod, "discover", fake_discover)
 
     async def fake_eval(s, batch):
@@ -139,15 +139,15 @@ async def test_plateau_trigger_fires(conn, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_discovery_disabled_when_env_unset(conn, monkeypatch):
-    """No GAMMA_DISCOVERY_ENABLED env -> no discovery calls."""
-    monkeypatch.delenv("GAMMA_DISCOVERY_ENABLED", raising=False)
+    """No ESCALON_DISCOVERY_ENABLED env -> no discovery calls."""
+    monkeypatch.delenv("ESCALON_DISCOVERY_ENABLED", raising=False)
 
     calls = []
     async def fake_discover(**kwargs):
         calls.append(kwargs.get("trigger"))
         return []
 
-    import gamma.loop.discover as discover_mod
+    import escalon.loop.discover as discover_mod
     monkeypatch.setattr(discover_mod, "discover", fake_discover)
 
     async def fake_eval(s, batch):

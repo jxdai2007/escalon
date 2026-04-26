@@ -1,4 +1,4 @@
-from gamma.eval.council import CouncilConfig, assign_seats
+from escalon.eval.council import CouncilConfig, assign_seats
 
 
 def test_default_council_has_30_seats():

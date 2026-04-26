@@ -12,9 +12,9 @@ from fastapi.testclient import TestClient
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     db = tmp_path / "loops.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
-    monkeypatch.setenv("GAMMA_USE_MOCK_PIPELINE", "1")
-    from gamma.api.main import app
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
+    monkeypatch.setenv("ESCALON_USE_MOCK_PIPELINE", "1")
+    from escalon.api.main import app
     return TestClient(app)
 
 
@@ -91,7 +91,7 @@ def test_list_loops_reads_archetype_from_spec_when_present(client):
     loop_id = resp.json()["loop_id"]
 
     # Patch the spec to mark it multi-agent
-    conn = sqlite3.connect(os.environ["GAMMA_DB_PATH"], isolation_level=None)
+    conn = sqlite3.connect(os.environ["ESCALON_DB_PATH"], isolation_level=None)
     conn.row_factory = sqlite3.Row
     row = conn.execute("SELECT agent_spec_json FROM loops WHERE id=?", (loop_id,)).fetchone()
     spec = json.loads(row["agent_spec_json"])

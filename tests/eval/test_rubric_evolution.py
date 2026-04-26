@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.eval.rubric_evolution import (
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.eval.rubric_evolution import (
     evolve_rubric_gentle,
     _build_evolution_messages,
     _parse_evolved_rubric,

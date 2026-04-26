@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import Diagnosis
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
-from gamma.loop.storage import get_events_since, load_lineage_nodes
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import Diagnosis
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
+from escalon.loop.storage import get_events_since, load_lineage_nodes
 
 
 def _spec():

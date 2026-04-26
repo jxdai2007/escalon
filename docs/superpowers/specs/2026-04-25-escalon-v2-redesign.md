@@ -1,4 +1,4 @@
-# gamma v2 — Agent-Agnostic Pipeline with Co-Evolving Evaluator and Research-Loop Discovery
+# escalon v2 — Agent-Agnostic Pipeline with Co-Evolving Evaluator and Research-Loop Discovery
 
 **Status:** brainstormed and approved 2026-04-25; spec for implementation planning.
 **Supersedes:** the custom-agent / custom-eval portions of `docs/DESIGN.md` §6 and §7. The 3-stage AdaRubric pipeline (§5.2), the SBC-grounded diagnoser (§5.5), the meta-selector core (§5.6), and the strategy library (§5.7) are kept and extended, not replaced.
@@ -8,7 +8,7 @@
 
 ## 1. Mission
 
-Restated: **drop in any agent, any task, any data; gamma classifies the archetype, generates a rubric, scores under a 30-seat council that calibrates the rubric on the fly, picks an evolving portfolio of optimizations from a library that grows by literature discovery, and returns a winner with traceable provenance for every decision.**
+Restated: **drop in any agent, any task, any data; escalon classifies the archetype, generates a rubric, scores under a 30-seat council that calibrates the rubric on the fly, picks an evolving portfolio of optimizations from a library that grows by literature discovery, and returns a winner with traceable provenance for every decision.**
 
 The original product pitch — *"you give us an agent, we tell you how to measure its success and improve it"* — is preserved verbatim. v1 collapsed that to "you pick one of three reference agents and we run a fixed pipeline." v2 honors the original.
 
@@ -104,7 +104,7 @@ Diagram:
 
 ## 4. Component specs
 
-### 4.1 Wizard (`gamma-web/src/routes/Start.tsx`)
+### 4.1 Wizard (`escalon-web/src/routes/Start.tsx`)
 
 **New unified entry at `/start`.** Two-axis picker on step 1 (input × goal). The existing `/loops/new` and `/bakeoff/new` routes stay as deep links for power users; `Start.tsx` is the front door.
 
@@ -151,7 +151,7 @@ This is the canonical flow. Four steps, each elicits one specific kind of ground
 
 **Branch — (task list, compare):** Step 1 = paste tasks. Step 2 = optional ideal outputs per task. Step 3 calibration optional. Step 4 model picker + budget.
 
-### 4.2 Spec + rubric inference (`src/gamma/intake/spec_inference.py`, new)
+### 4.2 Spec + rubric inference (`src/escalon/intake/spec_inference.py`, new)
 
 **Combined inference (single LLM call, structured output) covers both AgentSpec AND initial Rubric** so the wizard can land on Step 3 with criteria already proposed.
 
@@ -193,7 +193,7 @@ The LLM is instructed to:
 
 **Visible review (8B):** Step 4 always shows the final block_prompt as editable. The rubric is editable in Step 3.
 
-### 4.2 Spec inference (`src/gamma/intake/spec_inference.py`, new)
+### 4.2 Spec inference (`src/escalon/intake/spec_inference.py`, new)
 
 **Input:** `(description: str, style_examples: list[str], goal: Literal["optimize"], task_hints: dict)`.
 **Output:** `AgentSpec` with archetype forced to `"solo"` for T1.1 (multi-block paste lands in T2.1).
@@ -220,7 +220,7 @@ The LLM is instructed to:
 
 **Failure handling:** if the LLM call fails or returns invalid JSON, fall through to a templated default (`"You are an assistant that {description}. Produce the output:"`) and surface a warning toast. Never block creation.
 
-### 4.3 Storage layer (`src/gamma/loop/`)
+### 4.3 Storage layer (`src/escalon/loop/`)
 
 **Schema additions** to `loops` (idempotent ALTERs in `init_schema`):
 
@@ -268,7 +268,7 @@ ALTER TABLE lineage_nodes ADD COLUMN council_metadata_json TEXT NOT NULL DEFAULT
 
 **Backwards compatibility:** existing rows have `agent_spec_json IS NULL`; the pipeline falls back to the legacy reference-bootstrap path only when both `agent_spec_json IS NULL` AND `agent_id IN ('humor','coder','rag')`. Any other agent_id with NULL spec is an error (caught early in `create_loop`).
 
-### 4.4 Generic solo runner (`src/gamma/agents/generic_solo.py`, new)
+### 4.4 Generic solo runner (`src/escalon/agents/generic_solo.py`, new)
 
 **`run_generic_solo(spec, input_row) -> Trace`:** registered under `agent_id = "solo_generic"`. Mirrors `humor_captioner`'s runner pattern (iterates `spec.blocks` so strategy-inserted critic/summarizer blocks work). Reads `input_row["input"]` as the user content; injects `spec.meta["style_examples"]` as a prepended "EXAMPLES YOU LIKE" section.
 
@@ -276,7 +276,7 @@ ALTER TABLE lineage_nodes ADD COLUMN council_metadata_json TEXT NOT NULL DEFAULT
 
 T2.1 (multi-block paste) extends this with a `run_generic_pipeline` that supports user-defined block sequences. Out of scope for T1.1.
 
-### 4.5 Council × Rubric hybrid evaluator (`src/gamma/eval/council.py`, `src/gamma/eval/rubric.py`)
+### 4.5 Council × Rubric hybrid evaluator (`src/escalon/eval/council.py`, `src/escalon/eval/rubric.py`)
 
 **Default evaluator changes from `"rubric"` to `"hybrid"`** in `eval/factory.py`. Toggle path: wizard step 4 advanced section has a "scoring" radio: `hybrid (default)` / `council only` / `rubric only`.
 
@@ -314,7 +314,7 @@ The calibration set is sampled (default: 5 most-extreme + 3 random intermediates
 
 **Council seat prompt update** (`eval/council.py:_build_judge_prompt`): now passes the full rubric criteria list and asks for per-criterion JSON. `aggregate_council` returns `per_criterion: dict[str, float]` keys for each criterion plus the existing aggregate stats.
 
-### 4.6 Rubric evolution (`src/gamma/eval/rubric.py`)
+### 4.6 Rubric evolution (`src/escalon/eval/rubric.py`)
 
 **Two triggers, one mutation engine.**
 
@@ -366,7 +366,7 @@ After each layer's variants are scored:
 
 Every variant carries `rubric_version_id`. The viewer shows the version each variant was scored under. Cross-version comparisons are allowed but visually flagged. The current spine is always re-scored under the latest rubric so forward comparisons remain authoritative; off-spine variants stay frozen at their original version (no expensive re-score for losers).
 
-### 4.7 Parallel layer engine (`src/gamma/loop/engine.py`)
+### 4.7 Parallel layer engine (`src/escalon/loop/engine.py`)
 
 **`meta_select_fn` returns `list[StrategyPick]`** (currently returns single `StrategyPick`). Default `K = 3` with `K = 1` toggle for cost-conscious mode (wizard "deep search off" or budget < $5).
 
@@ -447,9 +447,9 @@ if state.plateau_counter >= cfg.budget.plateau_patience:
     persist pending directive; pause; await approval (see 4.9)
 ```
 
-**Inner batch parallelization** (`real_pipeline.py`): swap `for row in batch:` to `await asyncio.gather(...)` gated by `GAMMA_LLM_CONCURRENCY` (default 8). Single biggest wall-clock win (5-10× on typical batches).
+**Inner batch parallelization** (`real_pipeline.py`): swap `for row in batch:` to `await asyncio.gather(...)` gated by `ESCALON_LLM_CONCURRENCY` (default 8). Single biggest wall-clock win (5-10× on typical batches).
 
-### 4.8 Strategy composition (`src/gamma/introspect/selector.py`)
+### 4.8 Strategy composition (`src/escalon/introspect/selector.py`)
 
 **Selector output extends from `StrategyPick` to `ComposedPick`:**
 
@@ -473,7 +473,7 @@ A `plan` of length 1 is the existing atomic case (backwards compatible). Length 
 
 **Library catalog grows over time** via D2 discovery proposals (4.10). Library is per-loop, not global, until D3.
 
-### 4.9 Real pause/resume (`src/gamma/loop/background.py`, `src/gamma/loop/engine.py`)
+### 4.9 Real pause/resume (`src/escalon/loop/background.py`, `src/escalon/loop/engine.py`)
 
 Current `pause_loop` and `resume_loop` are no-ops that emit events. v2 makes them real.
 
@@ -485,7 +485,7 @@ Current `pause_loop` and `resume_loop` are no-ops that emit events. v2 makes the
 
 **Buttons in viewer wired:** `pause` / `resume` calls flip `state.is_paused` via the engine's event flag. `halt` cancels the asyncio task as today.
 
-### 4.10 Reflection + Discovery (`src/gamma/loop/reflect.py`, `src/gamma/loop/discover.py`, both new)
+### 4.10 Reflection + Discovery (`src/escalon/loop/reflect.py`, `src/escalon/loop/discover.py`, both new)
 
 **D1 — `reflect(layer_history, parent, rubric) -> ReflectionNote`:**
 
@@ -502,7 +502,7 @@ The reflection is a free-text augmentation passed to the meta-selector's prompt 
 
 **D2 — `discover(diagnosis, archetype, task_description, prior_proposals) -> list[StrategyProposal]`:**
 
-Tool-equipped LLM (Sonnet). Tools provided via `src/gamma/tools.py` (new):
+Tool-equipped LLM (Sonnet). Tools provided via `src/escalon/tools.py` (new):
 
 | Tool | Backend | Cost |
 |---|---|---|
@@ -547,7 +547,7 @@ class StrategyProposal(BaseModel):
 - Existing pipeline + council + rubric: $15-18
 - Total per demo run: $16-20
 
-### 4.11 Frontend (`gamma-web/`)
+### 4.11 Frontend (`escalon-web/`)
 
 **New files:**
 - `src/routes/Start.tsx` — unified wizard with two-axis picker
@@ -739,7 +739,7 @@ Each step has a curl/pytest gate before moving to the next. User tests, advises,
 - **Per-loop user feedback E4 anchors** (user marks variants good/bad mid-flight). Style examples bake-in (4C) is a static start-of-loop version of this; live feedback is a follow-up.
 - **GitHub App / Web service** beyond the local FastAPI + Vite shell.
 - **Multi-tenant auth / sharing of loops.**
-- **MCP server extension for live discovery / synthesis.** The existing `gamma-mcp` keeps its 10 tools; D2/D3 are local for now.
+- **MCP server extension for live discovery / synthesis.** The existing `escalon-mcp` keeps its 10 tools; D2/D3 are local for now.
 - **Persistent strategy library across sessions.** Discovery proposals live for the loop only; D3 would persist them across loops.
 
 ## 10. Definition of done (for the must-ship cell T1.1)

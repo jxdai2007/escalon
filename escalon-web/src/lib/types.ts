@@ -1,4 +1,4 @@
-// Backend data shapes — match exactly with gamma/api/models.py.
+// Backend data shapes — match exactly with escalon/api/models.py.
 // Server returns snake_case; frontend uses snake_case verbatim.
 
 export type Archetype =
@@ -217,7 +217,7 @@ export function strategyBackend(name: string): string {
 
 // ──────────────────────────────────────────────────────────────────────────
 // Intake (combined spec + rubric inference) — used by the Start.tsx wizard
-// Backend: src/gamma/api/intake.py POST /api/intake/infer
+// Backend: src/escalon/api/intake.py POST /api/intake/infer
 // ──────────────────────────────────────────────────────────────────────────
 
 export interface IntakeInferRequest {

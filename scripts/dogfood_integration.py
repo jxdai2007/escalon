@@ -22,8 +22,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from gamma.loop.background import _run_real_pipeline
-from gamma.loop.storage import init_schema, insert_loop
+from escalon.loop.background import _run_real_pipeline
+from escalon.loop.storage import init_schema, insert_loop
 
 
 async def main() -> int:
@@ -40,8 +40,8 @@ async def main() -> int:
     # Tmp DB so we don't pollute dev state
     with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
         db_path = f.name
-    os.environ["GAMMA_DB_PATH"] = db_path
-    os.environ["GAMMA_MAX_TOTAL_USD_PER_LOOP"] = "3.0"     # slightly above per-loop cap
+    os.environ["ESCALON_DB_PATH"] = db_path
+    os.environ["ESCALON_MAX_TOTAL_USD_PER_LOOP"] = "3.0"     # slightly above per-loop cap
 
     conn = sqlite3.connect(db_path, isolation_level=None)
     conn.row_factory = sqlite3.Row

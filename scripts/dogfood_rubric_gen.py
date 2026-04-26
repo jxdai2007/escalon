@@ -12,9 +12,9 @@ import sys
 
 from dotenv import load_dotenv
 
-from gamma.eval.client import LLMClient
-from gamma.eval.rubric import generate_rubric_from_task
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.eval.rubric import generate_rubric_from_task
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:

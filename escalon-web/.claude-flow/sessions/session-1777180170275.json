@@ -1,0 +1,15 @@
+{
+  "id": "session-1777180170275",
+  "startedAt": "2026-04-26T05:09:30.275Z",
+  "cwd": "/Users/jollenshoulddai/Desktop/gamma/gamma-web",
+  "context": {},
+  "metrics": {
+    "edits": 0,
+    "commands": 0,
+    "tasks": 0,
+    "errors": 0
+  },
+  "restoredAt": "2026-04-26T05:09:36.544Z",
+  "endedAt": "2026-04-26T05:09:42.830Z",
+  "duration": 12557
+}

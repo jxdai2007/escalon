@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.loop.config import AgentVersion
-from gamma.loop.lineage import LineageTree
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.loop.config import AgentVersion
+from escalon.loop.lineage import LineageTree
 
 
 def _av(vid: str, score: float = 0.0, layer: int = 0) -> AgentVersion:

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { LoopEvent } from "@/lib/types";
 import type { Phase } from "@/lib/runs-phase";
-import { PIPELINE_STEPS } from "@/lib/gamma-data";
+import { PIPELINE_STEPS } from "@/lib/escalon-data";
 
 interface Props {
   phase: Phase;

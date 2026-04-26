@@ -1,10 +1,10 @@
-"""Tests for gamma.eval.judge_panel._parse_verdict."""
+"""Tests for escalon.eval.judge_panel._parse_verdict."""
 
 from __future__ import annotations
 
 import pytest
 
-from gamma.eval.judge_panel import _parse_verdict
+from escalon.eval.judge_panel import _parse_verdict
 
 
 @pytest.mark.parametrize(

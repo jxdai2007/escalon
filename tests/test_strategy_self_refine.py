@@ -8,18 +8,18 @@ import sys
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
+from escalon.agents.base import AgentSpec, Block, Trace
 
 # Import self_refine directly to avoid __init__.py pulling in unimplemented siblings.
 _spec = importlib.util.spec_from_file_location(
-    "gamma.strategies.self_refine",
-    __file__.replace("tests/test_strategy_self_refine.py", "src/gamma/strategies/self_refine.py"),
+    "escalon.strategies.self_refine",
+    __file__.replace("tests/test_strategy_self_refine.py", "src/escalon/strategies/self_refine.py"),
 )
 sr_module = importlib.util.module_from_spec(_spec)
-sys.modules["gamma.strategies.self_refine"] = sr_module
+sys.modules["escalon.strategies.self_refine"] = sr_module
 _spec.loader.exec_module(sr_module)
 
-from gamma.strategies.base import _REGISTRY  # noqa: E402
+from escalon.strategies.base import _REGISTRY  # noqa: E402
 
 
 def _make_agent(block_ids: list[str] = None) -> AgentSpec:
@@ -58,7 +58,7 @@ def fake_llm(monkeypatch):
     async def _fake_complete(self, spec, messages, *, max_tokens=1024, temperature=0.0, system=None):
         return "Check that the output is on-topic and avoids repetition. Flag any hallucinated facts."
 
-    from gamma.eval import client as client_mod
+    from escalon.eval import client as client_mod
     monkeypatch.setattr(client_mod.LLMClient, "complete", _fake_complete)
 
 
@@ -68,7 +68,7 @@ def error_llm(monkeypatch):
     async def _raise(self, *args, **kwargs):
         raise RuntimeError("API error")
 
-    from gamma.eval import client as client_mod
+    from escalon.eval import client as client_mod
     monkeypatch.setattr(client_mod.LLMClient, "complete", _raise)
 
 

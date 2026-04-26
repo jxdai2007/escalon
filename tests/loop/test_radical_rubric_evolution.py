@@ -19,12 +19,12 @@ import sqlite3
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import Diagnosis, Rubric, RubricCriterion, StrategyPick
-from gamma.loop import pause_registry
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
-from gamma.loop.storage import (
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import Diagnosis, Rubric, RubricCriterion, StrategyPick
+from escalon.loop import pause_registry
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
+from escalon.loop.storage import (
     init_schema,
     insert_loop,
     is_loop_paused,
@@ -51,7 +51,7 @@ def conn(tmp_path):
 @pytest.mark.asyncio
 async def test_plateau_triggers_proposal_and_autopause(conn, monkeypatch):
     """Plateau hit → radical proposal generated, directive stored, engine paused."""
-    monkeypatch.setenv("GAMMA_RADICAL_RUBRIC_EVOLUTION", "1")
+    monkeypatch.setenv("ESCALON_RADICAL_RUBRIC_EVOLUTION", "1")
     loop_id = "L_plateau"
     pause_registry.clear(loop_id)
 
@@ -64,10 +64,10 @@ async def test_plateau_triggers_proposal_and_autopause(conn, monkeypatch):
         return proposed, "radical overhaul rationale"
 
     monkeypatch.setattr(
-        "gamma.eval.rubric_evolution.evolve_rubric_radical", stub_radical,
+        "escalon.eval.rubric_evolution.evolve_rubric_radical", stub_radical,
     )
     monkeypatch.setattr(
-        "gamma.loop.engine.evolve_rubric_radical", stub_radical, raising=False,
+        "escalon.loop.engine.evolve_rubric_radical", stub_radical, raising=False,
     )
 
     # eval always returns same low score → variants always rejected → plateau accumulates
@@ -153,7 +153,7 @@ async def test_approve_endpoint_swaps_rubric_and_resumes(tmp_path, monkeypatch):
     loop_id = "L_approve"
     pause_registry.clear(loop_id)
     db_path = tmp_path / "loops.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db_path))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db_path))
 
     # Set up DB with loop row + a pre-existing pending proposal (simulating engine state)
     c = sqlite3.connect(db_path, isolation_level=None)
@@ -163,7 +163,7 @@ async def test_approve_endpoint_swaps_rubric_and_resumes(tmp_path, monkeypatch):
                 budget_json='{"max_iterations": 5, "plateau_patience": 2}',
                 continues_from_loop_id=None)
     # Auto-pause to mimic engine state
-    from gamma.loop.storage import set_loop_paused, set_pending_directive
+    from escalon.loop.storage import set_loop_paused, set_pending_directive
     set_loop_paused(c, loop_id=loop_id, paused=True)
     pause_registry.pause(loop_id)
     proposal_payload = {
@@ -182,7 +182,7 @@ async def test_approve_endpoint_swaps_rubric_and_resumes(tmp_path, monkeypatch):
                           expires_at="2099-01-01T00:00:00+00:00")
     c.close()
 
-    from gamma.api.main import app
+    from escalon.api.main import app
     client = TestClient(app)
 
     # User clicks approve with no body — uses stored proposal
@@ -223,7 +223,7 @@ async def test_reject_endpoint_resumes_with_rejection(tmp_path, monkeypatch):
     loop_id = "L_reject"
     pause_registry.clear(loop_id)
     db_path = tmp_path / "loops.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db_path))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db_path))
 
     c = sqlite3.connect(db_path, isolation_level=None)
     c.row_factory = sqlite3.Row
@@ -231,12 +231,12 @@ async def test_reject_endpoint_resumes_with_rejection(tmp_path, monkeypatch):
     insert_loop(c, loop_id=loop_id, agent_id="test", mode="one_shot",
                 budget_json='{"max_iterations": 5, "plateau_patience": 2}',
                 continues_from_loop_id=None)
-    from gamma.loop.storage import set_loop_paused
+    from escalon.loop.storage import set_loop_paused
     set_loop_paused(c, loop_id=loop_id, paused=True)
     pause_registry.pause(loop_id)
     c.close()
 
-    from gamma.api.main import app
+    from escalon.api.main import app
     client = TestClient(app)
 
     r = client.post(f"/api/loops/{loop_id}/rubric/reject")
@@ -262,12 +262,12 @@ async def test_reject_endpoint_resumes_with_rejection(tmp_path, monkeypatch):
 async def test_approve_404_for_unknown_loop(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     db_path = tmp_path / "loops.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db_path))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db_path))
     c = sqlite3.connect(db_path, isolation_level=None)
     init_schema(c)
     c.close()
 
-    from gamma.api.main import app
+    from escalon.api.main import app
     client = TestClient(app)
     r = client.post("/api/loops/missing/rubric/approve", json={})
     assert r.status_code == 404
@@ -281,7 +281,7 @@ async def test_approve_400_when_no_proposal_and_no_body_rubric(tmp_path, monkeyp
 
     loop_id = "L_nopayload"
     db_path = tmp_path / "loops.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db_path))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db_path))
     c = sqlite3.connect(db_path, isolation_level=None)
     c.row_factory = sqlite3.Row
     init_schema(c)
@@ -289,7 +289,7 @@ async def test_approve_400_when_no_proposal_and_no_body_rubric(tmp_path, monkeyp
                 budget_json='{"max_iterations": 5}', continues_from_loop_id=None)
     c.close()
 
-    from gamma.api.main import app
+    from escalon.api.main import app
     client = TestClient(app)
     r = client.post(f"/api/loops/{loop_id}/rubric/approve", json={})
     assert r.status_code == 400
@@ -298,7 +298,7 @@ async def test_approve_400_when_no_proposal_and_no_body_rubric(tmp_path, monkeyp
 @pytest.mark.asyncio
 async def test_engine_applies_approved_rubric_after_resume(conn, monkeypatch):
     """Stage: paused engine + decision directive → resume → engine pops + swaps."""
-    monkeypatch.setenv("GAMMA_RADICAL_RUBRIC_EVOLUTION", "1")
+    monkeypatch.setenv("ESCALON_RADICAL_RUBRIC_EVOLUTION", "1")
     loop_id = "L_apply"
     pause_registry.clear(loop_id)
 
@@ -310,10 +310,10 @@ async def test_engine_applies_approved_rubric_after_resume(conn, monkeypatch):
         return proposed, "radical rationale"
 
     monkeypatch.setattr(
-        "gamma.eval.rubric_evolution.evolve_rubric_radical", stub_radical,
+        "escalon.eval.rubric_evolution.evolve_rubric_radical", stub_radical,
     )
     monkeypatch.setattr(
-        "gamma.loop.engine.evolve_rubric_radical", stub_radical, raising=False,
+        "escalon.loop.engine.evolve_rubric_radical", stub_radical, raising=False,
     )
 
     eval_calls = 0
@@ -364,7 +364,7 @@ async def test_engine_applies_approved_rubric_after_resume(conn, monkeypatch):
     assert pause_registry.is_paused(loop_id), "engine should have auto-paused"
 
     # Simulate user approve: store decision + resume
-    from gamma.loop.storage import set_pending_directive
+    from escalon.loop.storage import set_pending_directive
     decision_payload = {
         "approved": True,
         "rubric": {

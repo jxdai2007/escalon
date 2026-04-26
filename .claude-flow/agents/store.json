@@ -23,7 +23,7 @@
         "model": "sonnet"
       },
       "createdAt": "2026-04-25T12:09:09.654Z",
-      "domain": "gamma-v2-eval",
+      "domain": "escalon-v2-eval",
       "model": "sonnet",
       "modelRoutedBy": "explicit"
     },
@@ -37,7 +37,7 @@
         "model": "sonnet"
       },
       "createdAt": "2026-04-25T12:09:11.260Z",
-      "domain": "gamma-web-wizard",
+      "domain": "escalon-web-wizard",
       "model": "sonnet",
       "modelRoutedBy": "explicit"
     },
@@ -51,7 +51,7 @@
         "model": "sonnet"
       },
       "createdAt": "2026-04-25T12:16:16.077Z",
-      "domain": "gamma-v2-eval",
+      "domain": "escalon-v2-eval",
       "model": "sonnet",
       "modelRoutedBy": "explicit"
     },
@@ -65,7 +65,7 @@
         "model": "sonnet"
       },
       "createdAt": "2026-04-25T12:16:19.820Z",
-      "domain": "gamma-v2-eval",
+      "domain": "escalon-v2-eval",
       "model": "sonnet",
       "modelRoutedBy": "explicit"
     }

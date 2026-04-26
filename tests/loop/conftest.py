@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from gamma.loop.storage import init_schema
+from escalon.loop.storage import init_schema
 
 
 @pytest.fixture

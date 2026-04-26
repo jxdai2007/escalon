@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from gamma.loop.storage import (
+from escalon.loop.storage import (
     init_schema, insert_loop, load_loop_meta,
     insert_rubric_version, load_rubric_versions,
     set_pending_directive, pop_pending_directive,

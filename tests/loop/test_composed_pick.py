@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block
-from gamma.api.models import AtomicMove, ComposedPick, StrategyPick
+from escalon.agents.base import AgentSpec, Block
+from escalon.api.models import AtomicMove, ComposedPick, StrategyPick
 
 
 def test_atomic_move_construction():
@@ -47,7 +47,7 @@ def test_composed_pick_chain():
 
 def test_composed_pick_from_strategy_pick_back_compat():
     """Helper to lift a legacy single StrategyPick into a length-1 ComposedPick."""
-    from gamma.api.models import composed_from_strategy_pick
+    from escalon.api.models import composed_from_strategy_pick
 
     sp = StrategyPick(
         strategy="prompt-rewrite", target="block0",
@@ -63,8 +63,8 @@ def test_composed_pick_from_strategy_pick_back_compat():
 @pytest.mark.asyncio
 async def test_apply_composed_single_move():
     """Single-move plan == apply_strategy back-compat."""
-    from gamma.loop.config import AgentVersion
-    from gamma.loop.strategy_adapter import apply_composed
+    from escalon.loop.config import AgentVersion
+    from escalon.loop.strategy_adapter import apply_composed
 
     spec = AgentSpec(
         agent_id="solo_generic", archetype="solo", task_description="t",
@@ -80,7 +80,7 @@ async def test_apply_composed_single_move():
     async def fake_strategy_fn(spec_in, target, failure_examples):
         return spec_in.with_block(target, prompt=spec_in.blocks[0].prompt + "*")
 
-    with patch("gamma.strategies.base.get",
+    with patch("escalon.strategies.base.get",
                new=lambda name: fake_strategy_fn):
         new_agent = await apply_composed(
             agent=agent, pick=pick, failure_examples=[], rubric={},
@@ -91,8 +91,8 @@ async def test_apply_composed_single_move():
 @pytest.mark.asyncio
 async def test_apply_composed_chains_two_moves():
     """Chain: two moves should mutate spec sequentially."""
-    from gamma.loop.config import AgentVersion
-    from gamma.loop.strategy_adapter import apply_composed
+    from escalon.loop.config import AgentVersion
+    from escalon.loop.strategy_adapter import apply_composed
 
     spec = AgentSpec(
         agent_id="solo_generic", archetype="solo", task_description="t",
@@ -114,7 +114,7 @@ async def test_apply_composed_chains_two_moves():
             target, prompt=spec_in.blocks[0].prompt + "*",
         )
 
-    with patch("gamma.strategies.base.get",
+    with patch("escalon.strategies.base.get",
                new=lambda name: fake_strategy_fn):
         new_agent = await apply_composed(
             agent=agent, pick=pick, failure_examples=[], rubric={},

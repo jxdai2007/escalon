@@ -11,8 +11,8 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import app
-from gamma.loop.storage import (
+from escalon.api.main import app
+from escalon.loop.storage import (
     init_schema,
     insert_rubric_version,
     set_pending_directive,
@@ -25,12 +25,12 @@ from gamma.loop.storage import (
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db = tmp_path / "edit.sqlite"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
     return TestClient(app)
 
 
 def _raw_conn() -> sqlite3.Connection:
-    db_path = os.environ.get("GAMMA_DB_PATH", "gamma.db")
+    db_path = os.environ.get("ESCALON_DB_PATH", "escalon.db")
     conn = sqlite3.connect(db_path, isolation_level=None)
     conn.row_factory = sqlite3.Row
     return conn

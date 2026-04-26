@@ -1,5 +1,5 @@
 import pytest
-from gamma.eval.council import Seat, SeatResult, aggregate_council
+from escalon.eval.council import Seat, SeatResult, aggregate_council
 
 
 def _r(model, persona, score):

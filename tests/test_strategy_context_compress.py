@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block
-from gamma.config import SUMMARIZER_MODEL
-from gamma.strategies.base import get
-from gamma.strategies.context_compress import apply
+from escalon.agents.base import AgentSpec, Block
+from escalon.config import SUMMARIZER_MODEL
+from escalon.strategies.base import get
+from escalon.strategies.context_compress import apply
 
 # ---------------------------------------------------------------------------
 # Helpers

@@ -1,4 +1,4 @@
-"""Tests for gamma.eval.code_exec — solution assembly + subprocess runner."""
+"""Tests for escalon.eval.code_exec — solution assembly + subprocess runner."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from gamma.eval.code_exec import _assemble_solution, run_humaneval
+from escalon.eval.code_exec import _assemble_solution, run_humaneval
 
 ROOT = Path(__file__).resolve().parents[1]
 HE_PATH = ROOT / "data" / "humaneval.jsonl"

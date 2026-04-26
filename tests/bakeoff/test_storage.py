@@ -1,8 +1,8 @@
 import pytest
 from datetime import datetime, timezone
-from gamma.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
-from gamma.bakeoff.storage import BakeoffStorage
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
+from escalon.bakeoff.storage import BakeoffStorage
+from escalon.api.models import Rubric, RubricCriterion
 
 
 @pytest.fixture

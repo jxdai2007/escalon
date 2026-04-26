@@ -1,7 +1,7 @@
 // Rubrics — AdaRubric criteria per agent.
 
 import AppHeader from "@/components/AppHeader";
-import { RUBRICS, REFERENCE_AGENTS } from "@/lib/gamma-data";
+import { RUBRICS, REFERENCE_AGENTS } from "@/lib/escalon-data";
 
 export default function RubricsPage() {
   return (

@@ -5,17 +5,17 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 
-from gamma.bakeoff.config import (
+from escalon.bakeoff.config import (
     Bakeoff, BakeoffTask, BakeoffCreateRequest,
 )
-from gamma.bakeoff.explorer import explore_repo
-from gamma.bakeoff.intent_expander import expand_intent_to_tasks
-from gamma.bakeoff.proposer import propose_tasks
-from gamma.bakeoff.storage import BakeoffStorage
-from gamma.eval.openrouter_client import OpenRouterClient
+from escalon.bakeoff.explorer import explore_repo
+from escalon.bakeoff.intent_expander import expand_intent_to_tasks
+from escalon.bakeoff.proposer import propose_tasks
+from escalon.bakeoff.storage import BakeoffStorage
+from escalon.eval.openrouter_client import OpenRouterClient
 from pydantic import BaseModel
-from gamma.bakeoff.runner import run_bakeoff, OpenRouterExecutor
-from gamma.eval.factory import build_evaluator
+from escalon.bakeoff.runner import run_bakeoff, OpenRouterExecutor
+from escalon.eval.factory import build_evaluator
 
 
 router = APIRouter(prefix="/api/bakeoffs", tags=["bakeoffs"])
@@ -177,7 +177,7 @@ async def run_bakeoff_endpoint(bakeoff_id: str, background_tasks: BackgroundTask
         raise HTTPException(400, f"bakeoff in status {bakeoff.status} cannot run")
 
     accepted_tasks = [t for t in bakeoff.tasks if t.accepted]
-    # judge is routed via gamma.eval.client.LLMClient — use openrouter/ prefix so calls go through OpenRouter (cheap_models, single API key) rather than native Anthropic which would require ANTHROPIC_API_KEY.
+    # judge is routed via escalon.eval.client.LLMClient — use openrouter/ prefix so calls go through OpenRouter (cheap_models, single API key) rather than native Anthropic which would require ANTHROPIC_API_KEY.
     pipeline_models = {"executor": "_", "judge": "openrouter/anthropic/claude-haiku-4.5", "mutator": "_"}
     evaluator = build_evaluator(bakeoff.evaluator, models=pipeline_models)
     executor = OpenRouterExecutor()

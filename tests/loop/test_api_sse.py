@@ -5,15 +5,15 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.loops import _conn
-from gamma.api.main import create_app
-from gamma.loop.events import Event
-from gamma.loop.storage import insert_event, insert_loop
+from escalon.api.loops import _conn
+from escalon.api.main import create_app
+from escalon.loop.events import Event
+from escalon.loop.storage import insert_event, insert_loop
 
 
 @pytest.fixture
 def client_with_seeded_events(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAMMA_DB_PATH", str(tmp_path / "gamma.db"))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(tmp_path / "escalon.db"))
     app = create_app()
     conn = _conn()
     try:

@@ -8,7 +8,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from gamma.eval.openrouter_client import OpenRouterClient
+from escalon.eval.openrouter_client import OpenRouterClient
 
 
 CODE_EXTENSIONS = {".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".cpp", ".c", ".rb", ".swift", ".kt"}
@@ -24,7 +24,7 @@ class ClonedRepo:
 
 
 def clone_repo(url: str, *, depth: int = 1, timeout_s: int = 30) -> ClonedRepo:
-    tmp = Path(tempfile.mkdtemp(prefix="gamma-bakeoff-"))
+    tmp = Path(tempfile.mkdtemp(prefix="escalon-bakeoff-"))
     try:
         subprocess.run(
             ["git", "clone", "--depth", str(depth), url, str(tmp)],

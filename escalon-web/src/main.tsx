@@ -6,8 +6,8 @@ import App from "./App";
 import "./design-system/cognition.css";
 
 // devtools easter egg — fires once per session for the curious
-if (typeof window !== "undefined" && !sessionStorage.getItem("gamma_greeted")) {
-  sessionStorage.setItem("gamma_greeted", "1");
+if (typeof window !== "undefined" && !sessionStorage.getItem("escalon_greeted")) {
+  sessionStorage.setItem("escalon_greeted", "1");
   /* eslint-disable no-console */
   console.log(
     "%c[ Escalon ] %cv0.3 · agent lab\n" +

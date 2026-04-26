@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
 import { Pill } from "@/components/primitives";
 import { api } from "@/lib/api";
-import { STRATEGY_CATALOG, FORBIDDEN_RULES } from "@/lib/gamma-data";
+import { STRATEGY_CATALOG, FORBIDDEN_RULES } from "@/lib/escalon-data";
 import {
   strategyBackend,
   type AgentSource,

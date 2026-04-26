@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body
 from pydantic import BaseModel, Field
 
 from ..intake.spec_inference import infer_spec_and_rubric
-from gamma.bakeoff.intent_expander import (
+from escalon.bakeoff.intent_expander import (
     DEFAULT_N_TASKS,
     expand_intent_to_tasks,
 )

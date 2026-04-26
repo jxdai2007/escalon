@@ -1,8 +1,8 @@
 import pytest
-from gamma.eval.base import EvaluatorResult, Evaluator
-from gamma.eval.rubric import RubricEvaluator, TrajectoryEval
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.agents.base import Trace
+from escalon.eval.base import EvaluatorResult, Evaluator
+from escalon.eval.rubric import RubricEvaluator, TrajectoryEval
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.agents.base import Trace
 
 
 @pytest.mark.asyncio

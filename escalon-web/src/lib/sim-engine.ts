@@ -8,7 +8,7 @@ import {
   RUBRICS,
   STRATEGY_CATALOG,
   type DemoReferenceAgent,
-} from "@/lib/gamma-data";
+} from "@/lib/escalon-data";
 
 export interface StrategyPick {
   strategy: string;

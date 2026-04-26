@@ -11,7 +11,7 @@ import {
   REFERENCE_AGENTS,
   STRATEGY_CATALOG,
   type DemoReferenceAgent,
-} from "@/lib/gamma-data";
+} from "@/lib/escalon-data";
 import {
   default_picks,
   infer_task_properties,

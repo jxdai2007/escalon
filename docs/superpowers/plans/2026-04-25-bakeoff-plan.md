@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ship the **bake-off** product — a one-shot multi-model multi-task comparison driven by codebase exploration. Pick N models from OpenRouter + point at a public git repo + gamma reads it, proposes tasks, generates rubrics, runs each (model, task) cell once, returns a matrix.
+**Goal:** Ship the **bake-off** product — a one-shot multi-model multi-task comparison driven by codebase exploration. Pick N models from OpenRouter + point at a public git repo + escalon reads it, proposes tasks, generates rubrics, runs each (model, task) cell once, returns a matrix.
 
-**Architecture:** New standalone subsystem `src/gamma/bakeoff/` reusing Plan A's `Evaluator` protocol (`gamma.eval.base`), OpenRouter client (`gamma.eval.openrouter_client`), council evaluator (`gamma.eval.council`), and rubric auto-generator (`gamma.eval.rubric.generate_rubric_from_task`). Bake-off has its own SQLite tables, API router, SSE channel, and React routes — does NOT reuse the loop's lineage/engine/wizard.
+**Architecture:** New standalone subsystem `src/escalon/bakeoff/` reusing Plan A's `Evaluator` protocol (`escalon.eval.base`), OpenRouter client (`escalon.eval.openrouter_client`), council evaluator (`escalon.eval.council`), and rubric auto-generator (`escalon.eval.rubric.generate_rubric_from_task`). Bake-off has its own SQLite tables, API router, SSE channel, and React routes — does NOT reuse the loop's lineage/engine/wizard.
 
 **Tech Stack:** Python 3.12 (FastAPI, Pydantic v2, sqlite3, asyncio, GitPython), React 18 (ReactFlow, Zustand, React Query, hand-rolled SVG).
 
@@ -24,13 +24,13 @@
 
 | Path | Responsibility |
 |------|----------------|
-| `src/gamma/bakeoff/__init__.py` | package marker |
-| `src/gamma/bakeoff/config.py` | `BakeoffConfig`, `BakeoffTask`, `BakeoffResult`, `Bakeoff` Pydantic models |
-| `src/gamma/bakeoff/storage.py` | SQLite tables + CRUD: `bakeoffs`, `bakeoff_tasks`, `bakeoff_results` |
-| `src/gamma/bakeoff/explorer.py` | git clone + heuristic file shortlist + LLM final pick |
-| `src/gamma/bakeoff/proposer.py` | files → 30 task candidates (LLM call) + ideal outputs |
-| `src/gamma/bakeoff/runner.py` | async pool: N×M cells → `EvaluatorResult` per cell |
-| `src/gamma/bakeoff/api.py` | FastAPI router (`/api/bakeoffs/*`) |
+| `src/escalon/bakeoff/__init__.py` | package marker |
+| `src/escalon/bakeoff/config.py` | `BakeoffConfig`, `BakeoffTask`, `BakeoffResult`, `Bakeoff` Pydantic models |
+| `src/escalon/bakeoff/storage.py` | SQLite tables + CRUD: `bakeoffs`, `bakeoff_tasks`, `bakeoff_results` |
+| `src/escalon/bakeoff/explorer.py` | git clone + heuristic file shortlist + LLM final pick |
+| `src/escalon/bakeoff/proposer.py` | files → 30 task candidates (LLM call) + ideal outputs |
+| `src/escalon/bakeoff/runner.py` | async pool: N×M cells → `EvaluatorResult` per cell |
+| `src/escalon/bakeoff/api.py` | FastAPI router (`/api/bakeoffs/*`) |
 | `tests/bakeoff/__init__.py` | package marker |
 | `tests/bakeoff/test_storage.py` | schema migrations + CRUD round-trip |
 | `tests/bakeoff/test_explorer.py` | heuristic shortlist + LLM pick (mocked) |
@@ -42,21 +42,21 @@
 
 | Path | Responsibility |
 |------|----------------|
-| `gamma-web/src/lib/bakeoff.ts` | API client + types |
-| `gamma-web/src/components/bakeoff/BakeoffWizard.tsx` | 4-step wizard |
-| `gamma-web/src/components/bakeoff/BakeoffMatrix.tsx` | N×M results grid |
-| `gamma-web/src/components/bakeoff/BakeoffCellDetail.tsx` | drill-in modal |
-| `gamma-web/src/components/bakeoff/TaskReviewList.tsx` | task accept/reject/edit UI |
-| `gamma-web/src/routes/BakeoffNew.tsx` | route: `/bakeoff/new` |
-| `gamma-web/src/routes/BakeoffViewer.tsx` | route: `/bakeoff/:id` |
+| `escalon-web/src/lib/bakeoff.ts` | API client + types |
+| `escalon-web/src/components/bakeoff/BakeoffWizard.tsx` | 4-step wizard |
+| `escalon-web/src/components/bakeoff/BakeoffMatrix.tsx` | N×M results grid |
+| `escalon-web/src/components/bakeoff/BakeoffCellDetail.tsx` | drill-in modal |
+| `escalon-web/src/components/bakeoff/TaskReviewList.tsx` | task accept/reject/edit UI |
+| `escalon-web/src/routes/BakeoffNew.tsx` | route: `/bakeoff/new` |
+| `escalon-web/src/routes/BakeoffViewer.tsx` | route: `/bakeoff/:id` |
 
 **Modified files**
 
 | Path | Reason |
 |------|--------|
-| `src/gamma/api/main.py` | mount bake-off router |
-| `src/gamma/loop/storage.py` | reuse `init_schema` pattern (no changes; bakeoff has own DB connection) |
-| `gamma-web/src/App.tsx` | register `/bakeoff/new` and `/bakeoff/:id` routes |
+| `src/escalon/api/main.py` | mount bake-off router |
+| `src/escalon/loop/storage.py` | reuse `init_schema` pattern (no changes; bakeoff has own DB connection) |
+| `escalon-web/src/App.tsx` | register `/bakeoff/new` and `/bakeoff/:id` routes |
 | `pyproject.toml` | add `GitPython>=3.1` if missing |
 
 ---
@@ -66,8 +66,8 @@
 ### Task 1: Bake-off data models
 
 **Files:**
-- Create: `src/gamma/bakeoff/__init__.py`
-- Create: `src/gamma/bakeoff/config.py`
+- Create: `src/escalon/bakeoff/__init__.py`
+- Create: `src/escalon/bakeoff/config.py`
 - Test: `tests/bakeoff/__init__.py`, `tests/bakeoff/test_config.py`
 
 - [ ] **Step 1: Write the failing tests**
@@ -75,8 +75,8 @@
 ```python
 # tests/bakeoff/test_config.py
 import pytest
-from gamma.bakeoff.config import BakeoffTask, BakeoffResult, Bakeoff
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import BakeoffTask, BakeoffResult, Bakeoff
+from escalon.api.models import Rubric, RubricCriterion
 
 
 def test_bakeoff_task_construction():
@@ -131,14 +131,14 @@ Expected: FAIL — module does not exist.
 - [ ] **Step 3: Implement models**
 
 ```python
-# src/gamma/bakeoff/config.py
+# src/escalon/bakeoff/config.py
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, Literal
 from pydantic import BaseModel, Field
 
-from gamma.api.models import Rubric
+from escalon.api.models import Rubric
 
 
 class BakeoffTask(BaseModel):
@@ -189,8 +189,8 @@ class BakeoffCreateRequest(BaseModel):
 ```
 
 ```python
-# src/gamma/bakeoff/__init__.py
-from gamma.bakeoff.config import (
+# src/escalon/bakeoff/__init__.py
+from escalon.bakeoff.config import (
     Bakeoff,
     BakeoffTask,
     BakeoffResult,
@@ -210,7 +210,7 @@ Expected: 4 passed.
 - [ ] **Step 5: Commit**
 
 ```
-git add src/gamma/bakeoff/__init__.py src/gamma/bakeoff/config.py tests/bakeoff/__init__.py tests/bakeoff/test_config.py
+git add src/escalon/bakeoff/__init__.py src/escalon/bakeoff/config.py tests/bakeoff/__init__.py tests/bakeoff/test_config.py
 git commit -m "feat(bakeoff): data models for tasks, results, bakeoff lifecycle"
 ```
 
@@ -219,7 +219,7 @@ git commit -m "feat(bakeoff): data models for tasks, results, bakeoff lifecycle"
 ### Task 2: Bake-off SQLite storage
 
 **Files:**
-- Create: `src/gamma/bakeoff/storage.py`
+- Create: `src/escalon/bakeoff/storage.py`
 - Test: `tests/bakeoff/test_storage.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -229,9 +229,9 @@ git commit -m "feat(bakeoff): data models for tasks, results, bakeoff lifecycle"
 import json
 import pytest
 from datetime import datetime, timezone
-from gamma.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
-from gamma.bakeoff.storage import BakeoffStorage
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
+from escalon.bakeoff.storage import BakeoffStorage
+from escalon.api.models import Rubric, RubricCriterion
 
 
 @pytest.fixture
@@ -321,7 +321,7 @@ Expected: FAIL — module missing.
 - [ ] **Step 3: Implement storage**
 
 ```python
-# src/gamma/bakeoff/storage.py
+# src/escalon/bakeoff/storage.py
 from __future__ import annotations
 
 import json
@@ -329,8 +329,8 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from gamma.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
-from gamma.api.models import Rubric
+from escalon.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
+from escalon.api.models import Rubric
 
 
 _SCHEMA_SQL = """
@@ -562,7 +562,7 @@ Expected: 6 passed.
 - [ ] **Step 5: Commit**
 
 ```
-git add src/gamma/bakeoff/storage.py tests/bakeoff/test_storage.py
+git add src/escalon/bakeoff/storage.py tests/bakeoff/test_storage.py
 git commit -m "feat(bakeoff): SQLite storage with bakeoffs/tasks/results tables"
 ```
 
@@ -571,7 +571,7 @@ git commit -m "feat(bakeoff): SQLite storage with bakeoffs/tasks/results tables"
 ### Task 3: Codebase explorer
 
 **Files:**
-- Create: `src/gamma/bakeoff/explorer.py`
+- Create: `src/escalon/bakeoff/explorer.py`
 - Test: `tests/bakeoff/test_explorer.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -581,7 +581,7 @@ git commit -m "feat(bakeoff): SQLite storage with bakeoffs/tasks/results tables"
 import pytest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
-from gamma.bakeoff.explorer import (
+from escalon.bakeoff.explorer import (
     heuristic_shortlist,
     pick_files_via_llm,
     explore_repo,
@@ -652,7 +652,7 @@ Expected: FAIL — module missing.
 - [ ] **Step 3: Implement explorer**
 
 ```python
-# src/gamma/bakeoff/explorer.py
+# src/escalon/bakeoff/explorer.py
 from __future__ import annotations
 
 import json
@@ -663,7 +663,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from gamma.eval.openrouter_client import OpenRouterClient
+from escalon.eval.openrouter_client import OpenRouterClient
 
 
 CODE_EXTENSIONS = {".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".cpp", ".c", ".rb", ".swift", ".kt"}
@@ -679,7 +679,7 @@ class ClonedRepo:
 
 
 def clone_repo(url: str, *, depth: int = 1, timeout_s: int = 30) -> ClonedRepo:
-    tmp = Path(tempfile.mkdtemp(prefix="gamma-bakeoff-"))
+    tmp = Path(tempfile.mkdtemp(prefix="escalon-bakeoff-"))
     try:
         subprocess.run(
             ["git", "clone", "--depth", str(depth), url, str(tmp)],
@@ -794,7 +794,7 @@ Expected: 4 passed.
 - [ ] **Step 5: Commit**
 
 ```
-git add src/gamma/bakeoff/explorer.py tests/bakeoff/test_explorer.py
+git add src/escalon/bakeoff/explorer.py tests/bakeoff/test_explorer.py
 git commit -m "feat(bakeoff): codebase explorer (clone + heuristic shortlist + LLM pick)"
 ```
 
@@ -803,7 +803,7 @@ git commit -m "feat(bakeoff): codebase explorer (clone + heuristic shortlist + L
 ### Task 4: Task proposer
 
 **Files:**
-- Create: `src/gamma/bakeoff/proposer.py`
+- Create: `src/escalon/bakeoff/proposer.py`
 - Test: `tests/bakeoff/test_proposer.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -813,7 +813,7 @@ git commit -m "feat(bakeoff): codebase explorer (clone + heuristic shortlist + L
 import pytest
 from pathlib import Path
 from unittest.mock import AsyncMock
-from gamma.bakeoff.proposer import propose_tasks
+from escalon.bakeoff.proposer import propose_tasks
 
 
 @pytest.mark.asyncio
@@ -880,7 +880,7 @@ Expected: FAIL.
 - [ ] **Step 3: Implement proposer**
 
 ```python
-# src/gamma/bakeoff/proposer.py
+# src/escalon/bakeoff/proposer.py
 from __future__ import annotations
 
 import json
@@ -888,10 +888,10 @@ import re
 import uuid
 from pathlib import Path
 
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.eval.openrouter_client import OpenRouterClient
-from gamma.eval.rubric import RUBRIC_PRESET_6DIM
-from gamma.bakeoff.config import BakeoffTask
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.eval.openrouter_client import OpenRouterClient
+from escalon.eval.rubric import RUBRIC_PRESET_6DIM
+from escalon.bakeoff.config import BakeoffTask
 
 
 def _build_proposer_prompt(file_blocks: list[tuple[str, str]], max_tasks: int) -> str:
@@ -988,7 +988,7 @@ Expected: 3 passed.
 - [ ] **Step 5: Commit**
 
 ```
-git add src/gamma/bakeoff/proposer.py tests/bakeoff/test_proposer.py
+git add src/escalon/bakeoff/proposer.py tests/bakeoff/test_proposer.py
 git commit -m "feat(bakeoff): LLM task proposer with 6-dim rubric per task"
 ```
 
@@ -997,7 +997,7 @@ git commit -m "feat(bakeoff): LLM task proposer with 6-dim rubric per task"
 ### Task 5: Bake-off runner
 
 **Files:**
-- Create: `src/gamma/bakeoff/runner.py`
+- Create: `src/escalon/bakeoff/runner.py`
 - Test: `tests/bakeoff/test_runner.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -1007,11 +1007,11 @@ git commit -m "feat(bakeoff): LLM task proposer with 6-dim rubric per task"
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
-from gamma.bakeoff.runner import run_bakeoff
-from gamma.bakeoff.config import BakeoffTask
-from gamma.bakeoff.storage import BakeoffStorage
-from gamma.eval.base import EvaluatorResult
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.runner import run_bakeoff
+from escalon.bakeoff.config import BakeoffTask
+from escalon.bakeoff.storage import BakeoffStorage
+from escalon.eval.base import EvaluatorResult
+from escalon.api.models import Rubric, RubricCriterion
 
 
 def _make_task(id):
@@ -1027,7 +1027,7 @@ def _make_task(id):
 @pytest.mark.asyncio
 async def test_runner_executes_all_cells(tmp_path):
     storage = BakeoffStorage(tmp_path / "b.db"); storage.init_schema()
-    from gamma.bakeoff.config import Bakeoff
+    from escalon.bakeoff.config import Bakeoff
     storage.insert_bakeoff(Bakeoff(id="b1", models=["m1", "m2"], evaluator="rubric"))
     tasks = [_make_task("t1"), _make_task("t2")]
     storage.insert_tasks("b1", tasks)
@@ -1062,7 +1062,7 @@ async def test_runner_executes_all_cells(tmp_path):
 @pytest.mark.asyncio
 async def test_runner_tolerates_executor_failure(tmp_path):
     storage = BakeoffStorage(tmp_path / "b.db"); storage.init_schema()
-    from gamma.bakeoff.config import Bakeoff
+    from escalon.bakeoff.config import Bakeoff
     storage.insert_bakeoff(Bakeoff(id="b1", models=["m1"], evaluator="rubric"))
     tasks = [_make_task("t1"), _make_task("t2"), _make_task("t3")]
     storage.insert_tasks("b1", tasks)
@@ -1104,7 +1104,7 @@ Expected: FAIL.
 - [ ] **Step 3: Implement runner**
 
 ```python
-# src/gamma/bakeoff/runner.py
+# src/escalon/bakeoff/runner.py
 from __future__ import annotations
 
 import asyncio
@@ -1112,9 +1112,9 @@ import time
 from datetime import datetime
 from typing import Any, Awaitable, Callable, Protocol
 
-from gamma.bakeoff.config import BakeoffTask, BakeoffResult
-from gamma.bakeoff.storage import BakeoffStorage
-from gamma.eval.base import Evaluator
+from escalon.bakeoff.config import BakeoffTask, BakeoffResult
+from escalon.bakeoff.storage import BakeoffStorage
+from escalon.eval.base import Evaluator
 
 
 class Executor(Protocol):
@@ -1205,7 +1205,7 @@ Expected: 2 passed.
 - [ ] **Step 5: Commit**
 
 ```
-git add src/gamma/bakeoff/runner.py tests/bakeoff/test_runner.py
+git add src/escalon/bakeoff/runner.py tests/bakeoff/test_runner.py
 git commit -m "feat(bakeoff): async N×M runner with progress + failure tolerance"
 ```
 
@@ -1214,7 +1214,7 @@ git commit -m "feat(bakeoff): async N×M runner with progress + failure toleranc
 ### Task 6: OpenRouter executor wrapper
 
 **Files:**
-- Modify: `src/gamma/bakeoff/runner.py` (add `OpenRouterExecutor`)
+- Modify: `src/escalon/bakeoff/runner.py` (add `OpenRouterExecutor`)
 - Test: `tests/bakeoff/test_executor.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -1223,8 +1223,8 @@ git commit -m "feat(bakeoff): async N×M runner with progress + failure toleranc
 # tests/bakeoff/test_executor.py
 import pytest
 from unittest.mock import AsyncMock
-from gamma.bakeoff.runner import OpenRouterExecutor
-from gamma.eval.openrouter_client import ChatResult
+from escalon.bakeoff.runner import OpenRouterExecutor
+from escalon.eval.openrouter_client import ChatResult
 
 
 @pytest.mark.asyncio
@@ -1241,11 +1241,11 @@ async def test_executor_returns_chat_content():
 
 - [ ] **Step 2-5: Run, implement, run, commit**
 
-Append to `src/gamma/bakeoff/runner.py`:
+Append to `src/escalon/bakeoff/runner.py`:
 
 ```python
-# src/gamma/bakeoff/runner.py — addition
-from gamma.eval.openrouter_client import OpenRouterClient
+# src/escalon/bakeoff/runner.py — addition
+from escalon.eval.openrouter_client import OpenRouterClient
 
 
 class OpenRouterExecutor:
@@ -1269,7 +1269,7 @@ class OpenRouterExecutor:
 
 ```
 pytest tests/bakeoff/test_executor.py -v   # 1 passed
-git add src/gamma/bakeoff/runner.py tests/bakeoff/test_executor.py
+git add src/escalon/bakeoff/runner.py tests/bakeoff/test_executor.py
 git commit -m "feat(bakeoff): OpenRouter executor wrapper"
 ```
 
@@ -1278,8 +1278,8 @@ git commit -m "feat(bakeoff): OpenRouter executor wrapper"
 ### Task 7: Bake-off API — create + propose
 
 **Files:**
-- Create: `src/gamma/bakeoff/api.py`
-- Modify: `src/gamma/api/main.py` (mount router)
+- Create: `src/escalon/bakeoff/api.py`
+- Modify: `src/escalon/api/main.py` (mount router)
 - Test: `tests/bakeoff/test_api_create.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -1290,9 +1290,9 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch
 
-from gamma.api.main import app
-from gamma.bakeoff.config import BakeoffTask
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.api.main import app
+from escalon.bakeoff.config import BakeoffTask
+from escalon.api.models import Rubric, RubricCriterion
 
 
 @pytest.fixture
@@ -1310,8 +1310,8 @@ def test_create_bakeoff_starts_proposing(client):
         ),
     ]
 
-    with patch("gamma.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
-         patch("gamma.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
+    with patch("escalon.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
+         patch("escalon.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
         resp = client.post("/api/bakeoffs", json={
             "repo_url": "https://github.com/foo/bar",
             "models": ["openai/gpt-4o-mini"],
@@ -1335,8 +1335,8 @@ def test_get_bakeoff_returns_tasks(client):
             source_files=[],
         ),
     ]
-    with patch("gamma.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
-         patch("gamma.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
+    with patch("escalon.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
+         patch("escalon.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
         create_resp = client.post("/api/bakeoffs", json={
             "repo_url": "https://github.com/foo/bar",
             "models": ["openai/gpt-4o-mini"],
@@ -1361,7 +1361,7 @@ Expected: FAIL — router not mounted.
 - [ ] **Step 3: Implement router**
 
 ```python
-# src/gamma/bakeoff/api.py
+# src/escalon/bakeoff/api.py
 from __future__ import annotations
 
 import uuid
@@ -1370,13 +1370,13 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
-from gamma.bakeoff.config import (
+from escalon.bakeoff.config import (
     Bakeoff, BakeoffTask, BakeoffCreateRequest,
 )
-from gamma.bakeoff.explorer import explore_repo
-from gamma.bakeoff.proposer import propose_tasks
-from gamma.bakeoff.storage import BakeoffStorage
-from gamma.eval.openrouter_client import OpenRouterClient
+from escalon.bakeoff.explorer import explore_repo
+from escalon.bakeoff.proposer import propose_tasks
+from escalon.bakeoff.storage import BakeoffStorage
+from escalon.eval.openrouter_client import OpenRouterClient
 
 
 router = APIRouter(prefix="/api/bakeoffs", tags=["bakeoffs"])
@@ -1457,7 +1457,7 @@ async def list_bakeoffs(limit: int = 50, offset: int = 0):
     return {"bakeoffs": [b.model_dump() for b in items]}
 ```
 
-Modify `src/gamma/api/main.py`: import + mount the router (mirror Plan A's openrouter mount pattern).
+Modify `src/escalon/api/main.py`: import + mount the router (mirror Plan A's openrouter mount pattern).
 
 - [ ] **Step 4: Run tests to verify pass**
 
@@ -1469,7 +1469,7 @@ Expected: 2 passed.
 - [ ] **Step 5: Commit**
 
 ```
-git add src/gamma/bakeoff/api.py src/gamma/api/main.py tests/bakeoff/test_api_create.py
+git add src/escalon/bakeoff/api.py src/escalon/api/main.py tests/bakeoff/test_api_create.py
 git commit -m "feat(bakeoff): POST/GET /api/bakeoffs with background propose"
 ```
 
@@ -1478,7 +1478,7 @@ git commit -m "feat(bakeoff): POST/GET /api/bakeoffs with background propose"
 ### Task 8: Bake-off API — task review + run + matrix
 
 **Files:**
-- Modify: `src/gamma/bakeoff/api.py`
+- Modify: `src/escalon/bakeoff/api.py`
 - Test: `tests/bakeoff/test_api_lifecycle.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -1489,7 +1489,7 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch
 
-from gamma.api.main import app
+from escalon.api.main import app
 
 
 @pytest.fixture
@@ -1499,9 +1499,9 @@ def client():
 
 def test_patch_tasks_updates_acceptance(client):
     # Setup bakeoff w/ stub task pre-populated
-    from gamma.bakeoff.api import get_storage
-    from gamma.bakeoff.config import Bakeoff, BakeoffTask
-    from gamma.api.models import Rubric, RubricCriterion
+    from escalon.bakeoff.api import get_storage
+    from escalon.bakeoff.config import Bakeoff, BakeoffTask
+    from escalon.api.models import Rubric, RubricCriterion
 
     storage = get_storage()
     storage.insert_bakeoff(Bakeoff(id="bx1", models=["m"], evaluator="rubric", status="ready"))
@@ -1524,9 +1524,9 @@ def test_patch_tasks_updates_acceptance(client):
 
 
 def test_run_endpoint_kicks_off_runner(client):
-    from gamma.bakeoff.api import get_storage
-    from gamma.bakeoff.config import Bakeoff, BakeoffTask
-    from gamma.api.models import Rubric, RubricCriterion
+    from escalon.bakeoff.api import get_storage
+    from escalon.bakeoff.config import Bakeoff, BakeoffTask
+    from escalon.api.models import Rubric, RubricCriterion
 
     storage = get_storage()
     storage.insert_bakeoff(Bakeoff(id="bx2", models=["m1"], evaluator="rubric", status="ready"))
@@ -1537,16 +1537,16 @@ def test_run_endpoint_kicks_off_runner(client):
         source_files=[],
     )])
 
-    with patch("gamma.bakeoff.api.run_bakeoff", AsyncMock()) as mock_run:
+    with patch("escalon.bakeoff.api.run_bakeoff", AsyncMock()) as mock_run:
         resp = client.post("/api/bakeoffs/bx2/run")
 
     assert resp.status_code == 202
 
 
 def test_get_matrix_returns_results(client):
-    from gamma.bakeoff.api import get_storage
-    from gamma.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
-    from gamma.api.models import Rubric, RubricCriterion
+    from escalon.bakeoff.api import get_storage
+    from escalon.bakeoff.config import Bakeoff, BakeoffTask, BakeoffResult
+    from escalon.api.models import Rubric, RubricCriterion
 
     storage = get_storage()
     storage.insert_bakeoff(Bakeoff(id="bx3", models=["m1"], evaluator="rubric", status="complete"))
@@ -1576,14 +1576,14 @@ pytest tests/bakeoff/test_api_lifecycle.py -v
 ```
 Expected: FAIL — endpoints missing.
 
-- [ ] **Step 3: Add endpoints to `src/gamma/bakeoff/api.py`**
+- [ ] **Step 3: Add endpoints to `src/escalon/bakeoff/api.py`**
 
 ```python
-# src/gamma/bakeoff/api.py — additions
+# src/escalon/bakeoff/api.py — additions
 
 from pydantic import BaseModel
-from gamma.bakeoff.runner import run_bakeoff, OpenRouterExecutor
-from gamma.eval.factory import build_evaluator
+from escalon.bakeoff.runner import run_bakeoff, OpenRouterExecutor
+from escalon.eval.factory import build_evaluator
 
 
 class TaskUpdate(BaseModel):
@@ -1676,7 +1676,7 @@ Expected: 3 passed.
 - [ ] **Step 5: Commit**
 
 ```
-git add src/gamma/bakeoff/api.py tests/bakeoff/test_api_lifecycle.py
+git add src/escalon/bakeoff/api.py tests/bakeoff/test_api_lifecycle.py
 git commit -m "feat(bakeoff): PATCH tasks + POST run + GET matrix + GET cell + halt"
 ```
 
@@ -1685,12 +1685,12 @@ git commit -m "feat(bakeoff): PATCH tasks + POST run + GET matrix + GET cell + h
 ### Task 9: Frontend bake-off API client
 
 **Files:**
-- Create: `gamma-web/src/lib/bakeoff.ts`
+- Create: `escalon-web/src/lib/bakeoff.ts`
 
 - [ ] **Step 1: Implement client**
 
 ```typescript
-// gamma-web/src/lib/bakeoff.ts
+// escalon-web/src/lib/bakeoff.ts
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export type BakeoffStatus =
@@ -1822,14 +1822,14 @@ export function useCell(bakeoffId: string, taskId: string | null, model: string 
 - [ ] **Step 2: Type-check**
 
 ```
-cd gamma-web && npx tsc --noEmit 2>&1 | grep -E "bakeoff\.ts|error TS" | head -20
+cd escalon-web && npx tsc --noEmit 2>&1 | grep -E "bakeoff\.ts|error TS" | head -20
 ```
 Expected: zero errors.
 
 - [ ] **Step 3: Commit**
 
 ```
-git add gamma-web/src/lib/bakeoff.ts
+git add escalon-web/src/lib/bakeoff.ts
 git commit -m "feat(web): bake-off API client + React Query hooks"
 ```
 
@@ -1838,13 +1838,13 @@ git commit -m "feat(web): bake-off API client + React Query hooks"
 ### Task 10: BakeoffWizard component (4 steps)
 
 **Files:**
-- Create: `gamma-web/src/components/bakeoff/BakeoffWizard.tsx`
-- Create: `gamma-web/src/components/bakeoff/TaskReviewList.tsx`
+- Create: `escalon-web/src/components/bakeoff/BakeoffWizard.tsx`
+- Create: `escalon-web/src/components/bakeoff/TaskReviewList.tsx`
 
 - [ ] **Step 1: Implement wizard**
 
 ```tsx
-// gamma-web/src/components/bakeoff/BakeoffWizard.tsx
+// escalon-web/src/components/bakeoff/BakeoffWizard.tsx
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createBakeoff, useBakeoff, usePatchTasks, useRunBakeoff } from "../../lib/bakeoff";
@@ -1950,7 +1950,7 @@ export function BakeoffWizard() {
 ```
 
 ```tsx
-// gamma-web/src/components/bakeoff/TaskReviewList.tsx
+// escalon-web/src/components/bakeoff/TaskReviewList.tsx
 import React from "react";
 import type { BakeoffTask } from "../../lib/bakeoff";
 
@@ -1992,8 +1992,8 @@ export function TaskReviewList({
 - [ ] **Step 2: Type-check + commit**
 
 ```
-cd gamma-web && npx tsc --noEmit 2>&1 | grep -E "Bakeoff|TaskReview|error TS" | head -20
-git add gamma-web/src/components/bakeoff/BakeoffWizard.tsx gamma-web/src/components/bakeoff/TaskReviewList.tsx
+cd escalon-web && npx tsc --noEmit 2>&1 | grep -E "Bakeoff|TaskReview|error TS" | head -20
+git add escalon-web/src/components/bakeoff/BakeoffWizard.tsx escalon-web/src/components/bakeoff/TaskReviewList.tsx
 git commit -m "feat(web): bake-off wizard 4-step + task review list"
 ```
 
@@ -2002,13 +2002,13 @@ git commit -m "feat(web): bake-off wizard 4-step + task review list"
 ### Task 11: BakeoffMatrix + BakeoffCellDetail
 
 **Files:**
-- Create: `gamma-web/src/components/bakeoff/BakeoffMatrix.tsx`
-- Create: `gamma-web/src/components/bakeoff/BakeoffCellDetail.tsx`
+- Create: `escalon-web/src/components/bakeoff/BakeoffMatrix.tsx`
+- Create: `escalon-web/src/components/bakeoff/BakeoffCellDetail.tsx`
 
 - [ ] **Step 1: Implement matrix view**
 
 ```tsx
-// gamma-web/src/components/bakeoff/BakeoffMatrix.tsx
+// escalon-web/src/components/bakeoff/BakeoffMatrix.tsx
 import React, { useMemo, useState } from "react";
 import type { Bakeoff, BakeoffResult } from "../../lib/bakeoff";
 import { useBakeoff, useBakeoffMatrix } from "../../lib/bakeoff";
@@ -2111,7 +2111,7 @@ export function BakeoffMatrix({ bakeoffId }: { bakeoffId: string }) {
 ```
 
 ```tsx
-// gamma-web/src/components/bakeoff/BakeoffCellDetail.tsx
+// escalon-web/src/components/bakeoff/BakeoffCellDetail.tsx
 import React from "react";
 import { useCell, useBakeoff } from "../../lib/bakeoff";
 import { CouncilHistogram } from "../CouncilHistogram";
@@ -2168,8 +2168,8 @@ export function BakeoffCellDetail({
 - [ ] **Step 2: Type-check + commit**
 
 ```
-cd gamma-web && npx tsc --noEmit 2>&1 | grep -E "Matrix|CellDetail|error TS" | head -20
-git add gamma-web/src/components/bakeoff/BakeoffMatrix.tsx gamma-web/src/components/bakeoff/BakeoffCellDetail.tsx
+cd escalon-web && npx tsc --noEmit 2>&1 | grep -E "Matrix|CellDetail|error TS" | head -20
+git add escalon-web/src/components/bakeoff/BakeoffMatrix.tsx escalon-web/src/components/bakeoff/BakeoffCellDetail.tsx
 git commit -m "feat(web): bake-off matrix view + cell detail modal w/ council histogram"
 ```
 
@@ -2178,14 +2178,14 @@ git commit -m "feat(web): bake-off matrix view + cell detail modal w/ council hi
 ### Task 12: Routes + App.tsx wiring
 
 **Files:**
-- Create: `gamma-web/src/routes/BakeoffNew.tsx`
-- Create: `gamma-web/src/routes/BakeoffViewer.tsx`
-- Modify: `gamma-web/src/App.tsx`
+- Create: `escalon-web/src/routes/BakeoffNew.tsx`
+- Create: `escalon-web/src/routes/BakeoffViewer.tsx`
+- Modify: `escalon-web/src/App.tsx`
 
 - [ ] **Step 1: Implement routes**
 
 ```tsx
-// gamma-web/src/routes/BakeoffNew.tsx
+// escalon-web/src/routes/BakeoffNew.tsx
 import React from "react";
 import { BakeoffWizard } from "../components/bakeoff/BakeoffWizard";
 
@@ -2195,7 +2195,7 @@ export function BakeoffNew() {
 ```
 
 ```tsx
-// gamma-web/src/routes/BakeoffViewer.tsx
+// escalon-web/src/routes/BakeoffViewer.tsx
 import React from "react";
 import { useParams } from "react-router-dom";
 import { useBakeoff } from "../lib/bakeoff";
@@ -2240,8 +2240,8 @@ Also add a nav link to the wizard from the home/sidebar (whatever pattern exists
 - [ ] **Step 3: Type-check + commit**
 
 ```
-cd gamma-web && npx tsc --noEmit 2>&1 | grep -E "Bakeoff|App\.tsx|error TS" | head -20
-git add gamma-web/src/routes/BakeoffNew.tsx gamma-web/src/routes/BakeoffViewer.tsx gamma-web/src/App.tsx
+cd escalon-web && npx tsc --noEmit 2>&1 | grep -E "Bakeoff|App\.tsx|error TS" | head -20
+git add escalon-web/src/routes/BakeoffNew.tsx escalon-web/src/routes/BakeoffViewer.tsx escalon-web/src/App.tsx
 git commit -m "feat(web): bake-off routes /bakeoff/new and /bakeoff/:id"
 ```
 
@@ -2259,7 +2259,7 @@ Expected: PASS — all bakeoff tests + Plan A tests still pass.
 - [ ] **Step 2: Frontend type-check**
 
 ```
-cd gamma-web && npx tsc --noEmit
+cd escalon-web && npx tsc --noEmit
 ```
 Expected: zero errors.
 
@@ -2270,7 +2270,7 @@ set -a && source .env && set +a
 source .venv/bin/activate
 PYTHONPATH=src python -c "
 import asyncio, time
-from gamma.bakeoff.config import BakeoffCreateRequest
+from escalon.bakeoff.config import BakeoffCreateRequest
 
 # 5 models × ~6 tasks via curl/httpx against the running server
 "
@@ -2279,7 +2279,7 @@ from gamma.bakeoff.config import BakeoffCreateRequest
 Or via curl after starting the API server:
 
 ```bash
-uvicorn gamma.api.main:app --port 8000 &
+uvicorn escalon.api.main:app --port 8000 &
 SERVER_PID=$!
 sleep 3
 

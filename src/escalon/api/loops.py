@@ -78,7 +78,7 @@ class WizardLoopConfig(BaseModel):
 
 
 def _conn() -> sqlite3.Connection:
-    path = os.environ.get("GAMMA_DB_PATH", "gamma.db")
+    path = os.environ.get("ESCALON_DB_PATH", "escalon.db")
     conn = sqlite3.connect(path, isolation_level=None)
     conn.row_factory = sqlite3.Row
     init_schema(conn)
@@ -203,7 +203,7 @@ async def create_loop(body: dict[str, Any] = Body(...)) -> CreateLoopResponse:
                 import logging
                 from pathlib import Path
                 from ..bakeoff.storage import BakeoffStorage
-                bstor = BakeoffStorage(Path(os.environ.get("GAMMA_BAKEOFF_DB_PATH", "data/bakeoff.db")))
+                bstor = BakeoffStorage(Path(os.environ.get("ESCALON_BAKEOFF_DB_PATH", "data/bakeoff.db")))
                 bakeoff = bstor.get_bakeoff(body["bakeoff_id"])
                 if bakeoff is not None:
                     accepted_tasks = [t for t in bakeoff.tasks if t.accepted]
@@ -628,7 +628,7 @@ async def start_loop(loop_id: str) -> dict:
     finally:
         conn.close()
 
-    db_path = os.environ.get("GAMMA_DB_PATH", "gamma.db")
+    db_path = os.environ.get("ESCALON_DB_PATH", "escalon.db")
     started = start_in_background(loop_id, db_path)
     return {"started": started, "already_running": not started and is_running(loop_id)}
 

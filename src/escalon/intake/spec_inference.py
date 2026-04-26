@@ -58,7 +58,7 @@ Constraints:
 - 3-6 criteria, weights MUST sum to exactly 1.0 (we will normalize but get close).
 - If the user provided value-criteria text or good/bad examples, criteria MUST reflect them.
 - Use snake_case for criterion names.
-- Calibration intermediates: 3-5 items at varying quality (not just gamma^5 or gamma^1 extremes).
+- Calibration intermediates: 3-5 items at varying quality (not just escalon^5 or escalon^1 extremes).
 - Do NOT bake the user's good_examples into block_prompt — those are passed separately at runtime.
 - block_prompt should be a system prompt: "You are a [...] who [...]. Constraints: [...]. Output format: [...]."
 - Strict JSON only. No code fences, no extra text."""

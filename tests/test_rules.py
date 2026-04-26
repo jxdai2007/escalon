@@ -1,8 +1,8 @@
-"""Tests for gamma.introspect.rules.validate_pick + infer_task_properties."""
+"""Tests for escalon.introspect.rules.validate_pick + infer_task_properties."""
 
 from __future__ import annotations
 
-from gamma.introspect.rules import FORBIDDEN, infer_task_properties, validate_pick
+from escalon.introspect.rules import FORBIDDEN, infer_task_properties, validate_pick
 
 
 def test_validate_pick_allows_prompt_rewrite_everywhere() -> None:

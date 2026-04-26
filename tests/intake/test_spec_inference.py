@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.intake.spec_inference import (
+from escalon.intake.spec_inference import (
     InferredOnboardingPayload,
     infer_spec_and_rubric,
     _build_inference_messages,

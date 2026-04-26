@@ -1,7 +1,7 @@
 import pytest
-from gamma.eval.base import Evaluator, EvaluatorResult, StackedEvaluator
-from gamma.eval.factory import build_evaluator
-from gamma.eval.rubric import RubricEvaluator
+from escalon.eval.base import Evaluator, EvaluatorResult, StackedEvaluator
+from escalon.eval.factory import build_evaluator
+from escalon.eval.rubric import RubricEvaluator
 
 
 def test_build_rubric_evaluator():

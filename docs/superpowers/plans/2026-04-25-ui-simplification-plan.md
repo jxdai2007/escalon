@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Collapse the 13-route `gamma-web` app to 6 routes that mirror the bake-off → optimization-loop two-stage backend, replace two parallel wizards with one 4-step wizard, and fold `/sim`, `/strategies`, `/rubrics`, `/about`, `/start` into in-context surfaces — with no breakage at any commit.
+**Goal:** Collapse the 13-route `escalon-web` app to 6 routes that mirror the bake-off → optimization-loop two-stage backend, replace two parallel wizards with one 4-step wizard, and fold `/sim`, `/strategies`, `/rubrics`, `/about`, `/start` into in-context surfaces — with no breakage at any commit.
 
-**Architecture:** Frontend-only refactor of `gamma-web` (React 18 + Vite + RR6 + TanStack Query + Zustand). One small backend addition: `POST /api/loops` accepts a `bakeoff_id` field that copies the rubric + tasks from the referenced bake-off. The frontend wraps the two-stage backend behind a single `Run` client type and a 3-phase machine (`bakeoff_running → bakeoff_done → loop_running → loop_done`). `/runs/:id` is keyed by `bakeoff_id`; `loop_id` is fetched lazily via `GET /api/loops?bakeoff_id=...` once phase 2 starts.
+**Architecture:** Frontend-only refactor of `escalon-web` (React 18 + Vite + RR6 + TanStack Query + Zustand). One small backend addition: `POST /api/loops` accepts a `bakeoff_id` field that copies the rubric + tasks from the referenced bake-off. The frontend wraps the two-stage backend behind a single `Run` client type and a 3-phase machine (`bakeoff_running → bakeoff_done → loop_running → loop_done`). `/runs/:id` is keyed by `bakeoff_id`; `loop_id` is fetched lazily via `GET /api/loops?bakeoff_id=...` once phase 2 starts.
 
 **Tech Stack:** TypeScript, React 18, Vite 5, react-router-dom v6, @tanstack/react-query v5, Zustand, Vitest, Python 3.12, FastAPI, Pydantic v2.
 
@@ -18,43 +18,43 @@
 
 | File | Responsibility |
 |---|---|
-| `gamma-web/src/lib/runs-phase.ts` | Pure function: derive viewer phase from `bakeoff` + `loop` status |
-| `gamma-web/src/lib/runs-phase.spec.ts` | Vitest tests for phase machine |
-| `gamma-web/src/lib/run-entity.ts` | `Run` type + `useRun(bakeoffId)` hook |
-| `gamma-web/src/components/wizard/StepInput.tsx` | Step 1 — 3 tabs (codebase / task_list / intent) |
-| `gamma-web/src/components/wizard/StepRubric.tsx` | Step 2 — rubric editor wrapper |
-| `gamma-web/src/components/wizard/StepCalibrate.tsx` | Step 3 — calibration table wrapper |
-| `gamma-web/src/components/wizard/StepConfirm.tsx` | Step 4 — model picker + cost estimate + create |
-| `gamma-web/src/components/wizard/StepInput.spec.ts` | Tab switching, source query param tests |
-| `gamma-web/src/components/wizard/StepConfirm.spec.ts` | Cost estimate + create-and-navigate tests |
-| `gamma-web/src/components/viewer/Matrix.tsx` | (moved from `bakeoff/BakeoffMatrix.tsx`) |
-| `gamma-web/src/components/viewer/CellDetail.tsx` | (moved from `bakeoff/BakeoffCellDetail.tsx`) |
-| `gamma-web/src/components/viewer/LiveCanvas.tsx` | Phase 2 bento + agent strip + ghost previews (extracted from `RunSim.tsx`) |
-| `gamma-web/src/routes/Home.tsx` | New home page at `/` (was `About.tsx`) |
-| `gamma-web/src/routes/RunsList.tsx` | Live monitor at `/runs` (was `LoopList.tsx`) |
-| `gamma-web/src/routes/RunsHistory.tsx` | Past runs at `/runs/past` (was `Runs.tsx`) |
-| `gamma-web/src/routes/RunsNew.tsx` | Unified 4-step wizard at `/runs/new` |
-| `gamma-web/src/routes/RunViewer.tsx` | Auto-advance viewer at `/runs/:id` |
-| `gamma-web/src/routes/redirects.spec.ts` | Tests for the cut-route redirect table |
+| `escalon-web/src/lib/runs-phase.ts` | Pure function: derive viewer phase from `bakeoff` + `loop` status |
+| `escalon-web/src/lib/runs-phase.spec.ts` | Vitest tests for phase machine |
+| `escalon-web/src/lib/run-entity.ts` | `Run` type + `useRun(bakeoffId)` hook |
+| `escalon-web/src/components/wizard/StepInput.tsx` | Step 1 — 3 tabs (codebase / task_list / intent) |
+| `escalon-web/src/components/wizard/StepRubric.tsx` | Step 2 — rubric editor wrapper |
+| `escalon-web/src/components/wizard/StepCalibrate.tsx` | Step 3 — calibration table wrapper |
+| `escalon-web/src/components/wizard/StepConfirm.tsx` | Step 4 — model picker + cost estimate + create |
+| `escalon-web/src/components/wizard/StepInput.spec.ts` | Tab switching, source query param tests |
+| `escalon-web/src/components/wizard/StepConfirm.spec.ts` | Cost estimate + create-and-navigate tests |
+| `escalon-web/src/components/viewer/Matrix.tsx` | (moved from `bakeoff/BakeoffMatrix.tsx`) |
+| `escalon-web/src/components/viewer/CellDetail.tsx` | (moved from `bakeoff/BakeoffCellDetail.tsx`) |
+| `escalon-web/src/components/viewer/LiveCanvas.tsx` | Phase 2 bento + agent strip + ghost previews (extracted from `RunSim.tsx`) |
+| `escalon-web/src/routes/Home.tsx` | New home page at `/` (was `About.tsx`) |
+| `escalon-web/src/routes/RunsList.tsx` | Live monitor at `/runs` (was `LoopList.tsx`) |
+| `escalon-web/src/routes/RunsHistory.tsx` | Past runs at `/runs/past` (was `Runs.tsx`) |
+| `escalon-web/src/routes/RunsNew.tsx` | Unified 4-step wizard at `/runs/new` |
+| `escalon-web/src/routes/RunViewer.tsx` | Auto-advance viewer at `/runs/:id` |
+| `escalon-web/src/routes/redirects.spec.ts` | Tests for the cut-route redirect table |
 
 **Modified files:**
 
 | File | Change |
 |---|---|
-| `gamma-web/src/lib/types.ts` | Extend `LoopConfig` with optional `bakeoff_id`. Add `Phase` type. |
-| `gamma-web/src/lib/api.ts` | Add `getBakeoff`, `getBakeoffMatrix`, `getBakeoffCell`, `runBakeoff`, `haltBakeoff`, `createBakeoff`, `expandTasks`, `listLoopsByBakeoff`, `estimateBakeoffCost`. |
-| `gamma-web/src/lib/bakeoff.ts` | Reuse existing helpers; remove duplicates after consolidation. |
-| `gamma-web/src/components/wizard/wizard-state.ts` | Merge `wizard-state-compare.ts` into here as a unified reducer. |
-| `gamma-web/src/components/Sidebar.tsx` | Trim to 4 nav items + 1 CTA. |
-| `gamma-web/src/components/CommandPalette.tsx` | Prune entries pointing to cut routes. |
-| `gamma-web/src/App.tsx` | Replace route map with new 6 routes + redirect table. |
-| `gamma-web/src/design-system/cognition.css` | Remove dead rules for cut routes. |
-| `src/gamma/api/loops.py` | `POST /api/loops` accepts `bakeoff_id` field; `GET /api/loops` accepts `bakeoff_id` filter. |
+| `escalon-web/src/lib/types.ts` | Extend `LoopConfig` with optional `bakeoff_id`. Add `Phase` type. |
+| `escalon-web/src/lib/api.ts` | Add `getBakeoff`, `getBakeoffMatrix`, `getBakeoffCell`, `runBakeoff`, `haltBakeoff`, `createBakeoff`, `expandTasks`, `listLoopsByBakeoff`, `estimateBakeoffCost`. |
+| `escalon-web/src/lib/bakeoff.ts` | Reuse existing helpers; remove duplicates after consolidation. |
+| `escalon-web/src/components/wizard/wizard-state.ts` | Merge `wizard-state-compare.ts` into here as a unified reducer. |
+| `escalon-web/src/components/Sidebar.tsx` | Trim to 4 nav items + 1 CTA. |
+| `escalon-web/src/components/CommandPalette.tsx` | Prune entries pointing to cut routes. |
+| `escalon-web/src/App.tsx` | Replace route map with new 6 routes + redirect table. |
+| `escalon-web/src/design-system/cognition.css` | Remove dead rules for cut routes. |
+| `src/escalon/api/loops.py` | `POST /api/loops` accepts `bakeoff_id` field; `GET /api/loops` accepts `bakeoff_id` filter. |
 | `CLAUDE.md`, `README.md`, `docs/ui-polish-plan.md` | Update route references. |
 
 **Deleted files (Stage 9 only):**
 
-`gamma-web/src/routes/RunSim.tsx`, `Strategies.tsx`, `Rubrics.tsx`, `BakeoffNew.tsx`, `BakeoffViewer.tsx`, `Start.tsx`, `LoopList.tsx`, `LoopViewer.tsx`, `NewLoop.tsx`, `Runs.tsx`, `About.tsx`. `gamma-web/src/components/wizard/Step0Picker.tsx`, `Step1Agent.tsx`, `Step1Describe.tsx`, `Step1TaskList.tsx`, `Step1IntentCompare.tsx`, `Step2Examples.tsx`, `Step2IntentTasks.tsx`, `Step3Calibrate.tsx`, `Step4Confirm.tsx`, `StepCompareModelsConfirm.tsx`, `wizard-state-compare.ts`. `gamma-web/src/components/bakeoff/BakeoffWizard.tsx` and the entire `gamma-web/src/components/bakeoff/` directory once the three moved files are out.
+`escalon-web/src/routes/RunSim.tsx`, `Strategies.tsx`, `Rubrics.tsx`, `BakeoffNew.tsx`, `BakeoffViewer.tsx`, `Start.tsx`, `LoopList.tsx`, `LoopViewer.tsx`, `NewLoop.tsx`, `Runs.tsx`, `About.tsx`. `escalon-web/src/components/wizard/Step0Picker.tsx`, `Step1Agent.tsx`, `Step1Describe.tsx`, `Step1TaskList.tsx`, `Step1IntentCompare.tsx`, `Step2Examples.tsx`, `Step2IntentTasks.tsx`, `Step3Calibrate.tsx`, `Step4Confirm.tsx`, `StepCompareModelsConfirm.tsx`, `wizard-state-compare.ts`. `escalon-web/src/components/bakeoff/BakeoffWizard.tsx` and the entire `escalon-web/src/components/bakeoff/` directory once the three moved files are out.
 
 ---
 
@@ -65,14 +65,14 @@
 The spec flags 5 backend assumptions in §11. Verify before frontend work; small additions land here so frontend tasks can rely on them.
 
 **Files:**
-- Modify: `src/gamma/api/loops.py` (around line 130-173)
+- Modify: `src/escalon/api/loops.py` (around line 130-173)
 - Test: `tests/api/test_loops_bakeoff_link.py` (create)
 
 - [ ] **Step 1: Read `_resolve_loop_inputs` and `create_loop` to confirm current shape**
 
 Run:
 ```bash
-sed -n '60,175p' /Users/jollenshoulddai/Desktop/gamma/src/gamma/api/loops.py
+sed -n '60,175p' /Users/jollenshoulddai/Desktop/escalon/src/escalon/api/loops.py
 ```
 Expected: function takes a `dict`, builds `agent_id, mode, agent_spec_json, eval_batch_json, rubric_json, models_json, calibration_set_json` etc. and inserts via `insert_loop`. **No `bakeoff_id` field today.**
 
@@ -89,7 +89,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.main import app
+from escalon.api.main import app
 
 
 @pytest.fixture
@@ -119,13 +119,13 @@ def test_create_loop_accepts_bakeoff_id(client: TestClient) -> None:
 
 Run:
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest tests/api/test_loops_bakeoff_link.py -v
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest tests/api/test_loops_bakeoff_link.py -v
 ```
 Expected: FAIL — either `bakeoff_id` rejected or filter not applied.
 
 - [ ] **Step 4: Add `bakeoff_id` to the loop creation flow**
 
-Modify `src/gamma/api/loops.py`:
+Modify `src/escalon/api/loops.py`:
 
 (a) In `_resolve_loop_inputs` (around line 70-161), accept `bakeoff_id` from the body and pass it through to `insert_loop` kwargs. Add to the return dict:
 ```python
@@ -135,13 +135,13 @@ Modify `src/gamma/api/loops.py`:
     }
 ```
 
-(b) Update `insert_loop` (in `src/gamma/data/loops.py` or wherever it lives — locate via `grep -rn 'def insert_loop' src/`) to accept and persist `bakeoff_id`. Add the column if the schema doesn't have it (alembic-style migration or `ALTER TABLE loops ADD COLUMN bakeoff_id TEXT` in the schema bootstrap).
+(b) Update `insert_loop` (in `src/escalon/data/loops.py` or wherever it lives — locate via `grep -rn 'def insert_loop' src/`) to accept and persist `bakeoff_id`. Add the column if the schema doesn't have it (alembic-style migration or `ALTER TABLE loops ADD COLUMN bakeoff_id TEXT` in the schema bootstrap).
 
 (c) In the `GET /api/loops` handler (around line 433), accept `bakeoff_id: str | None = None` query param and add a `WHERE bakeoff_id=?` clause when present.
 
 (d) When `bakeoff_id` is present in the create body, after persisting the loop, copy `tasks` and `rubric` from the bake-off:
 ```python
-from gamma.bakeoff.storage import BakeoffStorage
+from escalon.bakeoff.storage import BakeoffStorage
 from pathlib import Path
 
 if body.get("bakeoff_id"):
@@ -190,14 +190,14 @@ Run + expect PASS.
 
 Run:
 ```bash
-grep -n 'estimate-cost' /Users/jollenshoulddai/Desktop/gamma/src/gamma/api/loops.py
+grep -n 'estimate-cost' /Users/jollenshoulddai/Desktop/escalon/src/escalon/api/loops.py
 ```
 Expected: handler exists at line 824. Read its signature and test against `{models: ["a","b"], task_count: 5}` shape. If it expects only the legacy `LoopConfig` shape, add a thin sibling endpoint or extend it to accept `{model_count, task_count}` and return `{usd_estimate}`. If it works as-is, no action.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add src/gamma/api/loops.py src/gamma/data/loops.py tests/api/test_loops_bakeoff_link.py
+git add src/escalon/api/loops.py src/escalon/data/loops.py tests/api/test_loops_bakeoff_link.py
 git commit -m "feat(api/loops): accept bakeoff_id on create + filter
 
 POST /api/loops now copies rubric + tasks from the referenced bake-off
@@ -212,12 +212,12 @@ listing. Frontend Run entity needs both to wire phase 2."
 Pure function. Spec §6.6.
 
 **Files:**
-- Create: `gamma-web/src/lib/runs-phase.ts`
-- Test: `gamma-web/src/lib/runs-phase.spec.ts`
+- Create: `escalon-web/src/lib/runs-phase.ts`
+- Test: `escalon-web/src/lib/runs-phase.spec.ts`
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `gamma-web/src/lib/runs-phase.spec.ts`:
+Create `escalon-web/src/lib/runs-phase.spec.ts`:
 
 ```typescript
 import { describe, it, expect } from "vitest";
@@ -259,18 +259,18 @@ describe("derivePhase", () => {
 
 Run:
 ```bash
-cd gamma-web && npx vitest run src/lib/runs-phase.spec.ts
+cd escalon-web && npx vitest run src/lib/runs-phase.spec.ts
 ```
 Expected: FAIL — module not found.
 
 - [ ] **Step 3: Implement `runs-phase.ts`**
 
-Create `gamma-web/src/lib/runs-phase.ts`:
+Create `escalon-web/src/lib/runs-phase.ts`:
 
 ```typescript
 import type { LoopStatus } from "./types";
 
-// Bake-off backend statuses (mirror gamma/bakeoff/config.py Bakeoff.status union)
+// Bake-off backend statuses (mirror escalon/bakeoff/config.py Bakeoff.status union)
 export type BakeoffStatus =
   | "proposing"
   | "ready"
@@ -316,14 +316,14 @@ export function derivePhase(
 
 Run:
 ```bash
-cd gamma-web && npx vitest run src/lib/runs-phase.spec.ts
+cd escalon-web && npx vitest run src/lib/runs-phase.spec.ts
 ```
 Expected: PASS, all 6 tests green.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/lib/runs-phase.ts gamma-web/src/lib/runs-phase.spec.ts
+git add escalon-web/src/lib/runs-phase.ts escalon-web/src/lib/runs-phase.spec.ts
 git commit -m "feat(web/lib): runs-phase machine
 
 Pure function derives viewer phase from bakeoff + loop status.
@@ -337,13 +337,13 @@ Drives the auto-advance behaviour of /runs/:id."
 The frontend `lib/api.ts` lacks bake-off methods. Add them so the new wizard, viewer, and run-entity hook can use them.
 
 **Files:**
-- Modify: `gamma-web/src/lib/api.ts`
-- Modify: `gamma-web/src/lib/types.ts` (extend `LoopConfig`)
-- Test: `gamma-web/src/lib/api.spec.ts` (extend)
+- Modify: `escalon-web/src/lib/api.ts`
+- Modify: `escalon-web/src/lib/types.ts` (extend `LoopConfig`)
+- Test: `escalon-web/src/lib/api.spec.ts` (extend)
 
 - [ ] **Step 1: Extend `LoopConfig` with optional `bakeoff_id`**
 
-Edit `gamma-web/src/lib/types.ts:140-164`. Add field:
+Edit `escalon-web/src/lib/types.ts:140-164`. Add field:
 
 ```typescript
 export interface LoopConfig {
@@ -404,7 +404,7 @@ export type BakeoffStatus =
 
 - [ ] **Step 2: Write failing tests for new api methods**
 
-Edit `gamma-web/src/lib/api.spec.ts`. Add (alongside existing tests, follow same mocking pattern):
+Edit `escalon-web/src/lib/api.spec.ts`. Add (alongside existing tests, follow same mocking pattern):
 
 ```typescript
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -474,13 +474,13 @@ describe("api.bakeoff", () => {
 - [ ] **Step 3: Run, confirm fail**
 
 ```bash
-cd gamma-web && npx vitest run src/lib/api.spec.ts
+cd escalon-web && npx vitest run src/lib/api.spec.ts
 ```
 Expected: FAIL — methods not defined.
 
 - [ ] **Step 4: Implement the methods**
 
-Append to `gamma-web/src/lib/api.ts` (inside the `api` object, before the closing brace). Adapt to match the existing `http()` wrapper pattern visible in the file:
+Append to `escalon-web/src/lib/api.ts` (inside the `api` object, before the closing brace). Adapt to match the existing `http()` wrapper pattern visible in the file:
 
 ```typescript
   // ── bake-off ───────────────────────────────────────────
@@ -534,14 +534,14 @@ import type {
 - [ ] **Step 5: Run, confirm pass**
 
 ```bash
-cd gamma-web && npx vitest run src/lib/api.spec.ts
+cd escalon-web && npx vitest run src/lib/api.spec.ts
 ```
 Expected: all green.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add gamma-web/src/lib/api.ts gamma-web/src/lib/types.ts gamma-web/src/lib/api.spec.ts
+git add escalon-web/src/lib/api.ts escalon-web/src/lib/types.ts escalon-web/src/lib/api.spec.ts
 git commit -m "feat(web/api): bake-off + expand-tasks + bakeoff-filter
 
 Adds the API client methods needed by the unified wizard, the new
@@ -555,12 +555,12 @@ viewer's phase machine, and the Run entity hook."
 A thin React hook that combines `bakeoff` + `loop?` into the viewer's data model.
 
 **Files:**
-- Create: `gamma-web/src/lib/run-entity.ts`
-- Test: `gamma-web/src/lib/run-entity.spec.ts`
+- Create: `escalon-web/src/lib/run-entity.ts`
+- Test: `escalon-web/src/lib/run-entity.spec.ts`
 
 - [ ] **Step 1: Write tests**
 
-Create `gamma-web/src/lib/run-entity.spec.ts`:
+Create `escalon-web/src/lib/run-entity.spec.ts`:
 
 ```typescript
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -618,13 +618,13 @@ describe("useRun", () => {
 - [ ] **Step 2: Run, confirm fail**
 
 ```bash
-cd gamma-web && npx vitest run src/lib/run-entity.spec.ts
+cd escalon-web && npx vitest run src/lib/run-entity.spec.ts
 ```
 Expected: FAIL — `useRun` not defined.
 
 - [ ] **Step 3: Implement `run-entity.ts`**
 
-Create `gamma-web/src/lib/run-entity.ts`:
+Create `escalon-web/src/lib/run-entity.ts`:
 
 ```typescript
 import { useQuery } from "@tanstack/react-query";
@@ -686,14 +686,14 @@ export function useRun(bakeoffId: string): Run & { isLoading: boolean; error: un
 - [ ] **Step 4: Run, confirm pass**
 
 ```bash
-cd gamma-web && npx vitest run src/lib/run-entity.spec.ts
+cd escalon-web && npx vitest run src/lib/run-entity.spec.ts
 ```
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/lib/run-entity.ts gamma-web/src/lib/run-entity.spec.ts
+git add escalon-web/src/lib/run-entity.ts escalon-web/src/lib/run-entity.spec.ts
 git commit -m "feat(web/lib): useRun hook combines bakeoff + linked loop
 
 Polls /api/bakeoffs/:id while it's in flight, then looks up the linked
@@ -708,24 +708,24 @@ maps the pair to the viewer phase."
 Merge `wizard-state-compare.ts` into `wizard-state.ts`. The unified reducer drives the new 4-step wizard and supports all three sources (codebase / task_list / intent) in a single state shape.
 
 **Files:**
-- Modify: `gamma-web/src/components/wizard/wizard-state.ts`
-- Modify: `gamma-web/src/components/wizard/wizard-state.spec.ts` (extend)
-- Delete (in Task 11): `gamma-web/src/components/wizard/wizard-state-compare.ts`, `wizard-state-compare.spec.ts`
+- Modify: `escalon-web/src/components/wizard/wizard-state.ts`
+- Modify: `escalon-web/src/components/wizard/wizard-state.spec.ts` (extend)
+- Delete (in Task 11): `escalon-web/src/components/wizard/wizard-state-compare.ts`, `wizard-state-compare.spec.ts`
 
 - [ ] **Step 1: Read both reducers fully**
 
 Run:
 ```bash
-cat gamma-web/src/components/wizard/wizard-state.ts
-cat gamma-web/src/components/wizard/wizard-state-compare.ts
-cat gamma-web/src/components/wizard/wizard-state-compare.spec.ts
-cat gamma-web/src/components/wizard/wizard-state.spec.ts
+cat escalon-web/src/components/wizard/wizard-state.ts
+cat escalon-web/src/components/wizard/wizard-state-compare.ts
+cat escalon-web/src/components/wizard/wizard-state-compare.spec.ts
+cat escalon-web/src/components/wizard/wizard-state.spec.ts
 ```
 Internalize: the legacy reducer has 5 steps (0-4) and tracks `WizardInput | WizardGoal | spec | rubric | calibration | input_rows | budget | name`. The compare reducer has 3 steps for the bake-off path and tracks `cell | description | values_text | tasks | models | evaluator`. Many fields are duplicated.
 
 - [ ] **Step 2: Write failing tests for the unified reducer**
 
-Append to `gamma-web/src/components/wizard/wizard-state.spec.ts`:
+Append to `escalon-web/src/components/wizard/wizard-state.spec.ts`:
 
 ```typescript
 import { describe, it, expect } from "vitest";
@@ -814,13 +814,13 @@ describe("unified wizard reducer (4 steps, 3 sources)", () => {
 - [ ] **Step 3: Run, confirm fail**
 
 ```bash
-cd gamma-web && npx vitest run src/components/wizard/wizard-state.spec.ts
+cd escalon-web && npx vitest run src/components/wizard/wizard-state.spec.ts
 ```
 Expected: FAIL — exports not found.
 
 - [ ] **Step 4: Implement the unified reducer**
 
-Append to `gamma-web/src/components/wizard/wizard-state.ts` (don't delete the legacy reducer yet — Task 11 removes it; both must coexist for now so the legacy NewLoop still compiles):
+Append to `escalon-web/src/components/wizard/wizard-state.ts` (don't delete the legacy reducer yet — Task 11 removes it; both must coexist for now so the legacy NewLoop still compiles):
 
 ```typescript
 // ──────────────────────────────────────────────────────────────────────────
@@ -1024,14 +1024,14 @@ export function buildBakeoffRequestFromUnified(
 - [ ] **Step 5: Run, confirm pass**
 
 ```bash
-cd gamma-web && npx vitest run src/components/wizard/wizard-state.spec.ts
+cd escalon-web && npx vitest run src/components/wizard/wizard-state.spec.ts
 ```
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add gamma-web/src/components/wizard/wizard-state.ts gamma-web/src/components/wizard/wizard-state.spec.ts
+git add escalon-web/src/components/wizard/wizard-state.ts escalon-web/src/components/wizard/wizard-state.spec.ts
 git commit -m "feat(web/wizard): unified reducer for 4-step / 3-source wizard
 
 Coexists with the legacy reducer; the new NewLoop wizard switches over
@@ -1045,23 +1045,23 @@ in Task 5. Old reducer + wizard-state-compare are deleted in Task 11."
 Step 1 of the new wizard. 3 tabs (codebase / paste tasks / describe). Tab can be pre-selected via `?source=` query param.
 
 **Files:**
-- Create: `gamma-web/src/components/wizard/StepInput.tsx`
-- Test: `gamma-web/src/components/wizard/StepInput.spec.tsx`
+- Create: `escalon-web/src/components/wizard/StepInput.tsx`
+- Test: `escalon-web/src/components/wizard/StepInput.spec.tsx`
 
 - [ ] **Step 1: Read existing input components for style reference**
 
 ```bash
-cat gamma-web/src/components/wizard/Step0Picker.tsx
-cat gamma-web/src/components/wizard/Step1TaskList.tsx | head -80
-cat gamma-web/src/components/wizard/Step1Describe.tsx | head -80
-cat gamma-web/src/components/wizard/Step1Agent.tsx | head -80
-cat gamma-web/src/components/wizard/TaskListInput.tsx | head -60
+cat escalon-web/src/components/wizard/Step0Picker.tsx
+cat escalon-web/src/components/wizard/Step1TaskList.tsx | head -80
+cat escalon-web/src/components/wizard/Step1Describe.tsx | head -80
+cat escalon-web/src/components/wizard/Step1Agent.tsx | head -80
+cat escalon-web/src/components/wizard/TaskListInput.tsx | head -60
 ```
 Note the existing CSS classes (`wizard-card`, `wizard-card-head`, `field`, `radio-grid`, etc.) — reuse them.
 
 - [ ] **Step 2: Write the failing tests**
 
-Create `gamma-web/src/components/wizard/StepInput.spec.tsx`:
+Create `escalon-web/src/components/wizard/StepInput.spec.tsx`:
 
 ```typescript
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -1124,13 +1124,13 @@ describe("StepInput", () => {
 - [ ] **Step 3: Run, confirm fail**
 
 ```bash
-cd gamma-web && npx vitest run src/components/wizard/StepInput.spec.tsx
+cd escalon-web && npx vitest run src/components/wizard/StepInput.spec.tsx
 ```
 Expected: FAIL — `StepInput` not found.
 
 - [ ] **Step 4: Implement `StepInput.tsx`**
 
-Create `gamma-web/src/components/wizard/StepInput.tsx`. Layout: tab strip on top, panel below. Use existing CSS classes for visual continuity. Sub-component imports for the existing `TaskListInput` parser and `parseTaskBlob`.
+Create `escalon-web/src/components/wizard/StepInput.tsx`. Layout: tab strip on top, panel below. Use existing CSS classes for visual continuity. Sub-component imports for the existing `TaskListInput` parser and `parseTaskBlob`.
 
 ```typescript
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -1341,14 +1341,14 @@ function IntentPanel({ state, dispatch }: Props) {
 - [ ] **Step 5: Run, confirm pass**
 
 ```bash
-cd gamma-web && npx vitest run src/components/wizard/StepInput.spec.tsx
+cd escalon-web && npx vitest run src/components/wizard/StepInput.spec.tsx
 ```
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add gamma-web/src/components/wizard/StepInput.tsx gamma-web/src/components/wizard/StepInput.spec.tsx
+git add escalon-web/src/components/wizard/StepInput.tsx escalon-web/src/components/wizard/StepInput.spec.tsx
 git commit -m "feat(web/wizard): StepInput — 3 tabs, ?source= preset
 
 Replaces Step0Picker, Step1Agent, Step1Describe, Step1TaskList,
@@ -1363,17 +1363,17 @@ source from URL query param (used by /agents → /runs/new link)."
 The remaining three wizard steps. Each is a thin wrapper around an existing sub-component (kept as-is per spec §6.2).
 
 **Files:**
-- Create: `gamma-web/src/components/wizard/StepRubric.tsx`
-- Create: `gamma-web/src/components/wizard/StepCalibrate.tsx`
-- Create: `gamma-web/src/components/wizard/StepConfirm.tsx`
-- Test: `gamma-web/src/components/wizard/StepConfirm.spec.tsx`
+- Create: `escalon-web/src/components/wizard/StepRubric.tsx`
+- Create: `escalon-web/src/components/wizard/StepCalibrate.tsx`
+- Create: `escalon-web/src/components/wizard/StepConfirm.tsx`
+- Test: `escalon-web/src/components/wizard/StepConfirm.spec.tsx`
 
 - [ ] **Step 1: Read existing sub-components**
 
 ```bash
-head -60 gamma-web/src/components/wizard/RubricEditor.tsx
-head -60 gamma-web/src/components/wizard/CalibrationTable.tsx
-head -60 gamma-web/src/components/wizard/ModelPicker.tsx
+head -60 escalon-web/src/components/wizard/RubricEditor.tsx
+head -60 escalon-web/src/components/wizard/CalibrationTable.tsx
+head -60 escalon-web/src/components/wizard/ModelPicker.tsx
 ```
 
 - [ ] **Step 2: Implement `StepRubric.tsx`**
@@ -1442,7 +1442,7 @@ export function StepCalibrate({ state, dispatch }: Props) {
 
 - [ ] **Step 4: Write failing tests for `StepConfirm`**
 
-Create `gamma-web/src/components/wizard/StepConfirm.spec.tsx`:
+Create `escalon-web/src/components/wizard/StepConfirm.spec.tsx`:
 
 ```typescript
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -1509,7 +1509,7 @@ describe("StepConfirm", () => {
 - [ ] **Step 5: Run, confirm fail**
 
 ```bash
-cd gamma-web && npx vitest run src/components/wizard/StepConfirm.spec.tsx
+cd escalon-web && npx vitest run src/components/wizard/StepConfirm.spec.tsx
 ```
 Expected: FAIL — `StepConfirm` not defined.
 
@@ -1594,14 +1594,14 @@ export function StepConfirm({ state, dispatch }: Props) {
 - [ ] **Step 7: Run, confirm pass**
 
 ```bash
-cd gamma-web && npx vitest run src/components/wizard/StepConfirm.spec.tsx
+cd escalon-web && npx vitest run src/components/wizard/StepConfirm.spec.tsx
 ```
 Expected: PASS.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add gamma-web/src/components/wizard/StepRubric.tsx gamma-web/src/components/wizard/StepCalibrate.tsx gamma-web/src/components/wizard/StepConfirm.tsx gamma-web/src/components/wizard/StepConfirm.spec.tsx
+git add escalon-web/src/components/wizard/StepRubric.tsx escalon-web/src/components/wizard/StepCalibrate.tsx escalon-web/src/components/wizard/StepConfirm.tsx escalon-web/src/components/wizard/StepConfirm.spec.tsx
 git commit -m "feat(web/wizard): StepRubric, StepCalibrate, StepConfirm
 
 Thin wrappers around existing RubricEditor, CalibrationTable, ModelPicker
@@ -1616,8 +1616,8 @@ sub-components plus the create+run mutation that navigates to
 The container component that owns the unified state and routes between the four steps.
 
 **Files:**
-- Create: `gamma-web/src/routes/RunsNew.tsx`
-- Modify: `gamma-web/src/App.tsx`
+- Create: `escalon-web/src/routes/RunsNew.tsx`
+- Modify: `escalon-web/src/App.tsx`
 
 - [ ] **Step 1: Implement `RunsNew.tsx`**
 
@@ -1704,7 +1704,7 @@ export default function RunsNew() {
 
 - [ ] **Step 2: Mount at `/runs/new` (additive — old routes still work)**
 
-Edit `gamma-web/src/App.tsx`. Add:
+Edit `escalon-web/src/App.tsx`. Add:
 
 ```typescript
 import RunsNew from "./routes/RunsNew";
@@ -1719,14 +1719,14 @@ Inside `<Routes>`, before the `<Route path="*" …>` catch-all:
 - [ ] **Step 3: Smoke check in dev server**
 
 ```bash
-cd gamma-web && npm run dev
+cd escalon-web && npm run dev
 ```
 Open `http://localhost:5173/runs/new` — verify all 4 steps render in sequence with the existing CSS continuity.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add gamma-web/src/routes/RunsNew.tsx gamma-web/src/App.tsx
+git add escalon-web/src/routes/RunsNew.tsx escalon-web/src/App.tsx
 git commit -m "feat(web/routes): mount RunsNew at /runs/new
 
 Unified 4-step wizard. Old /loops/new and /bakeoff/new still work —
@@ -1738,22 +1738,22 @@ they're cut in Task 11 once everything else is wired."
 ### Task 8: Move bake-off viewer pieces into `viewer/`
 
 **Files:**
-- Move: `gamma-web/src/components/bakeoff/BakeoffMatrix.tsx` → `gamma-web/src/components/viewer/Matrix.tsx`
-- Move: `gamma-web/src/components/bakeoff/BakeoffCellDetail.tsx` → `gamma-web/src/components/viewer/CellDetail.tsx`
-- Move: `gamma-web/src/components/bakeoff/TaskReviewList.tsx` → `gamma-web/src/components/wizard/TaskReviewList.tsx`
+- Move: `escalon-web/src/components/bakeoff/BakeoffMatrix.tsx` → `escalon-web/src/components/viewer/Matrix.tsx`
+- Move: `escalon-web/src/components/bakeoff/BakeoffCellDetail.tsx` → `escalon-web/src/components/viewer/CellDetail.tsx`
+- Move: `escalon-web/src/components/bakeoff/TaskReviewList.tsx` → `escalon-web/src/components/wizard/TaskReviewList.tsx`
 
 - [ ] **Step 1: Move + rename the matrix component**
 
 ```bash
-git -C /Users/jollenshoulddai/Desktop/gamma mv gamma-web/src/components/bakeoff/BakeoffMatrix.tsx gamma-web/src/components/viewer/Matrix.tsx
+git -C /Users/jollenshoulddai/Desktop/escalon mv escalon-web/src/components/bakeoff/BakeoffMatrix.tsx escalon-web/src/components/viewer/Matrix.tsx
 ```
 
-Read `gamma-web/src/components/viewer/Matrix.tsx`. If the component name inside is `BakeoffMatrix`, rename to `Matrix`. If imports inside reference sibling files (`./BakeoffCellDetail`), update them.
+Read `escalon-web/src/components/viewer/Matrix.tsx`. If the component name inside is `BakeoffMatrix`, rename to `Matrix`. If imports inside reference sibling files (`./BakeoffCellDetail`), update them.
 
 - [ ] **Step 2: Move + rename the cell detail component**
 
 ```bash
-git -C /Users/jollenshoulddai/Desktop/gamma mv gamma-web/src/components/bakeoff/BakeoffCellDetail.tsx gamma-web/src/components/viewer/CellDetail.tsx
+git -C /Users/jollenshoulddai/Desktop/escalon mv escalon-web/src/components/bakeoff/BakeoffCellDetail.tsx escalon-web/src/components/viewer/CellDetail.tsx
 ```
 
 Rename the export inside if needed.
@@ -1761,13 +1761,13 @@ Rename the export inside if needed.
 - [ ] **Step 3: Move TaskReviewList**
 
 ```bash
-git -C /Users/jollenshoulddai/Desktop/gamma mv gamma-web/src/components/bakeoff/TaskReviewList.tsx gamma-web/src/components/wizard/TaskReviewList.tsx
+git -C /Users/jollenshoulddai/Desktop/escalon mv escalon-web/src/components/bakeoff/TaskReviewList.tsx escalon-web/src/components/wizard/TaskReviewList.tsx
 ```
 
 - [ ] **Step 4: Update imports across the codebase**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && grep -rln "components/bakeoff/Bakeoff\(Matrix\|CellDetail\)\|components/bakeoff/TaskReviewList" gamma-web/src
+cd /Users/jollenshoulddai/Desktop/escalon && grep -rln "components/bakeoff/Bakeoff\(Matrix\|CellDetail\)\|components/bakeoff/TaskReviewList" escalon-web/src
 ```
 
 For each match, update to the new path. Common updaters: `BakeoffViewer.tsx` (will be deleted in Task 11 anyway, fix imports so it compiles in the meantime), `BakeoffWizard.tsx` (same).
@@ -1775,14 +1775,14 @@ For each match, update to the new path. Common updaters: `BakeoffViewer.tsx` (wi
 - [ ] **Step 5: Run typecheck**
 
 ```bash
-cd gamma-web && npx tsc --noEmit
+cd escalon-web && npx tsc --noEmit
 ```
 Expected: clean. Fix any broken imports.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add gamma-web/src/components/
+git add escalon-web/src/components/
 git commit -m "refactor(web/components): hoist bakeoff matrix/cell into viewer/
 
 These belong to the run viewer's done-mode, not a standalone bake-off
@@ -1796,13 +1796,13 @@ viewer. TaskReviewList is a wizard sub-component."
 The phase 2 live mode reuses `RunSim`'s bento + agent strip + ghost preview JSX. Pull it into a reusable component.
 
 **Files:**
-- Create: `gamma-web/src/components/viewer/LiveCanvas.tsx`
-- Modify (do not delete yet): `gamma-web/src/routes/RunSim.tsx` — keep the route working until Task 11
+- Create: `escalon-web/src/components/viewer/LiveCanvas.tsx`
+- Modify (do not delete yet): `escalon-web/src/routes/RunSim.tsx` — keep the route working until Task 11
 
 - [ ] **Step 1: Read `RunSim.tsx` end-to-end**
 
 ```bash
-cat /Users/jollenshoulddai/Desktop/gamma/gamma-web/src/routes/RunSim.tsx
+cat /Users/jollenshoulddai/Desktop/escalon/escalon-web/src/routes/RunSim.tsx
 ```
 
 Identify three regions:
@@ -1816,13 +1816,13 @@ The phase 2 live canvas in `RunViewer` consumes real backend events instead of `
 
 The current `RunSim.tsx` returns one giant tree (lines 105-604) with these regions: `<AppHeader>` (skip), `agent-strip` (lines 109-138, skip — agent-strip is a wizard/run-control concern), `sim-controls` (141-153, skip — RunViewer's top bar handles run control), `sim-stage-banner` + `pipeline-rail` (159-188, **port**), `sim-bento` with two columns including `event-stream` and ghost-preview cards (190-end, **port**).
 
-Create `gamma-web/src/components/viewer/LiveCanvas.tsx`. Port only the `pipeline-rail` and `sim-bento` regions. Drive everything off real `LoopEvent`s from the SSE stream — no `useSimulation`. The pipeline-rail steps map from event kind: `baseline_scored` → step "baseline" done, `diagnosis_done` → step "diagnose" done, `strategy_picked` → step "select" done, `variant_built`/`variant_scored` → step "execute" running/done.
+Create `escalon-web/src/components/viewer/LiveCanvas.tsx`. Port only the `pipeline-rail` and `sim-bento` regions. Drive everything off real `LoopEvent`s from the SSE stream — no `useSimulation`. The pipeline-rail steps map from event kind: `baseline_scored` → step "baseline" done, `diagnosis_done` → step "diagnose" done, `strategy_picked` → step "select" done, `variant_built`/`variant_scored` → step "execute" running/done.
 
 ```typescript
 import { useEffect, useMemo, useRef } from "react";
 import type { LoopEvent } from "@/lib/types";
 import type { Phase } from "@/lib/runs-phase";
-import { PIPELINE_STEPS } from "@/lib/gamma-data";
+import { PIPELINE_STEPS } from "@/lib/escalon-data";
 
 interface Props {
   phase: Phase;
@@ -1934,14 +1934,14 @@ This is concrete and complete. The agent-strip is intentionally NOT part of `Liv
 - [ ] **Step 3: Run typecheck**
 
 ```bash
-cd gamma-web && npx tsc --noEmit
+cd escalon-web && npx tsc --noEmit
 ```
 Expected: clean.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add gamma-web/src/components/viewer/LiveCanvas.tsx
+git add escalon-web/src/components/viewer/LiveCanvas.tsx
 git commit -m "feat(web/viewer): LiveCanvas — port bento canvas from RunSim
 
 Reusable component that takes a stream of LoopEvents + a phase and
@@ -1957,8 +1957,8 @@ in Task 11)."
 The auto-advance viewer driven by `useRun` and the `Phase` machine.
 
 **Files:**
-- Create: `gamma-web/src/routes/RunViewer.tsx`
-- Modify: `gamma-web/src/App.tsx`
+- Create: `escalon-web/src/routes/RunViewer.tsx`
+- Modify: `escalon-web/src/App.tsx`
 
 - [ ] **Step 1: Implement `RunViewer.tsx`**
 
@@ -2120,7 +2120,7 @@ NOTE: the `BakeoffDoneCanvas` winner pick + lineage tree extraction in `LoopDone
 
 - [ ] **Step 2: Mount `/runs/:id`**
 
-Edit `gamma-web/src/App.tsx`. Add:
+Edit `escalon-web/src/App.tsx`. Add:
 
 ```typescript
 import RunViewer from "./routes/RunViewer";
@@ -2133,14 +2133,14 @@ import RunViewer from "./routes/RunViewer";
 - [ ] **Step 3: Smoke**
 
 ```bash
-cd gamma-web && npm run dev
+cd escalon-web && npm run dev
 ```
 Open `http://localhost:5173/runs/new` → complete the wizard → verify it lands on `/runs/<bakeoff_id>` and the matrix begins populating.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add gamma-web/src/routes/RunViewer.tsx gamma-web/src/App.tsx
+git add escalon-web/src/routes/RunViewer.tsx escalon-web/src/App.tsx
 git commit -m "feat(web/routes): RunViewer with auto-advance phase machine
 
 Mounted at /runs/:id (keyed by bakeoff_id). Matrix in phase 1,
@@ -2155,13 +2155,13 @@ Task 12; this lands a working shell."
 `LoopViewer.tsx` is 753 lines, most of which is the SVG lineage tree (the `NodeCircle` component, layout helpers, edge rendering, mint/amber/rose status logic). The Phase 2 done state needs this.
 
 **Files:**
-- Create: `gamma-web/src/components/viewer/LineageTree.tsx`
-- Modify: `gamma-web/src/routes/RunViewer.tsx`
+- Create: `escalon-web/src/components/viewer/LineageTree.tsx`
+- Modify: `escalon-web/src/routes/RunViewer.tsx`
 
 - [ ] **Step 1: Identify the tree-rendering region of `LoopViewer.tsx`**
 
 ```bash
-grep -n "function NodeCircle\|function LineageTree\|<svg\|layoutTree\|edges\|nodes.map" gamma-web/src/routes/LoopViewer.tsx | head -20
+grep -n "function NodeCircle\|function LineageTree\|<svg\|layoutTree\|edges\|nodes.map" escalon-web/src/routes/LoopViewer.tsx | head -20
 ```
 
 The tree includes:
@@ -2171,7 +2171,7 @@ The tree includes:
 
 - [ ] **Step 2: Extract into `LineageTree.tsx`**
 
-Create `gamma-web/src/components/viewer/LineageTree.tsx`. Copy the `NodeCircle` component verbatim, the SVG render block, and accept the relevant props (`loopId`, `currentNodeId`, `winnerId`, `onNodeClick`, `onNodeHover`).
+Create `escalon-web/src/components/viewer/LineageTree.tsx`. Copy the `NodeCircle` component verbatim, the SVG render block, and accept the relevant props (`loopId`, `currentNodeId`, `winnerId`, `onNodeClick`, `onNodeHover`).
 
 ```typescript
 import { useQuery } from "@tanstack/react-query";
@@ -2234,7 +2234,7 @@ This is a mechanical port — copy the original SVG `<g>` blocks for edges and n
 
 - [ ] **Step 3: Wire into `RunViewer`**
 
-Edit `gamma-web/src/routes/RunViewer.tsx`. Replace the `LoopDoneCanvas` placeholder:
+Edit `escalon-web/src/routes/RunViewer.tsx`. Replace the `LoopDoneCanvas` placeholder:
 
 ```typescript
 import { LineageTree } from "@/components/viewer/LineageTree";
@@ -2277,14 +2277,14 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: any[
 - [ ] **Step 4: Typecheck**
 
 ```bash
-cd gamma-web && npx tsc --noEmit
+cd escalon-web && npx tsc --noEmit
 ```
 Expected: clean.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/components/viewer/LineageTree.tsx gamma-web/src/routes/RunViewer.tsx
+git add escalon-web/src/components/viewer/LineageTree.tsx escalon-web/src/routes/RunViewer.tsx
 git commit -m "feat(web/viewer): LineageTree extracted from LoopViewer
 
 RunViewer now renders the lineage tree in both loop_running (alongside
@@ -2297,14 +2297,14 @@ deleted in Task 14."
 ### Task 12: Build new monitor pages — `RunsList`, `RunsHistory`
 
 **Files:**
-- Create: `gamma-web/src/routes/RunsList.tsx`
-- Create: `gamma-web/src/routes/RunsHistory.tsx`
-- Modify: `gamma-web/src/App.tsx`
+- Create: `escalon-web/src/routes/RunsList.tsx`
+- Create: `escalon-web/src/routes/RunsHistory.tsx`
+- Modify: `escalon-web/src/App.tsx`
 
 - [ ] **Step 1: Read `LoopList.tsx` (existing)**
 
 ```bash
-sed -n '1,160p' /Users/jollenshoulddai/Desktop/gamma/gamma-web/src/routes/LoopList.tsx
+sed -n '1,160p' /Users/jollenshoulddai/Desktop/escalon/escalon-web/src/routes/LoopList.tsx
 ```
 
 It contains a hero (`<HeroTrees />`) + a KPI strip + the loop list. We strip the hero, keep KPI, keep list.
@@ -2317,7 +2317,7 @@ Copy `LoopList.tsx` to `RunsList.tsx`, then in the new file:
 3. Filter the listing to live statuses by default: `status: "running" | "plateau"` (use the existing query hook with no filter, then filter on the client; or pass `status=running`).
 
 ```bash
-cp gamma-web/src/routes/LoopList.tsx gamma-web/src/routes/RunsList.tsx
+cp escalon-web/src/routes/LoopList.tsx escalon-web/src/routes/RunsList.tsx
 ```
 
 Then edit `RunsList.tsx`:
@@ -2328,7 +2328,7 @@ Then edit `RunsList.tsx`:
 - [ ] **Step 3: Implement `RunsHistory.tsx`**
 
 ```bash
-cp gamma-web/src/routes/Runs.tsx gamma-web/src/routes/RunsHistory.tsx
+cp escalon-web/src/routes/Runs.tsx escalon-web/src/routes/RunsHistory.tsx
 ```
 
 Edit:
@@ -2338,7 +2338,7 @@ Edit:
 
 - [ ] **Step 4: Mount the new routes**
 
-Edit `gamma-web/src/App.tsx`:
+Edit `escalon-web/src/App.tsx`:
 
 ```typescript
 import RunsList from "./routes/RunsList";
@@ -2355,14 +2355,14 @@ import RunsHistory from "./routes/RunsHistory";
 - [ ] **Step 5: Smoke**
 
 ```bash
-cd gamma-web && npm run dev
+cd escalon-web && npm run dev
 ```
 Open `/runs` and `/runs/past`. Verify lists show; KPI strip shows; no hero.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add gamma-web/src/routes/RunsList.tsx gamma-web/src/routes/RunsHistory.tsx gamma-web/src/App.tsx
+git add escalon-web/src/routes/RunsList.tsx escalon-web/src/routes/RunsHistory.tsx escalon-web/src/App.tsx
 git commit -m "feat(web/routes): RunsList + RunsHistory at /runs and /runs/past
 
 Hero stripped from RunsList (moves to Home in Task 13). Filtered to
@@ -2374,14 +2374,14 @@ live vs terminal statuses. Old /loops and /runs (Runs.tsx) still work."
 ### Task 13: Build the new Home at `/`
 
 **Files:**
-- Create: `gamma-web/src/routes/Home.tsx`
-- Modify: `gamma-web/src/App.tsx`
+- Create: `escalon-web/src/routes/Home.tsx`
+- Modify: `escalon-web/src/App.tsx`
 
 - [ ] **Step 1: Read `About.tsx` and the existing `LoopList.tsx` hero**
 
 ```bash
-cat /Users/jollenshoulddai/Desktop/gamma/gamma-web/src/routes/About.tsx
-sed -n '1,160p' /Users/jollenshoulddai/Desktop/gamma/gamma-web/src/routes/LoopList.tsx
+cat /Users/jollenshoulddai/Desktop/escalon/escalon-web/src/routes/About.tsx
+sed -n '1,160p' /Users/jollenshoulddai/Desktop/escalon/escalon-web/src/routes/LoopList.tsx
 ```
 
 Identify:
@@ -2390,7 +2390,7 @@ Identify:
 
 - [ ] **Step 2: Implement `Home.tsx`**
 
-Create `gamma-web/src/routes/Home.tsx`:
+Create `escalon-web/src/routes/Home.tsx`:
 
 ```typescript
 import { Link } from "react-router-dom";
@@ -2458,7 +2458,7 @@ export default function Home() {
 
 - [ ] **Step 3: Mount at `/`**
 
-Edit `gamma-web/src/App.tsx`. Replace the existing redirect:
+Edit `escalon-web/src/App.tsx`. Replace the existing redirect:
 
 ```tsx
         {/* OLD: <Route path="/" element={<Navigate to="/loops" replace />} /> */}
@@ -2474,14 +2474,14 @@ import Home from "./routes/Home";
 - [ ] **Step 4: Smoke**
 
 ```bash
-cd gamma-web && npm run dev
+cd escalon-web && npm run dev
 ```
 Open `/` — verify hero, lede, single CTA, How It Works, Papers all render.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/routes/Home.tsx gamma-web/src/App.tsx
+git add escalon-web/src/routes/Home.tsx escalon-web/src/App.tsx
 git commit -m "feat(web/routes): Home at /
 
 Carries the About content (lede, How It Works, Papers) plus the
@@ -2493,13 +2493,13 @@ hero-tree SVG from LoopList. Single CTA → /runs/new."
 ### Task 14: Trim the sidebar + command palette
 
 **Files:**
-- Modify: `gamma-web/src/components/Sidebar.tsx`
-- Modify: `gamma-web/src/components/CommandPalette.tsx`
-- Test: `gamma-web/src/components/Sidebar.spec.tsx` (create)
+- Modify: `escalon-web/src/components/Sidebar.tsx`
+- Modify: `escalon-web/src/components/CommandPalette.tsx`
+- Test: `escalon-web/src/components/Sidebar.spec.tsx` (create)
 
 - [ ] **Step 1: Write failing test for Sidebar shape**
 
-Create `gamma-web/src/components/Sidebar.spec.tsx`:
+Create `escalon-web/src/components/Sidebar.spec.tsx`:
 
 ```typescript
 import { describe, it, expect, vi } from "vitest";
@@ -2544,12 +2544,12 @@ describe("Sidebar", () => {
 - [ ] **Step 2: Run, expect fail**
 
 ```bash
-cd gamma-web && npx vitest run src/components/Sidebar.spec.tsx
+cd escalon-web && npx vitest run src/components/Sidebar.spec.tsx
 ```
 
 - [ ] **Step 3: Trim `Sidebar.tsx`**
 
-Edit `gamma-web/src/components/Sidebar.tsx` — replace lines ~97-138 (CTA + workspace nav) with:
+Edit `escalon-web/src/components/Sidebar.tsx` — replace lines ~97-138 (CTA + workspace nav) with:
 
 ```tsx
       <div className="sidebar-cta">
@@ -2588,7 +2588,7 @@ Edit `gamma-web/src/components/Sidebar.tsx` — replace lines ~97-138 (CTA + wor
 
 - [ ] **Step 4: Trim `CommandPalette.tsx`**
 
-Edit `gamma-web/src/components/CommandPalette.tsx`. Replace the static items list (lines 17-25) with:
+Edit `escalon-web/src/components/CommandPalette.tsx`. Replace the static items list (lines 17-25) with:
 
 ```typescript
 const STATIC_ITEMS: Item[] = [
@@ -2605,14 +2605,14 @@ Remove all `/strategies`, `/rubrics`, `/sim/*`, `/about`, `/start`, `/loops/*`, 
 - [ ] **Step 5: Run sidebar test**
 
 ```bash
-cd gamma-web && npx vitest run src/components/Sidebar.spec.tsx
+cd escalon-web && npx vitest run src/components/Sidebar.spec.tsx
 ```
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add gamma-web/src/components/Sidebar.tsx gamma-web/src/components/CommandPalette.tsx gamma-web/src/components/Sidebar.spec.tsx
+git add escalon-web/src/components/Sidebar.tsx escalon-web/src/components/CommandPalette.tsx escalon-web/src/components/Sidebar.spec.tsx
 git commit -m "feat(web/components): trim sidebar + command palette to new IA
 
 4 nav items (home/runs/history/agents) + 1 CTA. Cut routes pruned
@@ -2624,12 +2624,12 @@ from CommandPalette."
 ### Task 15: Add the redirect table for cut/renamed routes
 
 **Files:**
-- Modify: `gamma-web/src/App.tsx`
-- Test: `gamma-web/src/routes/redirects.spec.tsx`
+- Modify: `escalon-web/src/App.tsx`
+- Test: `escalon-web/src/routes/redirects.spec.tsx`
 
 - [ ] **Step 1: Write failing test for the redirect table**
 
-Create `gamma-web/src/routes/redirects.spec.tsx`:
+Create `escalon-web/src/routes/redirects.spec.tsx`:
 
 ```typescript
 import { describe, it, expect, vi } from "vitest";
@@ -2687,12 +2687,12 @@ describe("route redirects", () => {
 - [ ] **Step 2: Run, expect fail**
 
 ```bash
-cd gamma-web && npx vitest run src/routes/redirects.spec.tsx
+cd escalon-web && npx vitest run src/routes/redirects.spec.tsx
 ```
 
 - [ ] **Step 3: Add the redirect routes to `App.tsx`**
 
-Edit `gamma-web/src/App.tsx`. Inside `<Routes>`, add (before the catch-all `<Route path="*" …>`):
+Edit `escalon-web/src/App.tsx`. Inside `<Routes>`, add (before the catch-all `<Route path="*" …>`):
 
 ```tsx
         {/* legacy → new IA redirects */}
@@ -2743,14 +2743,14 @@ import React from "react";
 - [ ] **Step 4: Run, expect pass**
 
 ```bash
-cd gamma-web && npx vitest run src/routes/redirects.spec.tsx
+cd escalon-web && npx vitest run src/routes/redirects.spec.tsx
 ```
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/App.tsx gamma-web/src/routes/redirects.spec.tsx
+git add escalon-web/src/App.tsx escalon-web/src/routes/redirects.spec.tsx
 git commit -m "feat(web/routes): redirects for cut + renamed routes
 
 Old URLs (/loops, /about, /strategies, /rubrics, /sim, /bakeoff)
@@ -2767,90 +2767,90 @@ Stage 9 of the spec — clean up dead files now that all redirects are in place.
 
 | Path | |
 |---|---|
-| `gamma-web/src/routes/RunSim.tsx` | superseded by `LiveCanvas` inside `RunViewer` |
-| `gamma-web/src/routes/Strategies.tsx` | content moved into viewer rails (already today) |
-| `gamma-web/src/routes/Rubrics.tsx` | same |
-| `gamma-web/src/routes/BakeoffNew.tsx` | superseded by `RunsNew` |
-| `gamma-web/src/routes/BakeoffViewer.tsx` | superseded by `RunViewer` |
-| `gamma-web/src/routes/Start.tsx` | picker is now wizard step 1 |
-| `gamma-web/src/routes/LoopList.tsx` | superseded by `RunsList` |
-| `gamma-web/src/routes/LoopViewer.tsx` | superseded by `RunViewer` |
-| `gamma-web/src/routes/NewLoop.tsx` | superseded by `RunsNew` |
-| `gamma-web/src/routes/Runs.tsx` | superseded by `RunsHistory` |
-| `gamma-web/src/routes/About.tsx` | superseded by `Home` |
-| `gamma-web/src/components/wizard/Step0Picker.tsx` | folded into `StepInput` |
-| `gamma-web/src/components/wizard/Step1Agent.tsx` | folded into `StepInput` |
-| `gamma-web/src/components/wizard/Step1Describe.tsx` | folded into `StepInput` |
-| `gamma-web/src/components/wizard/Step1TaskList.tsx` | folded into `StepInput` |
-| `gamma-web/src/components/wizard/Step1IntentCompare.tsx` | folded into `StepInput` |
-| `gamma-web/src/components/wizard/Step2Examples.tsx` | folded into `StepInput` |
-| `gamma-web/src/components/wizard/Step2IntentTasks.tsx` | folded into `StepInput` |
-| `gamma-web/src/components/wizard/Step3Calibrate.tsx` | folded into `StepCalibrate` |
-| `gamma-web/src/components/wizard/Step4Confirm.tsx` | folded into `StepConfirm` |
-| `gamma-web/src/components/wizard/StepCompareModelsConfirm.tsx` | folded into `StepConfirm` |
-| `gamma-web/src/components/wizard/wizard-state-compare.ts` | merged into `wizard-state.ts` |
-| `gamma-web/src/components/wizard/wizard-state-compare.spec.ts` | tests carry over to `wizard-state.spec.ts` |
-| `gamma-web/src/components/bakeoff/BakeoffWizard.tsx` | superseded by `RunsNew` |
-| `gamma-web/src/components/bakeoff/` (directory) | empty after Task 8 + this — remove |
+| `escalon-web/src/routes/RunSim.tsx` | superseded by `LiveCanvas` inside `RunViewer` |
+| `escalon-web/src/routes/Strategies.tsx` | content moved into viewer rails (already today) |
+| `escalon-web/src/routes/Rubrics.tsx` | same |
+| `escalon-web/src/routes/BakeoffNew.tsx` | superseded by `RunsNew` |
+| `escalon-web/src/routes/BakeoffViewer.tsx` | superseded by `RunViewer` |
+| `escalon-web/src/routes/Start.tsx` | picker is now wizard step 1 |
+| `escalon-web/src/routes/LoopList.tsx` | superseded by `RunsList` |
+| `escalon-web/src/routes/LoopViewer.tsx` | superseded by `RunViewer` |
+| `escalon-web/src/routes/NewLoop.tsx` | superseded by `RunsNew` |
+| `escalon-web/src/routes/Runs.tsx` | superseded by `RunsHistory` |
+| `escalon-web/src/routes/About.tsx` | superseded by `Home` |
+| `escalon-web/src/components/wizard/Step0Picker.tsx` | folded into `StepInput` |
+| `escalon-web/src/components/wizard/Step1Agent.tsx` | folded into `StepInput` |
+| `escalon-web/src/components/wizard/Step1Describe.tsx` | folded into `StepInput` |
+| `escalon-web/src/components/wizard/Step1TaskList.tsx` | folded into `StepInput` |
+| `escalon-web/src/components/wizard/Step1IntentCompare.tsx` | folded into `StepInput` |
+| `escalon-web/src/components/wizard/Step2Examples.tsx` | folded into `StepInput` |
+| `escalon-web/src/components/wizard/Step2IntentTasks.tsx` | folded into `StepInput` |
+| `escalon-web/src/components/wizard/Step3Calibrate.tsx` | folded into `StepCalibrate` |
+| `escalon-web/src/components/wizard/Step4Confirm.tsx` | folded into `StepConfirm` |
+| `escalon-web/src/components/wizard/StepCompareModelsConfirm.tsx` | folded into `StepConfirm` |
+| `escalon-web/src/components/wizard/wizard-state-compare.ts` | merged into `wizard-state.ts` |
+| `escalon-web/src/components/wizard/wizard-state-compare.spec.ts` | tests carry over to `wizard-state.spec.ts` |
+| `escalon-web/src/components/bakeoff/BakeoffWizard.tsx` | superseded by `RunsNew` |
+| `escalon-web/src/components/bakeoff/` (directory) | empty after Task 8 + this — remove |
 
 - [ ] **Step 1: Remove imports of soon-deleted files**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && grep -rln "from .*\(LoopList\|LoopViewer\|NewLoop\|RunSim\|Strategies\|Rubrics\|BakeoffNew\|BakeoffViewer\|Start\|About\|Step0Picker\|Step1Agent\|Step1Describe\|Step1TaskList\|Step1IntentCompare\|Step2Examples\|Step2IntentTasks\|Step3Calibrate\|Step4Confirm\|StepCompareModelsConfirm\|wizard-state-compare\|BakeoffWizard\)" gamma-web/src
+cd /Users/jollenshoulddai/Desktop/escalon && grep -rln "from .*\(LoopList\|LoopViewer\|NewLoop\|RunSim\|Strategies\|Rubrics\|BakeoffNew\|BakeoffViewer\|Start\|About\|Step0Picker\|Step1Agent\|Step1Describe\|Step1TaskList\|Step1IntentCompare\|Step2Examples\|Step2IntentTasks\|Step3Calibrate\|Step4Confirm\|StepCompareModelsConfirm\|wizard-state-compare\|BakeoffWizard\)" escalon-web/src
 ```
 
 For each match (likely just `App.tsx`), remove the import. The redirect routes from Task 15 don't reference the old route components — they go directly to `<Navigate>`, so deleting the imports is safe.
 
 - [ ] **Step 2: Delete the legacy reducer block from `wizard-state.ts`**
 
-Edit `gamma-web/src/components/wizard/wizard-state.ts`. Delete everything from the original `WizardState` interface through the original reducer (top of file through where the new "Unified" section begins). Keep only the unified reducer section added in Task 4.
+Edit `escalon-web/src/components/wizard/wizard-state.ts`. Delete everything from the original `WizardState` interface through the original reducer (top of file through where the new "Unified" section begins). Keep only the unified reducer section added in Task 4.
 
 Remove the legacy test cases from `wizard-state.spec.ts` that target the deleted exports.
 
 - [ ] **Step 3: Delete files**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && git rm \
-  gamma-web/src/routes/RunSim.tsx \
-  gamma-web/src/routes/Strategies.tsx \
-  gamma-web/src/routes/Rubrics.tsx \
-  gamma-web/src/routes/BakeoffNew.tsx \
-  gamma-web/src/routes/BakeoffViewer.tsx \
-  gamma-web/src/routes/Start.tsx \
-  gamma-web/src/routes/LoopList.tsx \
-  gamma-web/src/routes/LoopViewer.tsx \
-  gamma-web/src/routes/NewLoop.tsx \
-  gamma-web/src/routes/Runs.tsx \
-  gamma-web/src/routes/About.tsx \
-  gamma-web/src/components/wizard/Step0Picker.tsx \
-  gamma-web/src/components/wizard/Step1Agent.tsx \
-  gamma-web/src/components/wizard/Step1Describe.tsx \
-  gamma-web/src/components/wizard/Step1TaskList.tsx \
-  gamma-web/src/components/wizard/Step1IntentCompare.tsx \
-  gamma-web/src/components/wizard/Step2Examples.tsx \
-  gamma-web/src/components/wizard/Step2IntentTasks.tsx \
-  gamma-web/src/components/wizard/Step2Examples.parser.ts \
-  gamma-web/src/components/wizard/Step2Examples.spec.ts \
-  gamma-web/src/components/wizard/Step3Calibrate.tsx \
-  gamma-web/src/components/wizard/Step4Confirm.tsx \
-  gamma-web/src/components/wizard/Step4Confirm.parser.ts \
-  gamma-web/src/components/wizard/Step4Confirm.spec.ts \
-  gamma-web/src/components/wizard/StepCompareModelsConfirm.tsx \
-  gamma-web/src/components/wizard/wizard-state-compare.ts \
-  gamma-web/src/components/wizard/wizard-state-compare.spec.ts \
-  gamma-web/src/components/bakeoff/BakeoffWizard.tsx
+cd /Users/jollenshoulddai/Desktop/escalon && git rm \
+  escalon-web/src/routes/RunSim.tsx \
+  escalon-web/src/routes/Strategies.tsx \
+  escalon-web/src/routes/Rubrics.tsx \
+  escalon-web/src/routes/BakeoffNew.tsx \
+  escalon-web/src/routes/BakeoffViewer.tsx \
+  escalon-web/src/routes/Start.tsx \
+  escalon-web/src/routes/LoopList.tsx \
+  escalon-web/src/routes/LoopViewer.tsx \
+  escalon-web/src/routes/NewLoop.tsx \
+  escalon-web/src/routes/Runs.tsx \
+  escalon-web/src/routes/About.tsx \
+  escalon-web/src/components/wizard/Step0Picker.tsx \
+  escalon-web/src/components/wizard/Step1Agent.tsx \
+  escalon-web/src/components/wizard/Step1Describe.tsx \
+  escalon-web/src/components/wizard/Step1TaskList.tsx \
+  escalon-web/src/components/wizard/Step1IntentCompare.tsx \
+  escalon-web/src/components/wizard/Step2Examples.tsx \
+  escalon-web/src/components/wizard/Step2IntentTasks.tsx \
+  escalon-web/src/components/wizard/Step2Examples.parser.ts \
+  escalon-web/src/components/wizard/Step2Examples.spec.ts \
+  escalon-web/src/components/wizard/Step3Calibrate.tsx \
+  escalon-web/src/components/wizard/Step4Confirm.tsx \
+  escalon-web/src/components/wizard/Step4Confirm.parser.ts \
+  escalon-web/src/components/wizard/Step4Confirm.spec.ts \
+  escalon-web/src/components/wizard/StepCompareModelsConfirm.tsx \
+  escalon-web/src/components/wizard/wizard-state-compare.ts \
+  escalon-web/src/components/wizard/wizard-state-compare.spec.ts \
+  escalon-web/src/components/bakeoff/BakeoffWizard.tsx
 ```
 
-If `gamma-web/src/components/bakeoff/` is now empty:
+If `escalon-web/src/components/bakeoff/` is now empty:
 
 ```bash
-rmdir gamma-web/src/components/bakeoff/
+rmdir escalon-web/src/components/bakeoff/
 ```
 
 - [ ] **Step 4: Run typecheck + tests**
 
 ```bash
-cd gamma-web && npx tsc --noEmit && npx vitest run
+cd escalon-web && npx tsc --noEmit && npx vitest run
 ```
 Expected: clean. Fix any orphan import errors that surface.
 
@@ -2872,22 +2872,22 @@ git commit -m "chore(web): delete cut + replaced routes and components
 `design-system/cognition.css` is 1612 lines. Remove rules that target only the cut routes/components.
 
 **Files:**
-- Modify: `gamma-web/src/design-system/cognition.css`
+- Modify: `escalon-web/src/design-system/cognition.css`
 
 - [ ] **Step 1: Identify dead-rule candidates**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && grep -nE '\.(run-sim|sim-grid|sim-panel|sim-event|run-sim-|bakeoff-(?!matrix|cell)|about-page|about-header|about-block|about-list|about-lede|start-|hero-trees|hero-path|hero-path-node)' gamma-web/src/design-system/cognition.css
+cd /Users/jollenshoulddai/Desktop/escalon && grep -nE '\.(run-sim|sim-grid|sim-panel|sim-event|run-sim-|bakeoff-(?!matrix|cell)|about-page|about-header|about-block|about-list|about-lede|start-|hero-trees|hero-path|hero-path-node)' escalon-web/src/design-system/cognition.css
 ```
 
-Cross-reference with `grep -rn` against `gamma-web/src` to confirm nothing live still uses each class. **Beware:** `Home.tsx` uses the hero-trees SVG; if `<HeroTrees>` was extracted from `LoopList`, the `.hero-trees` class is still used — keep it. Likewise `.about-list` is used by `Home.tsx` — keep.
+Cross-reference with `grep -rn` against `escalon-web/src` to confirm nothing live still uses each class. **Beware:** `Home.tsx` uses the hero-trees SVG; if `<HeroTrees>` was extracted from `LoopList`, the `.hero-trees` class is still used — keep it. Likewise `.about-list` is used by `Home.tsx` — keep.
 
 For classes that are confirmed unused after the deletions in Task 16, delete the rule block.
 
 - [ ] **Step 2: Smoke through every route in dev**
 
 ```bash
-cd gamma-web && npm run dev
+cd escalon-web && npm run dev
 ```
 
 Open in browser:
@@ -2903,7 +2903,7 @@ Verify no visual regressions. If something looks broken, the CSS pruning was ove
 - [ ] **Step 3: Commit**
 
 ```bash
-git add gamma-web/src/design-system/cognition.css
+git add escalon-web/src/design-system/cognition.css
 git commit -m "chore(web/css): prune rules for cut routes
 
 Removes ~N lines of dead CSS from cognition.css. Full file split
@@ -2924,7 +2924,7 @@ deferred to docs/ui-polish-plan.md."
 Find any route references and update to the new IA. Run:
 
 ```bash
-grep -nE '/loops|/about|/strategies|/rubrics|/sim|/start|/bakeoff' /Users/jollenshoulddai/Desktop/gamma/CLAUDE.md
+grep -nE '/loops|/about|/strategies|/rubrics|/sim|/start|/bakeoff' /Users/jollenshoulddai/Desktop/escalon/CLAUDE.md
 ```
 
 Update each match.
@@ -2932,7 +2932,7 @@ Update each match.
 - [ ] **Step 2: Update `README.md`**
 
 ```bash
-grep -nE '/loops|/about|/strategies|/rubrics|/sim|/start|/bakeoff' /Users/jollenshoulddai/Desktop/gamma/README.md
+grep -nE '/loops|/about|/strategies|/rubrics|/sim|/start|/bakeoff' /Users/jollenshoulddai/Desktop/escalon/README.md
 ```
 
 Update each.
@@ -2971,22 +2971,22 @@ of /loops/*, /about/, etc."
 - [ ] **Step 1: Run the full test suite**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma && uv run pytest
-cd gamma-web && npm test -- --run
+cd /Users/jollenshoulddai/Desktop/escalon && uv run pytest
+cd escalon-web && npm test -- --run
 ```
 Expected: all green.
 
 - [ ] **Step 2: Build + typecheck**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma/gamma-web && npm run build
+cd /Users/jollenshoulddai/Desktop/escalon/escalon-web && npm run build
 ```
 Expected: bundles cleanly. Fix any missed imports.
 
 - [ ] **Step 3: Run the lint configured in `package.json` if present**
 
 ```bash
-cd gamma-web && npm run lint 2>&1 || echo "(no lint script — skip)"
+cd escalon-web && npm run lint 2>&1 || echo "(no lint script — skip)"
 ```
 
 - [ ] **Step 4: Manual E2E checklist**

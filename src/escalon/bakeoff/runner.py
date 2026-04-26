@@ -5,10 +5,10 @@ import time
 from datetime import datetime, timezone
 from typing import Awaitable, Callable, Protocol
 
-from gamma.agents.base import Trace, TraceStep
-from gamma.bakeoff.config import BakeoffTask, BakeoffResult
-from gamma.bakeoff.storage import BakeoffStorage
-from gamma.eval.base import Evaluator
+from escalon.agents.base import Trace, TraceStep
+from escalon.bakeoff.config import BakeoffTask, BakeoffResult
+from escalon.bakeoff.storage import BakeoffStorage
+from escalon.eval.base import Evaluator
 
 
 def _utcnow() -> datetime:
@@ -20,7 +20,7 @@ class Executor(Protocol):
 
 
 def _build_trace(model: str, task_input: str, output: str) -> Trace:
-    """Build a gamma Trace from a bake-off cell so rubric/council evaluators can score it.
+    """Build a escalon Trace from a bake-off cell so rubric/council evaluators can score it.
 
     Uses input={"task": ...} so RubricEvaluator's task_description extraction (which reads
     `trace.input.get("task", "")`) works. Bake-off "prompt" is the rubric "task".
@@ -111,7 +111,7 @@ async def run_bakeoff(
 
 # === OpenRouter executor (T6) — bundled here for cohesion ===
 
-from gamma.eval.openrouter_client import OpenRouterClient
+from escalon.eval.openrouter_client import OpenRouterClient
 
 
 class OpenRouterExecutor:

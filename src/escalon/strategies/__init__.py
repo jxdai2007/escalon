@@ -1,7 +1,7 @@
 """Strategy library v0. DESIGN §5.7.
 
 Import side-effects register strategies in strategies.base._REGISTRY.
-Consumers use `gamma.strategies.base.get(name)` to fetch.
+Consumers use `escalon.strategies.base.get(name)` to fetch.
 """
 
 from __future__ import annotations

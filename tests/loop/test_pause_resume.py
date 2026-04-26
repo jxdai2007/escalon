@@ -11,12 +11,12 @@ import sqlite3
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, Trace
-from gamma.api.models import Diagnosis, StrategyPick
-from gamma.loop.config import AgentVersion, Budget, LoopConfig
-from gamma.loop.engine import run_loop
-from gamma.loop import pause_registry
-from gamma.loop.storage import init_schema, insert_loop, is_loop_paused
+from escalon.agents.base import AgentSpec, Block, Trace
+from escalon.api.models import Diagnosis, StrategyPick
+from escalon.loop.config import AgentVersion, Budget, LoopConfig
+from escalon.loop.engine import run_loop
+from escalon.loop import pause_registry
+from escalon.loop.storage import init_schema, insert_loop, is_loop_paused
 
 
 def _spec():
@@ -113,7 +113,7 @@ async def test_pause_endpoint_persists_and_emits(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
     db_path = tmp_path / "loops.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db_path))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db_path))
 
     # init schema + insert a loop row directly
     c = sqlite3.connect(db_path, isolation_level=None)
@@ -123,7 +123,7 @@ async def test_pause_endpoint_persists_and_emits(tmp_path, monkeypatch):
                 budget_json='{"max_iterations": 1}', continues_from_loop_id=None)
     c.close()
 
-    from gamma.api.main import app
+    from escalon.api.main import app
     client = TestClient(app)
 
     r = client.post("/api/loops/L_api/pause")
@@ -157,12 +157,12 @@ async def test_pause_endpoint_persists_and_emits(tmp_path, monkeypatch):
 async def test_pause_404_for_unknown_loop(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     db_path = tmp_path / "loops.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db_path))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db_path))
     c = sqlite3.connect(db_path, isolation_level=None)
     init_schema(c)
     c.close()
 
-    from gamma.api.main import app
+    from escalon.api.main import app
     client = TestClient(app)
     r = client.post("/api/loops/L_missing/pause")
     assert r.status_code == 404

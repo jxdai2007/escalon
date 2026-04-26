@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Unify gamma's eval lane behind an `Evaluator` protocol, expose pipeline models in the wizard, ship a 30-seat cheap-LLM `CouncilEvaluator` with histogram UI, and add a 6-dim rubric preset. Foundation for Plan B (bake-off).
+**Goal:** Unify escalon's eval lane behind an `Evaluator` protocol, expose pipeline models in the wizard, ship a 30-seat cheap-LLM `CouncilEvaluator` with histogram UI, and add a 6-dim rubric preset. Foundation for Plan B (bake-off).
 
-**Architecture:** New `Evaluator` protocol (`src/gamma/eval/base.py`) with `RubricEvaluator` shim wrapping the existing rubric path. Engine calls `evaluator.score()`; result `metadata` flows into `LineageNode.eval_metadata`. New `OpenRouter` async client backs `CouncilEvaluator`, which runs 30 (model, persona) seats in parallel, returns mean/median/std/distribution. Wizard exposes per-role model dropdowns and a rubric-preset picker.
+**Architecture:** New `Evaluator` protocol (`src/escalon/eval/base.py`) with `RubricEvaluator` shim wrapping the existing rubric path. Engine calls `evaluator.score()`; result `metadata` flows into `LineageNode.eval_metadata`. New `OpenRouter` async client backs `CouncilEvaluator`, which runs 30 (model, persona) seats in parallel, returns mean/median/std/distribution. Wizard exposes per-role model dropdowns and a rubric-preset picker.
 
 **Tech Stack:** Python 3.12, Pydantic v2, FastAPI, SQLite (sql.js compat), httpx, pytest + pytest-asyncio, hypothesis-NOT-required-for-A. React 18, ReactFlow, Zustand, React Query, hand-rolled SVG (no chart lib).
 
@@ -13,7 +13,7 @@
 **Pre-conditions:**
 - Working tree must be clean before starting. `git status` should show no uncommitted changes that would conflict with the files this plan touches. Commit or stash existing WIP first.
 - Python venv active: `source .venv/bin/activate`
-- Frontend deps installed: `cd gamma-web && npm install`
+- Frontend deps installed: `cd escalon-web && npm install`
 - `OPENROUTER_API_KEY` env var set for live tests (mocked in unit tests).
 
 ---
@@ -24,34 +24,34 @@
 
 | Path | Purpose |
 |------|---------|
-| `src/gamma/eval/base.py` | `Evaluator` protocol, `EvaluatorResult`, `StackedEvaluator` |
-| `src/gamma/eval/openrouter_client.py` | Async OpenRouter wrapper w/ retry+jitter |
-| `src/gamma/eval/council.py` | `CouncilEvaluator`, `CouncilConfig`, seat assignment, aggregation |
-| `src/gamma/eval/personas.yaml` | ~15 hand-crafted persona archetypes |
-| `src/gamma/api/openrouter.py` | `GET /api/openrouter/models` proxy with cache |
+| `src/escalon/eval/base.py` | `Evaluator` protocol, `EvaluatorResult`, `StackedEvaluator` |
+| `src/escalon/eval/openrouter_client.py` | Async OpenRouter wrapper w/ retry+jitter |
+| `src/escalon/eval/council.py` | `CouncilEvaluator`, `CouncilConfig`, seat assignment, aggregation |
+| `src/escalon/eval/personas.yaml` | ~15 hand-crafted persona archetypes |
+| `src/escalon/api/openrouter.py` | `GET /api/openrouter/models` proxy with cache |
 | `tests/eval/test_base.py` | Protocol + stacked evaluator tests |
 | `tests/eval/test_council.py` | Seat assignment, aggregation, quorum tests |
 | `tests/eval/test_openrouter_client.py` | Retry, jitter, rate-limit handling tests |
 | `tests/api/test_openrouter_endpoint.py` | Catalog endpoint tests |
-| `gamma-web/src/lib/openrouter.ts` | Frontend OpenRouter catalog fetch + types |
-| `gamma-web/src/components/CouncilHistogram.tsx` | Distribution histogram SVG |
+| `escalon-web/src/lib/openrouter.ts` | Frontend OpenRouter catalog fetch + types |
+| `escalon-web/src/components/CouncilHistogram.tsx` | Distribution histogram SVG |
 
 **Modified files**
 
 | Path | Reason |
 |------|--------|
-| `src/gamma/eval/rubric.py` | Add `RubricEvaluator` shim, `RUBRIC_PRESET_6DIM` constant |
-| `src/gamma/loop/lineage.py` | Add `eval_metadata: dict` field |
-| `src/gamma/loop/storage.py` | Add `eval_metadata` JSON column to lineage rows |
-| `src/gamma/loop/config.py` | Add `evaluator`, `models: PipelineModels` |
-| `src/gamma/loop/real_pipeline.py` | Use `Evaluator` instance; read pipeline models from config |
-| `src/gamma/loop/engine.py` | Call `evaluator.score()`, plumb `eval_metadata` |
-| `src/gamma/api/models.py` | Add `PipelineModels` |
-| `src/gamma/api/main.py` | Mount `/api/openrouter` router |
-| `src/gamma/api/loops.py` | Include `eval_metadata` in node-detail response |
+| `src/escalon/eval/rubric.py` | Add `RubricEvaluator` shim, `RUBRIC_PRESET_6DIM` constant |
+| `src/escalon/loop/lineage.py` | Add `eval_metadata: dict` field |
+| `src/escalon/loop/storage.py` | Add `eval_metadata` JSON column to lineage rows |
+| `src/escalon/loop/config.py` | Add `evaluator`, `models: PipelineModels` |
+| `src/escalon/loop/real_pipeline.py` | Use `Evaluator` instance; read pipeline models from config |
+| `src/escalon/loop/engine.py` | Call `evaluator.score()`, plumb `eval_metadata` |
+| `src/escalon/api/models.py` | Add `PipelineModels` |
+| `src/escalon/api/main.py` | Mount `/api/openrouter` router |
+| `src/escalon/api/loops.py` | Include `eval_metadata` in node-detail response |
 | `pyproject.toml` | Add `pyyaml` if missing |
-| `gamma-web/src/components/NodeDetailPanel.tsx` | Render histogram when `eval_metadata.council` present |
-| `gamma-web/src/components/wizard/Step1Agent.tsx` | Add rubric-preset picker + per-role model picker |
+| `escalon-web/src/components/NodeDetailPanel.tsx` | Render histogram when `eval_metadata.council` present |
+| `escalon-web/src/components/wizard/Step1Agent.tsx` | Add rubric-preset picker + per-role model picker |
 
 ---
 
@@ -60,7 +60,7 @@
 ### Task 1: Evaluator protocol + EvaluatorResult
 
 **Files:**
-- Create: `src/gamma/eval/base.py`
+- Create: `src/escalon/eval/base.py`
 - Create: `tests/eval/test_base.py`
 
 - [ ] **Step 1: Write the failing tests**
@@ -69,7 +69,7 @@
 # tests/eval/test_base.py
 import pytest
 from pydantic import ValidationError
-from gamma.eval.base import EvaluatorResult, StackedEvaluator
+from escalon.eval.base import EvaluatorResult, StackedEvaluator
 
 
 def test_evaluator_result_normalizes_score():
@@ -123,12 +123,12 @@ async def test_stacked_evaluator_propagates_per_criterion_union():
 - [ ] **Step 2: Run tests to verify failure**
 
 Run: `pytest tests/eval/test_base.py -v`
-Expected: FAIL — `ModuleNotFoundError: No module named 'gamma.eval.base'`
+Expected: FAIL — `ModuleNotFoundError: No module named 'escalon.eval.base'`
 
 - [ ] **Step 3: Implement protocol + result + stacked**
 
 ```python
-# src/gamma/eval/base.py
+# src/escalon/eval/base.py
 from __future__ import annotations
 
 from typing import Any, Protocol, runtime_checkable
@@ -157,8 +157,8 @@ class Evaluator(Protocol):
 
     async def score(
         self,
-        trace,                                    # gamma.loop.canonical.Trace
-        rubric,                                   # gamma.api.models.Rubric
+        trace,                                    # escalon.loop.canonical.Trace
+        rubric,                                   # escalon.api.models.Rubric
         ideal_output: str | None = None,
     ) -> EvaluatorResult: ...
 
@@ -202,7 +202,7 @@ Expected: PASS — all 4 tests
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/eval/base.py tests/eval/test_base.py
+git add src/escalon/eval/base.py tests/eval/test_base.py
 git commit -m "feat(eval): add Evaluator protocol + EvaluatorResult + StackedEvaluator"
 ```
 
@@ -211,9 +211,9 @@ git commit -m "feat(eval): add Evaluator protocol + EvaluatorResult + StackedEva
 ### Task 2: Add `eval_metadata` to `LineageNode` + storage round-trip
 
 **Files:**
-- Modify: `src/gamma/loop/lineage.py`
-- Modify: `src/gamma/loop/storage.py`
-- Modify: `src/gamma/api/loops.py` (node-detail serializer)
+- Modify: `src/escalon/loop/lineage.py`
+- Modify: `src/escalon/loop/storage.py`
+- Modify: `src/escalon/api/loops.py` (node-detail serializer)
 - Test: `tests/loop/test_lineage_eval_metadata.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -222,8 +222,8 @@ git commit -m "feat(eval): add Evaluator protocol + EvaluatorResult + StackedEva
 # tests/loop/test_lineage_eval_metadata.py
 import pytest
 from datetime import datetime, timezone
-from gamma.loop.lineage import LineageNode
-from gamma.loop.config import AgentVersion, AgentSpec
+from escalon.loop.lineage import LineageNode
+from escalon.loop.config import AgentVersion, AgentSpec
 
 
 def _make_node(eval_metadata: dict | None = None) -> LineageNode:
@@ -256,10 +256,10 @@ Expected: FAIL — `LineageNode` has no `eval_metadata` field.
 
 - [ ] **Step 3: Add field to `LineageNode`**
 
-Locate `class LineageNode(BaseModel)` in `src/gamma/loop/lineage.py:14-31` and add the field:
+Locate `class LineageNode(BaseModel)` in `src/escalon/loop/lineage.py:14-31` and add the field:
 
 ```python
-# src/gamma/loop/lineage.py — additions only
+# src/escalon/loop/lineage.py — additions only
 from pydantic import Field
 
 class LineageNode(BaseModel):
@@ -278,7 +278,7 @@ Append to `tests/loop/test_lineage_eval_metadata.py`:
 
 ```python
 def test_storage_roundtrip_preserves_eval_metadata(tmp_path):
-    from gamma.loop.storage import LoopStorage
+    from escalon.loop.storage import LoopStorage
     storage = LoopStorage(tmp_path / "test.db")
     storage.init_schema()
 
@@ -292,10 +292,10 @@ def test_storage_roundtrip_preserves_eval_metadata(tmp_path):
 
 - [ ] **Step 6: Verify storage write/read JSON-encodes eval_metadata**
 
-Open `src/gamma/loop/storage.py`. Find the `insert_lineage_node` and the lineage row reader. Add an `eval_metadata` column to the schema and round-trip via `json.dumps` / `json.loads`:
+Open `src/escalon/loop/storage.py`. Find the `insert_lineage_node` and the lineage row reader. Add an `eval_metadata` column to the schema and round-trip via `json.dumps` / `json.loads`:
 
 ```python
-# src/gamma/loop/storage.py — additions
+# src/escalon/loop/storage.py — additions
 import json
 
 # In init_schema(): add column to CREATE TABLE lineage_nodes
@@ -327,10 +327,10 @@ Expected: PASS — including the round-trip case.
 
 - [ ] **Step 8: Update node-detail API serializer**
 
-In `src/gamma/api/loops.py` (the node-detail endpoint at `loops.py:199-238` per the spec), include `eval_metadata` in the response:
+In `src/escalon/api/loops.py` (the node-detail endpoint at `loops.py:199-238` per the spec), include `eval_metadata` in the response:
 
 ```python
-# src/gamma/api/loops.py — node-detail response payload
+# src/escalon/api/loops.py — node-detail response payload
 return {
     # ... existing keys ...
     "eval_metadata": node.eval_metadata,
@@ -345,7 +345,7 @@ Expected: PASS — all existing loop tests + the new eval_metadata tests.
 - [ ] **Step 10: Commit**
 
 ```bash
-git add src/gamma/loop/lineage.py src/gamma/loop/storage.py src/gamma/api/loops.py tests/loop/test_lineage_eval_metadata.py
+git add src/escalon/loop/lineage.py src/escalon/loop/storage.py src/escalon/api/loops.py tests/loop/test_lineage_eval_metadata.py
 git commit -m "feat(lineage): add eval_metadata field with storage round-trip"
 ```
 
@@ -354,7 +354,7 @@ git commit -m "feat(lineage): add eval_metadata field with storage round-trip"
 ### Task 3: Wrap existing rubric path in `RubricEvaluator`
 
 **Files:**
-- Modify: `src/gamma/eval/rubric.py`
+- Modify: `src/escalon/eval/rubric.py`
 - Test: `tests/eval/test_rubric_evaluator.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -362,10 +362,10 @@ git commit -m "feat(lineage): add eval_metadata field with storage round-trip"
 ```python
 # tests/eval/test_rubric_evaluator.py
 import pytest
-from gamma.eval.base import EvaluatorResult
-from gamma.eval.rubric import RubricEvaluator
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.loop.canonical import Trace
+from escalon.eval.base import EvaluatorResult
+from escalon.eval.rubric import RubricEvaluator
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.loop.canonical import Trace
 
 
 @pytest.mark.asyncio
@@ -375,10 +375,10 @@ async def test_rubric_evaluator_returns_normalized_score(monkeypatch):
 
     # Monkeypatch the underlying RubricEvaluator scoring to a fixed value.
     async def fake_evaluate_trajectory(self, trace, rubric):
-        from gamma.eval.rubric import TrajectoryEval
+        from escalon.eval.rubric import TrajectoryEval
         return TrajectoryEval(total=4.0, per_criterion={"quality": 4.0}, rationale="ok")
 
-    from gamma.eval.rubric import RubricEvaluator as _RE
+    from escalon.eval.rubric import RubricEvaluator as _RE
     monkeypatch.setattr(_RE, "evaluate_trajectory", fake_evaluate_trajectory)
 
     evaluator = RubricEvaluator(model="anthropic/claude-haiku")
@@ -397,12 +397,12 @@ Expected: FAIL — `RubricEvaluator.score` does not yet conform to protocol or m
 
 - [ ] **Step 3: Add `score()` method to `RubricEvaluator`**
 
-In `src/gamma/eval/rubric.py`, add an `async def score(...)` to the existing `RubricEvaluator` class that wraps the existing `evaluate_trajectory` and conforms to the `Evaluator` protocol. Keep `evaluate_trajectory` for backward compatibility.
+In `src/escalon/eval/rubric.py`, add an `async def score(...)` to the existing `RubricEvaluator` class that wraps the existing `evaluate_trajectory` and conforms to the `Evaluator` protocol. Keep `evaluate_trajectory` for backward compatibility.
 
 ```python
-# src/gamma/eval/rubric.py — additions to RubricEvaluator
+# src/escalon/eval/rubric.py — additions to RubricEvaluator
 import time
-from gamma.eval.base import EvaluatorResult
+from escalon.eval.base import EvaluatorResult
 
 
 class RubricEvaluator:
@@ -443,8 +443,8 @@ Append to the same test file:
 
 ```python
 def test_rubric_evaluator_conforms_to_protocol():
-    from gamma.eval.base import Evaluator
-    from gamma.eval.rubric import RubricEvaluator
+    from escalon.eval.base import Evaluator
+    from escalon.eval.rubric import RubricEvaluator
     e = RubricEvaluator(model="anthropic/claude-haiku")
     assert isinstance(e, Evaluator)
 ```
@@ -455,7 +455,7 @@ Expected: PASS
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/gamma/eval/rubric.py tests/eval/test_rubric_evaluator.py
+git add src/escalon/eval/rubric.py tests/eval/test_rubric_evaluator.py
 git commit -m "feat(eval): wrap RubricEvaluator in Evaluator protocol"
 ```
 
@@ -464,9 +464,9 @@ git commit -m "feat(eval): wrap RubricEvaluator in Evaluator protocol"
 ### Task 4: Plumb `Evaluator` into engine + real_pipeline
 
 **Files:**
-- Modify: `src/gamma/loop/real_pipeline.py`
-- Modify: `src/gamma/loop/engine.py`
-- Modify: `src/gamma/loop/config.py`
+- Modify: `src/escalon/loop/real_pipeline.py`
+- Modify: `src/escalon/loop/engine.py`
+- Modify: `src/escalon/loop/config.py`
 - Test: `tests/loop/test_evaluator_plumbing.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -474,7 +474,7 @@ git commit -m "feat(eval): wrap RubricEvaluator in Evaluator protocol"
 ```python
 # tests/loop/test_evaluator_plumbing.py
 import pytest
-from gamma.loop.config import LoopConfig
+from escalon.loop.config import LoopConfig
 
 
 def test_loop_config_default_evaluator_is_rubric():
@@ -502,7 +502,7 @@ def test_loop_config_accepts_dict_evaluator_for_stacked():
     assert cfg.evaluator["name"] == "stacked"
 ```
 
-Note: replace `agent=...` with the minimum existing `LoopConfig` shape — read `src/gamma/loop/config.py` to confirm required fields.
+Note: replace `agent=...` with the minimum existing `LoopConfig` shape — read `src/escalon/loop/config.py` to confirm required fields.
 
 - [ ] **Step 2: Run test to verify failure**
 
@@ -512,7 +512,7 @@ Expected: FAIL — `LoopConfig` has no `evaluator` field.
 - [ ] **Step 3: Add `evaluator` field to `LoopConfig`**
 
 ```python
-# src/gamma/loop/config.py — addition to LoopConfig
+# src/escalon/loop/config.py — addition to LoopConfig
 class LoopConfig(BaseModel):
     # ... existing fields ...
     evaluator: str | dict = "rubric"
@@ -525,12 +525,12 @@ Expected: PASS — config tests.
 
 - [ ] **Step 5: Build evaluator factory**
 
-Add a factory in `src/gamma/eval/__init__.py` (or new `src/gamma/eval/factory.py` if package init has policy):
+Add a factory in `src/escalon/eval/__init__.py` (or new `src/escalon/eval/factory.py` if package init has policy):
 
 ```python
-# src/gamma/eval/factory.py
-from gamma.eval.base import Evaluator, StackedEvaluator
-from gamma.eval.rubric import RubricEvaluator
+# src/escalon/eval/factory.py
+from escalon.eval.base import Evaluator, StackedEvaluator
+from escalon.eval.rubric import RubricEvaluator
 
 
 def build_evaluator(spec: str | dict, *, models: dict[str, str]) -> Evaluator:
@@ -555,7 +555,7 @@ def _build_named(name: str, *, models: dict[str, str], **kwargs) -> Evaluator:
     if name == "rubric":
         return RubricEvaluator(model=models["judge"])
     if name == "council":
-        from gamma.eval.council import CouncilEvaluator, CouncilConfig
+        from escalon.eval.council import CouncilEvaluator, CouncilConfig
         config = CouncilConfig(**kwargs) if kwargs else CouncilConfig()
         return CouncilEvaluator(config=config)
     raise ValueError(f"unknown evaluator name: {name!r}")
@@ -563,11 +563,11 @@ def _build_named(name: str, *, models: dict[str, str], **kwargs) -> Evaluator:
 
 - [ ] **Step 6: Refactor `real_pipeline.build_real_pipeline` to use factory**
 
-In `src/gamma/loop/real_pipeline.py`, replace the existing `eval_fn` closure with an `Evaluator` instance built from `cfg.evaluator`:
+In `src/escalon/loop/real_pipeline.py`, replace the existing `eval_fn` closure with an `Evaluator` instance built from `cfg.evaluator`:
 
 ```python
-# src/gamma/loop/real_pipeline.py — replace eval_fn closure
-from gamma.eval.factory import build_evaluator
+# src/escalon/loop/real_pipeline.py — replace eval_fn closure
+from escalon.eval.factory import build_evaluator
 
 def build_real_pipeline(cfg: LoopConfig) -> dict:
     # ... existing setup ...
@@ -586,10 +586,10 @@ The key shift: pipeline returns an `evaluator` instance instead of an `eval_fn` 
 
 - [ ] **Step 7: Refactor `engine.py` to call `evaluator.score()`**
 
-In `src/gamma/loop/engine.py` (around line 157 per the spec — the line `traces_v, score_v = await eval_fn(variant.spec, cfg.eval_batch)`):
+In `src/escalon/loop/engine.py` (around line 157 per the spec — the line `traces_v, score_v = await eval_fn(variant.spec, cfg.eval_batch)`):
 
 ```python
-# src/gamma/loop/engine.py — replace eval_fn invocation
+# src/escalon/loop/engine.py — replace eval_fn invocation
 traces_v: list[Trace] = []
 per_criterion_agg: dict[str, list[float]] = {}
 metadata_agg: dict = {}
@@ -672,7 +672,7 @@ Expected: PASS — every existing loop test still passes (default rubric path pr
 - [ ] **Step 10: Commit**
 
 ```bash
-git add src/gamma/eval/factory.py src/gamma/eval/__init__.py src/gamma/loop/config.py src/gamma/loop/real_pipeline.py src/gamma/loop/engine.py src/gamma/loop/lineage.py tests/loop/test_evaluator_plumbing.py
+git add src/escalon/eval/factory.py src/escalon/eval/__init__.py src/escalon/loop/config.py src/escalon/loop/real_pipeline.py src/escalon/loop/engine.py src/escalon/loop/lineage.py tests/loop/test_evaluator_plumbing.py
 git commit -m "feat(loop): plumb Evaluator into engine via factory; default rubric"
 ```
 
@@ -681,22 +681,22 @@ git commit -m "feat(loop): plumb Evaluator into engine via factory; default rubr
 ### Task 5: Add `PipelineModels` block + read from config
 
 **Files:**
-- Modify: `src/gamma/api/models.py`
-- Modify: `src/gamma/loop/config.py`
-- Modify: `src/gamma/loop/real_pipeline.py`
+- Modify: `src/escalon/api/models.py`
+- Modify: `src/escalon/loop/config.py`
+- Modify: `src/escalon/loop/real_pipeline.py`
 - Test: `tests/loop/test_pipeline_models.py`
 
 - [ ] **Step 1: Read current hardcoded model strings**
 
-Open `src/gamma/loop/real_pipeline.py` and locate the model constants used for executor / judge / mutator. Note their exact string values.
+Open `src/escalon/loop/real_pipeline.py` and locate the model constants used for executor / judge / mutator. Note their exact string values.
 
 - [ ] **Step 2: Write the failing test**
 
 ```python
 # tests/loop/test_pipeline_models.py
 import pytest
-from gamma.api.models import PipelineModels
-from gamma.loop.config import LoopConfig
+from escalon.api.models import PipelineModels
+from escalon.loop.config import LoopConfig
 
 
 def test_pipeline_models_default_values_present():
@@ -738,7 +738,7 @@ Expected: FAIL — `PipelineModels` does not exist.
 - [ ] **Step 4: Implement `PipelineModels`**
 
 ```python
-# src/gamma/api/models.py — addition
+# src/escalon/api/models.py — addition
 class PipelineModels(BaseModel):
     executor: str = "anthropic/claude-haiku"      # replace with current hardcoded value from Step 1
     judge: str = "anthropic/claude-haiku"          # replace with current hardcoded value
@@ -746,8 +746,8 @@ class PipelineModels(BaseModel):
 ```
 
 ```python
-# src/gamma/loop/config.py — addition to LoopConfig
-from gamma.api.models import PipelineModels
+# src/escalon/loop/config.py — addition to LoopConfig
+from escalon.api.models import PipelineModels
 
 class LoopConfig(BaseModel):
     # ... existing fields ...
@@ -764,7 +764,7 @@ Expected: PASS
 Replace the hardcoded model constants in `real_pipeline.py` with `cfg.models.executor`, `cfg.models.judge`, `cfg.models.mutator` reads. Provide a helper:
 
 ```python
-# src/gamma/loop/real_pipeline.py
+# src/escalon/loop/real_pipeline.py
 def _resolve_pipeline_models(cfg: LoopConfig) -> dict[str, str]:
     return {
         "executor": cfg.models.executor,
@@ -783,7 +783,7 @@ Expected: PASS — every existing test (defaults preserve original model strings
 - [ ] **Step 8: Commit**
 
 ```bash
-git add src/gamma/api/models.py src/gamma/loop/config.py src/gamma/loop/real_pipeline.py tests/loop/test_pipeline_models.py
+git add src/escalon/api/models.py src/escalon/loop/config.py src/escalon/loop/real_pipeline.py tests/loop/test_pipeline_models.py
 git commit -m "feat(loop): add PipelineModels config; pipeline reads models from config"
 ```
 
@@ -792,7 +792,7 @@ git commit -m "feat(loop): add PipelineModels config; pipeline reads models from
 ### Task 6: OpenRouter async client
 
 **Files:**
-- Create: `src/gamma/eval/openrouter_client.py`
+- Create: `src/escalon/eval/openrouter_client.py`
 - Create: `tests/eval/test_openrouter_client.py`
 - Modify: `pyproject.toml` (confirm `httpx` present; add if missing)
 
@@ -802,7 +802,7 @@ git commit -m "feat(loop): add PipelineModels config; pipeline reads models from
 # tests/eval/test_openrouter_client.py
 import pytest
 import httpx
-from gamma.eval.openrouter_client import OpenRouterClient, RateLimitError
+from escalon.eval.openrouter_client import OpenRouterClient, RateLimitError
 
 
 @pytest.mark.asyncio
@@ -878,7 +878,7 @@ Expected: FAIL — module does not exist.
 - [ ] **Step 3: Implement client**
 
 ```python
-# src/gamma/eval/openrouter_client.py
+# src/escalon/eval/openrouter_client.py
 from __future__ import annotations
 
 import asyncio
@@ -997,7 +997,7 @@ Expected: PASS — all 4 tests.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/eval/openrouter_client.py tests/eval/test_openrouter_client.py pyproject.toml
+git add src/escalon/eval/openrouter_client.py tests/eval/test_openrouter_client.py pyproject.toml
 git commit -m "feat(eval): add OpenRouter async client with retry+jitter"
 ```
 
@@ -1006,8 +1006,8 @@ git commit -m "feat(eval): add OpenRouter async client with retry+jitter"
 ### Task 7: `GET /api/openrouter/models` endpoint with cache
 
 **Files:**
-- Create: `src/gamma/api/openrouter.py`
-- Modify: `src/gamma/api/main.py`
+- Create: `src/escalon/api/openrouter.py`
+- Modify: `src/escalon/api/main.py`
 - Test: `tests/api/test_openrouter_endpoint.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -1018,8 +1018,8 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch
 
-from gamma.api.main import app
-from gamma.eval.openrouter_client import ModelInfo
+from escalon.api.main import app
+from escalon.eval.openrouter_client import ModelInfo
 
 
 @pytest.fixture
@@ -1032,9 +1032,9 @@ def test_list_openrouter_models_returns_catalog(client):
         ModelInfo(id="openai/gpt-4o-mini", context_length=128000, prompt_price_per_token=0.00000015),
         ModelInfo(id="anthropic/claude-haiku", context_length=200000, prompt_price_per_token=0.00000025),
     ]
-    with patch("gamma.api.openrouter._fetch_models", AsyncMock(return_value=fake_models)):
+    with patch("escalon.api.openrouter._fetch_models", AsyncMock(return_value=fake_models)):
         # Bust cache
-        from gamma.api.openrouter import _cache
+        from escalon.api.openrouter import _cache
         _cache.clear()
         resp = client.get("/api/openrouter/models")
     assert resp.status_code == 200
@@ -1044,10 +1044,10 @@ def test_list_openrouter_models_returns_catalog(client):
 
 
 def test_list_openrouter_models_uses_cache(client):
-    from gamma.api.openrouter import _cache
+    from escalon.api.openrouter import _cache
     _cache.clear()
     fake_models = [ModelInfo(id="x", context_length=1, prompt_price_per_token=0.0)]
-    with patch("gamma.api.openrouter._fetch_models", AsyncMock(return_value=fake_models)) as mock_fetch:
+    with patch("escalon.api.openrouter._fetch_models", AsyncMock(return_value=fake_models)) as mock_fetch:
         client.get("/api/openrouter/models")
         client.get("/api/openrouter/models")
         assert mock_fetch.call_count == 1                # cached on second call
@@ -1061,13 +1061,13 @@ Expected: FAIL — endpoint not registered.
 - [ ] **Step 3: Implement endpoint with TTL cache**
 
 ```python
-# src/gamma/api/openrouter.py
+# src/escalon/api/openrouter.py
 from __future__ import annotations
 
 import time
 from fastapi import APIRouter, HTTPException
 
-from gamma.eval.openrouter_client import OpenRouterClient, ModelInfo, OpenRouterError
+from escalon.eval.openrouter_client import OpenRouterClient, ModelInfo, OpenRouterError
 
 
 router = APIRouter(prefix="/api/openrouter", tags=["openrouter"])
@@ -1108,8 +1108,8 @@ async def list_models():
 - [ ] **Step 4: Mount router in `main.py`**
 
 ```python
-# src/gamma/api/main.py — addition
-from gamma.api.openrouter import router as openrouter_router
+# src/escalon/api/main.py — addition
+from escalon.api.openrouter import router as openrouter_router
 app.include_router(openrouter_router)
 ```
 
@@ -1121,7 +1121,7 @@ Expected: PASS — both tests.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/gamma/api/openrouter.py src/gamma/api/main.py tests/api/test_openrouter_endpoint.py
+git add src/escalon/api/openrouter.py src/escalon/api/main.py tests/api/test_openrouter_endpoint.py
 git commit -m "feat(api): GET /api/openrouter/models with 1h TTL cache"
 ```
 
@@ -1130,15 +1130,15 @@ git commit -m "feat(api): GET /api/openrouter/models with 1h TTL cache"
 ### Task 8: 6-dim rubric preset constant
 
 **Files:**
-- Modify: `src/gamma/eval/rubric.py`
+- Modify: `src/escalon/eval/rubric.py`
 - Test: `tests/eval/test_rubric_presets.py`
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
 # tests/eval/test_rubric_presets.py
-from gamma.eval.rubric import RUBRIC_PRESET_6DIM
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.eval.rubric import RUBRIC_PRESET_6DIM
+from escalon.api.models import Rubric, RubricCriterion
 
 
 def test_rubric_preset_6dim_has_six_criteria():
@@ -1159,8 +1159,8 @@ Expected: FAIL — `RUBRIC_PRESET_6DIM` not defined.
 - [ ] **Step 3: Add the constant**
 
 ```python
-# src/gamma/eval/rubric.py — addition near other RUBRIC_* constants
-from gamma.api.models import Rubric, RubricCriterion
+# src/escalon/eval/rubric.py — addition near other RUBRIC_* constants
+from escalon.api.models import Rubric, RubricCriterion
 
 
 RUBRIC_PRESET_6DIM = Rubric(criteria=[
@@ -1181,7 +1181,7 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/eval/rubric.py tests/eval/test_rubric_presets.py
+git add src/escalon/eval/rubric.py tests/eval/test_rubric_presets.py
 git commit -m "feat(eval): add RUBRIC_PRESET_6DIM constant"
 ```
 
@@ -1190,15 +1190,15 @@ git commit -m "feat(eval): add RUBRIC_PRESET_6DIM constant"
 ### Task 9: Persona library YAML + loader
 
 **Files:**
-- Create: `src/gamma/eval/personas.yaml`
-- Create: `src/gamma/eval/personas.py` (loader)
+- Create: `src/escalon/eval/personas.yaml`
+- Create: `src/escalon/eval/personas.py` (loader)
 - Test: `tests/eval/test_personas.py`
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
 # tests/eval/test_personas.py
-from gamma.eval.personas import load_personas, Persona
+from escalon.eval.personas import load_personas, Persona
 
 
 def test_personas_load_returns_at_least_15():
@@ -1225,7 +1225,7 @@ Expected: FAIL — module does not exist.
 - [ ] **Step 3: Author personas YAML (15 archetypes)**
 
 ```yaml
-# src/gamma/eval/personas.yaml
+# src/escalon/eval/personas.yaml
 - name: skeptical_engineer
   system: |
     You are a senior engineer who has been burned by hype. You score outputs strictly.
@@ -1308,7 +1308,7 @@ Expected: FAIL — module does not exist.
 - [ ] **Step 4: Implement loader**
 
 ```python
-# src/gamma/eval/personas.py
+# src/escalon/eval/personas.py
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -1346,7 +1346,7 @@ Expected: PASS
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/gamma/eval/personas.yaml src/gamma/eval/personas.py tests/eval/test_personas.py
+git add src/escalon/eval/personas.yaml src/escalon/eval/personas.py tests/eval/test_personas.py
 git commit -m "feat(eval): add 15 persona archetypes and YAML loader"
 ```
 
@@ -1355,14 +1355,14 @@ git commit -m "feat(eval): add 15 persona archetypes and YAML loader"
 ### Task 10: `CouncilConfig` + deterministic seat assignment
 
 **Files:**
-- Create: `src/gamma/eval/council.py` (partial — config + seats only this task)
+- Create: `src/escalon/eval/council.py` (partial — config + seats only this task)
 - Test: `tests/eval/test_council_seats.py`
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
 # tests/eval/test_council_seats.py
-from gamma.eval.council import CouncilConfig, assign_seats
+from escalon.eval.council import CouncilConfig, assign_seats
 
 
 def test_default_council_has_30_seats():
@@ -1405,7 +1405,7 @@ Expected: FAIL — module does not exist.
 - [ ] **Step 3: Implement config + seat assignment**
 
 ```python
-# src/gamma/eval/council.py
+# src/escalon/eval/council.py
 from __future__ import annotations
 
 import random
@@ -1413,7 +1413,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
 
-from gamma.eval.personas import load_personas
+from escalon.eval.personas import load_personas
 
 
 DEFAULT_ROSTER = [
@@ -1474,7 +1474,7 @@ Expected: PASS — all 5 tests.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/eval/council.py tests/eval/test_council_seats.py
+git add src/escalon/eval/council.py tests/eval/test_council_seats.py
 git commit -m "feat(eval): CouncilConfig with deterministic seat assignment"
 ```
 
@@ -1483,7 +1483,7 @@ git commit -m "feat(eval): CouncilConfig with deterministic seat assignment"
 ### Task 11: Single-seat scoring
 
 **Files:**
-- Modify: `src/gamma/eval/council.py`
+- Modify: `src/escalon/eval/council.py`
 - Test: `tests/eval/test_council_seat_score.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -1493,9 +1493,9 @@ git commit -m "feat(eval): CouncilConfig with deterministic seat assignment"
 import pytest
 from unittest.mock import AsyncMock
 
-from gamma.eval.council import CouncilConfig, Seat, score_seat
-from gamma.eval.openrouter_client import ChatResult
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.eval.council import CouncilConfig, Seat, score_seat
+from escalon.eval.openrouter_client import ChatResult
+from escalon.api.models import Rubric, RubricCriterion
 
 
 @pytest.mark.asyncio
@@ -1556,16 +1556,16 @@ Expected: FAIL — `score_seat` not defined.
 
 - [ ] **Step 3: Implement seat scoring**
 
-Append to `src/gamma/eval/council.py`:
+Append to `src/escalon/eval/council.py`:
 
 ```python
-# src/gamma/eval/council.py — additions
+# src/escalon/eval/council.py — additions
 import json
 import re
 from dataclasses import dataclass
 
-from gamma.eval.openrouter_client import OpenRouterClient
-from gamma.eval.personas import load_personas
+from escalon.eval.openrouter_client import OpenRouterClient
+from escalon.eval.personas import load_personas
 
 
 @dataclass
@@ -1663,7 +1663,7 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/eval/council.py tests/eval/test_council_seat_score.py
+git add src/escalon/eval/council.py tests/eval/test_council_seat_score.py
 git commit -m "feat(eval): single-seat council scoring with JSON parsing"
 ```
 
@@ -1672,7 +1672,7 @@ git commit -m "feat(eval): single-seat council scoring with JSON parsing"
 ### Task 12: Async pool runner with quorum
 
 **Files:**
-- Modify: `src/gamma/eval/council.py`
+- Modify: `src/escalon/eval/council.py`
 - Test: `tests/eval/test_council_runner.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -1682,7 +1682,7 @@ git commit -m "feat(eval): single-seat council scoring with JSON parsing"
 import pytest
 from unittest.mock import AsyncMock
 
-from gamma.eval.council import (
+from escalon.eval.council import (
     CouncilConfig,
     Seat,
     SeatResult,
@@ -1739,7 +1739,7 @@ async def test_runner_raises_quorum_failed_below_threshold():
         return SeatResult(seat=seat, score=0.5, justification="ok", tokens_in=1, tokens_out=1)
 
     cfg = CouncilConfig(quorum_threshold=0.7)
-    from gamma.eval.council import QuorumFailed
+    from escalon.eval.council import QuorumFailed
     with pytest.raises(QuorumFailed):
         await run_council(
             seats=seats, score_fn=fake_score, config=cfg,
@@ -1754,10 +1754,10 @@ Expected: FAIL — `run_council` not defined.
 
 - [ ] **Step 3: Implement runner**
 
-Append to `src/gamma/eval/council.py`:
+Append to `src/escalon/eval/council.py`:
 
 ```python
-# src/gamma/eval/council.py — additions
+# src/escalon/eval/council.py — additions
 import asyncio
 from typing import Awaitable, Callable
 
@@ -1811,7 +1811,7 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/eval/council.py tests/eval/test_council_runner.py
+git add src/escalon/eval/council.py tests/eval/test_council_runner.py
 git commit -m "feat(eval): council async pool runner with quorum threshold"
 ```
 
@@ -1820,14 +1820,14 @@ git commit -m "feat(eval): council async pool runner with quorum threshold"
 ### Task 13: Aggregate council results
 
 **Files:**
-- Modify: `src/gamma/eval/council.py`
+- Modify: `src/escalon/eval/council.py`
 - Test: `tests/eval/test_council_aggregate.py`
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
 # tests/eval/test_council_aggregate.py
-from gamma.eval.council import Seat, SeatResult, aggregate_council
+from escalon.eval.council import Seat, SeatResult, aggregate_council
 
 
 def _r(model, persona, score):
@@ -1886,10 +1886,10 @@ Expected: FAIL — `aggregate_council` not defined.
 
 - [ ] **Step 3: Implement aggregation**
 
-Append to `src/gamma/eval/council.py`:
+Append to `src/escalon/eval/council.py`:
 
 ```python
-# src/gamma/eval/council.py — additions
+# src/escalon/eval/council.py — additions
 import statistics
 from typing import Any
 
@@ -1961,7 +1961,7 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/eval/council.py tests/eval/test_council_aggregate.py
+git add src/escalon/eval/council.py tests/eval/test_council_aggregate.py
 git commit -m "feat(eval): council aggregation (mean/median/std/per-model/outliers)"
 ```
 
@@ -1970,8 +1970,8 @@ git commit -m "feat(eval): council aggregation (mean/median/std/per-model/outlie
 ### Task 14: `CouncilEvaluator` glue conforming to `Evaluator` protocol
 
 **Files:**
-- Modify: `src/gamma/eval/council.py`
-- Modify: `src/gamma/eval/factory.py` (already references CouncilEvaluator — confirm)
+- Modify: `src/escalon/eval/council.py`
+- Modify: `src/escalon/eval/factory.py` (already references CouncilEvaluator — confirm)
 - Test: `tests/eval/test_council_evaluator.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -1981,10 +1981,10 @@ git commit -m "feat(eval): council aggregation (mean/median/std/per-model/outlie
 import pytest
 from unittest.mock import AsyncMock, patch
 
-from gamma.eval.base import Evaluator, EvaluatorResult
-from gamma.eval.council import CouncilEvaluator, CouncilConfig, Seat, SeatResult
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.loop.canonical import Trace
+from escalon.eval.base import Evaluator, EvaluatorResult
+from escalon.eval.council import CouncilEvaluator, CouncilConfig, Seat, SeatResult
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.loop.canonical import Trace
 
 
 @pytest.mark.asyncio
@@ -1998,7 +1998,7 @@ async def test_council_evaluator_returns_normalized_score():
     rubric = Rubric(criteria=[RubricCriterion(name="q", description="d", weight=1.0)])
     trace = Trace(input="i", output="o", ideal_output=None, meta={})
 
-    with patch("gamma.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat)):
+    with patch("escalon.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat)):
         evaluator = CouncilEvaluator(config=cfg, openrouter_client=AsyncMock())
         result = await evaluator.score(trace=trace, rubric=rubric, ideal_output=None)
 
@@ -2009,7 +2009,7 @@ async def test_council_evaluator_returns_normalized_score():
 
 
 def test_council_evaluator_conforms_to_protocol():
-    from gamma.eval.openrouter_client import OpenRouterClient
+    from escalon.eval.openrouter_client import OpenRouterClient
     e = CouncilEvaluator(config=CouncilConfig(), openrouter_client=AsyncMock(spec=OpenRouterClient))
     assert isinstance(e, Evaluator)
 ```
@@ -2021,13 +2021,13 @@ Expected: FAIL — `CouncilEvaluator` class not defined.
 
 - [ ] **Step 3: Implement `CouncilEvaluator`**
 
-Append to `src/gamma/eval/council.py`:
+Append to `src/escalon/eval/council.py`:
 
 ```python
-# src/gamma/eval/council.py — additions
+# src/escalon/eval/council.py — additions
 import time
-from gamma.eval.base import EvaluatorResult
-from gamma.eval.openrouter_client import OpenRouterClient
+from escalon.eval.base import EvaluatorResult
+from escalon.eval.openrouter_client import OpenRouterClient
 
 
 class CouncilEvaluator:
@@ -2099,7 +2099,7 @@ Expected: PASS — both tests.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/eval/council.py tests/eval/test_council_evaluator.py
+git add src/escalon/eval/council.py tests/eval/test_council_evaluator.py
 git commit -m "feat(eval): CouncilEvaluator conforming to Evaluator protocol"
 ```
 
@@ -2117,7 +2117,7 @@ git commit -m "feat(eval): CouncilEvaluator conforming to Evaluator protocol"
 import pytest
 from unittest.mock import AsyncMock, patch
 
-from gamma.eval.council import SeatResult, Seat
+from escalon.eval.council import SeatResult, Seat
 
 
 @pytest.mark.asyncio
@@ -2127,7 +2127,7 @@ async def test_loop_with_council_evaluator(tmp_path, monkeypatch):
     async def fake_score_seat(*, seat, **kwargs):
         return SeatResult(seat=seat, score=0.7, justification="ok", tokens_in=10, tokens_out=10)
 
-    monkeypatch.setattr("gamma.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat))
+    monkeypatch.setattr("escalon.eval.council.score_seat", AsyncMock(side_effect=fake_score_seat))
     # Mock OpenRouter so test does not call network
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
 
@@ -2163,12 +2163,12 @@ git commit -m "test(loop): end-to-end smoke for council evaluator"
 ### Task 16: Frontend OpenRouter catalog client
 
 **Files:**
-- Create: `gamma-web/src/lib/openrouter.ts`
+- Create: `escalon-web/src/lib/openrouter.ts`
 
 - [ ] **Step 1: Implement the catalog client**
 
 ```typescript
-// gamma-web/src/lib/openrouter.ts
+// escalon-web/src/lib/openrouter.ts
 export type OpenRouterModel = {
   id: string;
   context_length: number;
@@ -2198,14 +2198,14 @@ export function useOpenRouterModels() {
 
 - [ ] **Step 2: Sanity-check via dev server**
 
-Run: `cd gamma-web && npm run dev`
+Run: `cd escalon-web && npm run dev`
 
 In a temporary scratch component, render `JSON.stringify(useOpenRouterModels().data?.length)` and confirm the count matches the OpenRouter live catalog. Discard the scratch component.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add gamma-web/src/lib/openrouter.ts
+git add escalon-web/src/lib/openrouter.ts
 git commit -m "feat(web): OpenRouter catalog client with React Query cache"
 ```
 
@@ -2214,18 +2214,18 @@ git commit -m "feat(web): OpenRouter catalog client with React Query cache"
 ### Task 17: Wizard Step1 — rubric preset picker + per-role model picker
 
 **Files:**
-- Modify: `gamma-web/src/components/wizard/Step1Agent.tsx`
+- Modify: `escalon-web/src/components/wizard/Step1Agent.tsx`
 
 - [ ] **Step 1: Read the existing Step1Agent to locate the rubric stub**
 
-Open `gamma-web/src/components/wizard/Step1Agent.tsx` and locate where `wizardDraft.rubric` is set with the single-criterion stub (lines 58-66 per the spec). Locate also where the agent is selected so the model dropdowns can sit beside it.
+Open `escalon-web/src/components/wizard/Step1Agent.tsx` and locate where `wizardDraft.rubric` is set with the single-criterion stub (lines 58-66 per the spec). Locate also where the agent is selected so the model dropdowns can sit beside it.
 
 - [ ] **Step 2: Add rubric preset picker UI**
 
 Add a 3-way radio control above the existing rubric stub:
 
 ```tsx
-// gamma-web/src/components/wizard/Step1Agent.tsx — addition
+// escalon-web/src/components/wizard/Step1Agent.tsx — addition
 
 import { useOpenRouterModels } from "../../lib/openrouter";
 
@@ -2272,7 +2272,7 @@ useEffect(() => {
 Below the rubric picker, add 3 model dropdowns:
 
 ```tsx
-// gamma-web/src/components/wizard/Step1Agent.tsx — addition
+// escalon-web/src/components/wizard/Step1Agent.tsx — addition
 
 const { data: catalog, isLoading: catalogLoading } = useOpenRouterModels();
 const [models, setModels] = useState({
@@ -2306,14 +2306,14 @@ useEffect(() => {
 
 - [ ] **Step 4: Manual smoke**
 
-Run: `cd gamma-web && npm run dev`
+Run: `cd escalon-web && npm run dev`
 
 Open the wizard, switch rubric modes, change models, advance through the wizard, confirm `wizardDraft` carries the values into the final `POST /api/loops` payload. Use browser devtools network tab to inspect the request body.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/components/wizard/Step1Agent.tsx
+git add escalon-web/src/components/wizard/Step1Agent.tsx
 git commit -m "feat(web): rubric preset picker + per-role model picker in Step 1"
 ```
 
@@ -2322,12 +2322,12 @@ git commit -m "feat(web): rubric preset picker + per-role model picker in Step 1
 ### Task 18: `CouncilHistogram` component
 
 **Files:**
-- Create: `gamma-web/src/components/CouncilHistogram.tsx`
+- Create: `escalon-web/src/components/CouncilHistogram.tsx`
 
 - [ ] **Step 1: Implement the SVG histogram**
 
 ```tsx
-// gamma-web/src/components/CouncilHistogram.tsx
+// escalon-web/src/components/CouncilHistogram.tsx
 import React from "react";
 
 type Seat = { model: string; persona: string; score: number; justification: string };
@@ -2416,7 +2416,7 @@ export function CouncilHistogram({ data }: { data: CouncilMetadata }) {
 }
 ```
 
-- [ ] **Step 2: Add minimal CSS to `gamma-web/src/design-system/global.css` if no styling exists for `.council-histogram`**
+- [ ] **Step 2: Add minimal CSS to `escalon-web/src/design-system/global.css` if no styling exists for `.council-histogram`**
 
 ```css
 .council-histogram { font-size: 12px; }
@@ -2435,7 +2435,7 @@ If Storybook is not available, render `CouncilHistogram` in a scratch route with
 - [ ] **Step 4: Commit**
 
 ```bash
-git add gamma-web/src/components/CouncilHistogram.tsx gamma-web/src/design-system/global.css
+git add escalon-web/src/components/CouncilHistogram.tsx escalon-web/src/design-system/global.css
 git commit -m "feat(web): CouncilHistogram component with median line + outlier list"
 ```
 
@@ -2444,12 +2444,12 @@ git commit -m "feat(web): CouncilHistogram component with median line + outlier 
 ### Task 19: Integrate `CouncilHistogram` into `NodeDetailPanel`
 
 **Files:**
-- Modify: `gamma-web/src/components/NodeDetailPanel.tsx`
+- Modify: `escalon-web/src/components/NodeDetailPanel.tsx`
 
 - [ ] **Step 1: Add histogram render block when `eval_metadata.council` is present**
 
 ```tsx
-// gamma-web/src/components/NodeDetailPanel.tsx — addition
+// escalon-web/src/components/NodeDetailPanel.tsx — addition
 
 import { CouncilHistogram } from "./CouncilHistogram";
 
@@ -2466,7 +2466,7 @@ Confirm `node` already exposes `eval_metadata` from the node-detail API response
 
 - [ ] **Step 2: Update node-detail TypeScript type**
 
-Locate the type declaration consumed by `NodeDetailPanel` (likely in `gamma-web/src/lib/types.ts` or inline in the component). Add:
+Locate the type declaration consumed by `NodeDetailPanel` (likely in `escalon-web/src/lib/types.ts` or inline in the component). Add:
 
 ```typescript
 type NodeDetail = {
@@ -2493,12 +2493,12 @@ type NodeDetail = {
 
 - [ ] **Step 3: Manual smoke**
 
-Run: `cd gamma-web && npm run dev` and a separate `npm run dev` for backend. Trigger a loop with `evaluator: "council"` from the wizard. Click a lineage node — confirm the histogram renders with the live council distribution.
+Run: `cd escalon-web && npm run dev` and a separate `npm run dev` for backend. Trigger a loop with `evaluator: "council"` from the wizard. Click a lineage node — confirm the histogram renders with the live council distribution.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add gamma-web/src/components/NodeDetailPanel.tsx gamma-web/src/lib/types.ts
+git add escalon-web/src/components/NodeDetailPanel.tsx escalon-web/src/lib/types.ts
 git commit -m "feat(web): render CouncilHistogram in NodeDetailPanel when present"
 ```
 
@@ -2510,7 +2510,7 @@ git commit -m "feat(web): render CouncilHistogram in NodeDetailPanel when presen
 
 ```bash
 pytest -v
-cd gamma-web && npm run lint && cd ..
+cd escalon-web && npm run lint && cd ..
 ```
 
 Expected: PASS — every test, no lint errors.

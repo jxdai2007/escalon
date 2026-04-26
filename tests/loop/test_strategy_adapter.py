@@ -1,14 +1,14 @@
-"""Adapter that calls existing strategies via gamma.strategies.base.get(). Spec §3."""
+"""Adapter that calls existing strategies via escalon.strategies.base.get(). Spec §3."""
 
 from __future__ import annotations
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block
-from gamma.api.models import StrategyPick
-from gamma.loop.config import AgentVersion
-from gamma.loop.errors import BuildError
-from gamma.loop.strategy_adapter import apply_strategy
+from escalon.agents.base import AgentSpec, Block
+from escalon.api.models import StrategyPick
+from escalon.loop.config import AgentVersion
+from escalon.loop.errors import BuildError
+from escalon.loop.strategy_adapter import apply_strategy
 
 
 def _agent() -> AgentVersion:
@@ -32,7 +32,7 @@ async def test_unknown_strategy_raises_build_error():
 async def test_adapter_calls_registered_strategy(monkeypatch):
     """Registered stub strategy is invoked and result is wrapped as AgentVersion."""
     # Register a throwaway stub strategy
-    from gamma.strategies.base import register
+    from escalon.strategies.base import register
 
     @register("test-stub-strategy")
     async def _stub(spec, target, failures):
@@ -50,7 +50,7 @@ async def test_adapter_calls_registered_strategy(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_strategy_exception_wrapped_as_build_error(monkeypatch):
-    from gamma.strategies.base import register
+    from escalon.strategies.base import register
 
     @register("boom-strategy")
     async def _boom(spec, target, failures):

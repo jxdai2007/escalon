@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from fastapi import APIRouter, HTTPException
 
-from gamma.eval.openrouter_client import OpenRouterClient, ModelInfo, OpenRouterError
+from escalon.eval.openrouter_client import OpenRouterClient, ModelInfo, OpenRouterError
 
 
 router = APIRouter(prefix="/api/openrouter", tags=["openrouter"])

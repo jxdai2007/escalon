@@ -12,8 +12,8 @@ import sys
 
 from dotenv import load_dotenv
 
-from gamma.eval.diagnose import run_diagnosis
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.diagnose import run_diagnosis
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:

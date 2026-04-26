@@ -1,5 +1,5 @@
 import pytest
-from gamma.eval.openrouter_client import OpenRouterClient, RateLimitError
+from escalon.eval.openrouter_client import OpenRouterClient, RateLimitError
 
 
 @pytest.mark.asyncio

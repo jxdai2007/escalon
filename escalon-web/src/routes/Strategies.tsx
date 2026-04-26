@@ -1,7 +1,7 @@
-// Strategies — read-only catalog backed by gamma-data.
+// Strategies — read-only catalog backed by escalon-data.
 
 import AppHeader from "@/components/AppHeader";
-import { STRATEGY_CATALOG, FORBIDDEN_RULES } from "@/lib/gamma-data";
+import { STRATEGY_CATALOG, FORBIDDEN_RULES } from "@/lib/escalon-data";
 
 export default function StrategiesPage() {
   return (

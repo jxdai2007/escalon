@@ -1,6 +1,6 @@
 import os
 import pytest
-import gamma.bakeoff.api as _bakeoff_api
+import escalon.bakeoff.api as _bakeoff_api
 
 
 @pytest.fixture(autouse=True)
@@ -21,7 +21,7 @@ def _reset_bakeoff_storage(monkeypatch, tmp_path):
     monkeypatch.setattr(_bakeoff_api, "_STORAGE", None)
 
     # Override get_storage to return a fresh in-tmp-path instance.
-    from gamma.bakeoff.storage import BakeoffStorage
+    from escalon.bakeoff.storage import BakeoffStorage
 
     def _fresh_storage() -> BakeoffStorage:
         global _current_storage

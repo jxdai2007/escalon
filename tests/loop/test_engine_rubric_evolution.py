@@ -10,8 +10,8 @@ import sqlite3
 
 import pytest
 
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.loop.storage import init_schema, insert_loop, load_rubric_versions
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.loop.storage import init_schema, insert_loop, load_rubric_versions
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def db_path(tmp_path):
 
 def test_compute_layer_drift_helper_exists():
     """A helper that turns layer traces into a list of per-trace drift dicts."""
-    from gamma.loop.engine import _compute_layer_drift_signal
+    from escalon.loop.engine import _compute_layer_drift_signal
 
     # Each trace has eval_metadata with both 'per_criterion_rubric' and 'per_criterion_council'
     layer_traces = [
@@ -51,7 +51,7 @@ def test_compute_layer_drift_helper_exists():
 
 def test_compute_layer_drift_skips_traces_without_both_signals():
     """Traces missing rubric or council per-criterion are skipped — no drift entry."""
-    from gamma.loop.engine import _compute_layer_drift_signal
+    from escalon.loop.engine import _compute_layer_drift_signal
 
     layer_traces = [
         {"eval_metadata": {"per_criterion_rubric": {"a": 4.0}}},  # council missing
@@ -69,14 +69,14 @@ def test_compute_layer_drift_skips_traces_without_both_signals():
 
 
 def test_layer_drift_no_signals_returns_empty():
-    from gamma.loop.engine import _compute_layer_drift_signal
+    from escalon.loop.engine import _compute_layer_drift_signal
     assert _compute_layer_drift_signal([]) == []
     assert _compute_layer_drift_signal([{"eval_metadata": {}}]) == []
 
 
 def test_persist_rubric_evolution_creates_version_row(db_path):
     """The engine helper that persists a new rubric version writes to rubric_versions table."""
-    from gamma.loop.engine import _persist_rubric_evolution
+    from escalon.loop.engine import _persist_rubric_evolution
 
     conn = sqlite3.connect(db_path, isolation_level=None)
     conn.row_factory = sqlite3.Row

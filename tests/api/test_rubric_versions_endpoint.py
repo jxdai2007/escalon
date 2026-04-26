@@ -13,18 +13,18 @@ from fastapi.testclient import TestClient
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db = tmp_path / "rubrics.sqlite"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
-    from gamma.api.main import app
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
+    from escalon.api.main import app
     return TestClient(app)
 
 
 def _seed_loop(loop_id: str) -> None:
     """Insert a minimal loops row — mirrors test_blocks_endpoint.py pattern."""
-    db_path = os.environ.get("GAMMA_DB_PATH", "gamma.db")
+    db_path = os.environ.get("ESCALON_DB_PATH", "escalon.db")
     import sqlite3
     conn = sqlite3.connect(db_path, isolation_level=None)
     conn.row_factory = sqlite3.Row
-    from gamma.loop.storage import init_schema
+    from escalon.loop.storage import init_schema
     init_schema(conn)
     conn.execute(
         """INSERT INTO loops (id, agent_id, mode, budget_json, continues_from_loop_id, agent_spec_json)
@@ -44,11 +44,11 @@ def _seed_rubric_version(
     council_drift_summary: dict | None = None,
 ) -> None:
     """Insert a rubric_versions row using insert_rubric_version from storage."""
-    db_path = os.environ.get("GAMMA_DB_PATH", "gamma.db")
+    db_path = os.environ.get("ESCALON_DB_PATH", "escalon.db")
     import sqlite3
     conn = sqlite3.connect(db_path, isolation_level=None)
     conn.row_factory = sqlite3.Row
-    from gamma.loop.storage import init_schema, insert_rubric_version
+    from escalon.loop.storage import init_schema, insert_rubric_version
     init_schema(conn)
     criteria_json = json.dumps(
         [{"name": n, "description": d, "weight": w} for n, d, w in criteria]

@@ -1,8 +1,8 @@
 """Tests for PipelineModels config block and LoopConfig.models field."""
 
 import pytest
-from gamma.api.models import PipelineModels
-from gamma.loop.config import LoopConfig
+from escalon.api.models import PipelineModels
+from escalon.loop.config import LoopConfig
 
 
 def test_pipeline_models_default_values_present():

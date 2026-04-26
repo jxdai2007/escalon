@@ -8,9 +8,9 @@
 
 **Tech Stack:** React 18, Zustand, TypeScript, FastAPI, SQLite, Vitest, Pytest.
 
-**Spec reference:** `docs/superpowers/specs/2026-04-25-gamma-v2-redesign.md` §4.10 (Reflection + Discovery output schemas), §4.11 (Frontend file list — modified `LoopViewer.tsx` rails), §4.12 (API surface additions: blocks, rubric/versions, rubric/edit), §10 (DoD T1.1 — viewer must show "research notes rail, rubric version history, council histogram per cell, calibration anchors used per scoring decision"), §5 Example A step 7 (data-flow walkthrough of the rails during a live run).
+**Spec reference:** `docs/superpowers/specs/2026-04-25-escalon-v2-redesign.md` §4.10 (Reflection + Discovery output schemas), §4.11 (Frontend file list — modified `LoopViewer.tsx` rails), §4.12 (API surface additions: blocks, rubric/versions, rubric/edit), §10 (DoD T1.1 — viewer must show "research notes rail, rubric version history, council histogram per cell, calibration anchors used per scoring decision"), §5 Example A step 7 (data-flow walkthrough of the rails during a live run).
 
-**Master plan reference:** `docs/superpowers/plans/2026-04-25-gamma-v2-t1-1.md` "Where this plan ends, and what comes next" table — row "Frontend rails (T1.1 demo polish)".
+**Master plan reference:** `docs/superpowers/plans/2026-04-25-escalon-v2-t1-1.md` "Where this plan ends, and what comes next" table — row "Frontend rails (T1.1 demo polish)".
 
 ---
 
@@ -48,30 +48,30 @@
 
 | Path | Why |
 |---|---|
-| `src/gamma/api/loops.py` | Add three endpoints under existing router |
-| `src/gamma/loop/storage.py` | Add `update_loop_rubric()` helper (used by edit endpoint) |
-| `src/gamma/loop/events.py` | Add four event kinds: `discovery_started`, `discovery_finding`, `discovery_completed`, `strategy_proposed` (declared now, emitted in P9) |
+| `src/escalon/api/loops.py` | Add three endpoints under existing router |
+| `src/escalon/loop/storage.py` | Add `update_loop_rubric()` helper (used by edit endpoint) |
+| `src/escalon/loop/events.py` | Add four event kinds: `discovery_started`, `discovery_finding`, `discovery_completed`, `strategy_proposed` (declared now, emitted in P9) |
 
 ### New frontend files
 
 | Path | Lines (approx) | Responsibility |
 |---|---|---|
-| `gamma-web/src/components/viewer/ResearchNotesRail.tsx` | 180 | Render reflection + discovery rows from event stream |
-| `gamma-web/src/components/viewer/RubricRail.tsx` | 220 | Current rubric chips + drift bars + version-diff dropdown |
-| `gamma-web/src/components/viewer/PlateauModal.tsx` | 240 | Approve/reject/edit modal triggered by `rubric_evolution_pending` |
-| `gamma-web/src/components/viewer/CalibrationAnchorPopover.tsx` | 140 | Popover triggered from a scored node showing anchors used |
-| `gamma-web/src/components/viewer/RubricDiff.tsx` | 90 | Pure side-by-side criterion diff (used by RubricRail history + PlateauModal) |
-| `gamma-web/src/lib/loop-blocks.ts` | 50 | `useLoopBlocks(loopId)` hook (cached fetch) |
-| `gamma-web/src/lib/rubric-versions.ts` | 60 | `useRubricVersions(loopId)` hook + invalidation on `rubric_evolved` event |
+| `escalon-web/src/components/viewer/ResearchNotesRail.tsx` | 180 | Render reflection + discovery rows from event stream |
+| `escalon-web/src/components/viewer/RubricRail.tsx` | 220 | Current rubric chips + drift bars + version-diff dropdown |
+| `escalon-web/src/components/viewer/PlateauModal.tsx` | 240 | Approve/reject/edit modal triggered by `rubric_evolution_pending` |
+| `escalon-web/src/components/viewer/CalibrationAnchorPopover.tsx` | 140 | Popover triggered from a scored node showing anchors used |
+| `escalon-web/src/components/viewer/RubricDiff.tsx` | 90 | Pure side-by-side criterion diff (used by RubricRail history + PlateauModal) |
+| `escalon-web/src/lib/loop-blocks.ts` | 50 | `useLoopBlocks(loopId)` hook (cached fetch) |
+| `escalon-web/src/lib/rubric-versions.ts` | 60 | `useRubricVersions(loopId)` hook + invalidation on `rubric_evolved` event |
 
 ### Modified frontend files
 
 | Path | Why |
 |---|---|
-| `gamma-web/src/lib/types.ts` | Extend `EventKind`, add `LoopBlock`, `RubricVersion`, `RubricCriterion`, `ReflectionNotePayload`, `DiscoveryFindingPayload`, `StrategyProposalPayload` |
-| `gamma-web/src/lib/api.ts` | Add `getBlocks`, `getRubricVersions`, `editRubric`, `approveRubric`, `rejectRubric` |
-| `gamma-web/src/routes/LoopViewer.tsx` | Mount the new rails, replace `DEFAULT_TARGETS`, mount PlateauModal, wire CalibrationAnchorPopover into NodeDetailPanel |
-| `gamma-web/src/components/NodeDetailPanel.tsx` | Add anchor inspector trigger button |
+| `escalon-web/src/lib/types.ts` | Extend `EventKind`, add `LoopBlock`, `RubricVersion`, `RubricCriterion`, `ReflectionNotePayload`, `DiscoveryFindingPayload`, `StrategyProposalPayload` |
+| `escalon-web/src/lib/api.ts` | Add `getBlocks`, `getRubricVersions`, `editRubric`, `approveRubric`, `rejectRubric` |
+| `escalon-web/src/routes/LoopViewer.tsx` | Mount the new rails, replace `DEFAULT_TARGETS`, mount PlateauModal, wire CalibrationAnchorPopover into NodeDetailPanel |
+| `escalon-web/src/components/NodeDetailPanel.tsx` | Add anchor inspector trigger button |
 
 ### Untouched
 
@@ -94,24 +94,24 @@ Phase 0 → backend endpoints (TDD) → frontend types + api → dynamic blocks 
 - [ ] **Step 1: Verify clean working tree on `master`**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 git status --short
 ```
 
-Expected: clean (or only the unrelated " 2"/" 3" duplicate files documented in the conversation start). If anything in `src/gamma/api/loops.py`, `gamma-web/src/routes/LoopViewer.tsx`, or `gamma-web/src/lib/types.ts` is modified, stash it: `git stash push -m "pre-p11"`.
+Expected: clean (or only the unrelated " 2"/" 3" duplicate files documented in the conversation start). If anything in `src/escalon/api/loops.py`, `escalon-web/src/routes/LoopViewer.tsx`, or `escalon-web/src/lib/types.ts` is modified, stash it: `git stash push -m "pre-p11"`.
 
 - [ ] **Step 2: Create branch**
 
 ```bash
-git checkout -b gamma-v2-p11-frontend-rails
+git checkout -b escalon-v2-p11-frontend-rails
 ```
 
 - [ ] **Step 3: Verify backend + frontend run locally**
 
 ```bash
-cd /Users/jollenshoulddai/Desktop/gamma
+cd /Users/jollenshoulddai/Desktop/escalon
 uv run pytest tests/loop -q 2>&1 | tail -20
-cd gamma-web && npm run lint && npm run build 2>&1 | tail -20
+cd escalon-web && npm run lint && npm run build 2>&1 | tail -20
 ```
 
 Expected: pytest collects and passes existing loop tests; vite build succeeds. If anything is broken on master, fix-then-rebase before continuing — P11 is purely additive and shouldn't be debugging unrelated breakage.
@@ -130,7 +130,7 @@ Three endpoints. Each is TDD: write the test, watch it fail, write the route, wa
 
 **Files:**
 - Test: `tests/api/test_blocks_endpoint.py` (create)
-- Modify: `src/gamma/api/loops.py` (add route after the existing `@router.get("")` list-loops route, around line 264 — but always insert BEFORE the `/{loop_id}/nodes/{node_id}` route to avoid path ambiguity; placing it right after the `/result` route is clean)
+- Modify: `src/escalon/api/loops.py` (add route after the existing `@router.get("")` list-loops route, around line 264 — but always insert BEFORE the `/{loop_id}/nodes/{node_id}` route to avoid path ambiguity; placing it right after the `/result` route is clean)
 
 **Why this exists:** `LoopViewer.tsx:276` hardcodes `DEFAULT_TARGETS = ["planner", "coder", "tester", "captioner", "react_agent"]`. Custom-described agents (Phase 1 of the master plan) have arbitrary block ids from `agent_spec_json.blocks[].id`. The viewer needs an authoritative list.
 
@@ -148,14 +148,14 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.app import app
-from gamma.loop.storage import insert_loop_meta, _conn_for_tests
+from escalon.api.app import app
+from escalon.loop.storage import insert_loop_meta, _conn_for_tests
 
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db = tmp_path / "blocks.sqlite"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
     return TestClient(app)
 
 
@@ -203,7 +203,7 @@ Expected: 3 failures, all `404 NOT FOUND` or `AttributeError` (route not defined
 
 - [ ] **Step 3: Add the route**
 
-Insert into `src/gamma/api/loops.py` immediately after the `@router.get("/{loop_id}/result")` block (around line 233):
+Insert into `src/escalon/api/loops.py` immediately after the `@router.get("/{loop_id}/result")` block (around line 233):
 
 ```python
 @router.get("/{loop_id}/blocks")
@@ -243,7 +243,7 @@ Expected: 3 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/api/loops.py tests/api/test_blocks_endpoint.py
+git add src/escalon/api/loops.py tests/api/test_blocks_endpoint.py
 git commit -m "feat(api): GET /api/loops/{id}/blocks — dynamic block list from agent_spec"
 ```
 
@@ -253,7 +253,7 @@ git commit -m "feat(api): GET /api/loops/{id}/blocks — dynamic block list from
 
 **Files:**
 - Test: `tests/api/test_rubric_versions_endpoint.py` (create)
-- Modify: `src/gamma/api/loops.py` (add after the `/blocks` route)
+- Modify: `src/escalon/api/loops.py` (add after the `/blocks` route)
 
 **Why this exists:** Rubric rail must show the full evolution history (gentle Phase 4, radical Phase 8). `loop/storage.py:246` already exposes `load_rubric_versions(conn, loop_id=...)` returning all rows ordered by `created_at`.
 
@@ -271,14 +271,14 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.app import app
-from gamma.loop.storage import insert_loop_meta, insert_rubric_version, _conn
+from escalon.api.app import app
+from escalon.loop.storage import insert_loop_meta, insert_rubric_version, _conn
 
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db = tmp_path / "rubrics.sqlite"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
     return TestClient(app)
 
 
@@ -348,7 +348,7 @@ Expected: 3 failures, route undefined.
 
 - [ ] **Step 3: Add the route**
 
-Insert into `src/gamma/api/loops.py` immediately after the `/blocks` route:
+Insert into `src/escalon/api/loops.py` immediately after the `/blocks` route:
 
 ```python
 @router.get("/{loop_id}/rubric/versions")
@@ -402,7 +402,7 @@ Expected: 3 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/api/loops.py tests/api/test_rubric_versions_endpoint.py
+git add src/escalon/api/loops.py tests/api/test_rubric_versions_endpoint.py
 git commit -m "feat(api): GET /api/loops/{id}/rubric/versions — immutable history"
 ```
 
@@ -412,13 +412,13 @@ git commit -m "feat(api): GET /api/loops/{id}/rubric/versions — immutable hist
 
 **Files:**
 - Test: `tests/api/test_rubric_edit_endpoint.py` (create)
-- Modify: `src/gamma/loop/storage.py` (add `update_loop_rubric` helper) and `src/gamma/api/loops.py` (add route)
+- Modify: `src/escalon/loop/storage.py` (add `update_loop_rubric` helper) and `src/escalon/api/loops.py` (add route)
 
 **Why this exists:** spec §4.10 plateau gate offers three buttons (approve / reject / edit). Approve and reject already exist (loops.py:487 and 557). Edit takes the user-edited rubric, persists it as a new `rubric_version` (parent = current), submits a `rubric_decision` directive with `approved=True, rubric=user_edited`, and resumes the engine. The engine's existing `_apply_pending_rubric_decision` handles the rest.
 
 - [ ] **Step 1: Add storage helper**
 
-Edit `src/gamma/loop/storage.py` — after the existing `insert_rubric_version` function (around line 248), add:
+Edit `src/escalon/loop/storage.py` — after the existing `insert_rubric_version` function (around line 248), add:
 
 ```python
 def get_current_rubric_version_id(
@@ -448,8 +448,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.app import app
-from gamma.loop.storage import (
+from escalon.api.app import app
+from escalon.loop.storage import (
     _conn, insert_loop_meta, insert_rubric_version, set_pending_directive,
     set_loop_paused, load_rubric_versions, pop_pending_directive,
 )
@@ -458,7 +458,7 @@ from gamma.loop.storage import (
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db = tmp_path / "edit.sqlite"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
     return TestClient(app)
 
 
@@ -557,7 +557,7 @@ Expected: 3 failures.
 
 - [ ] **Step 4: Add the route**
 
-Insert into `src/gamma/api/loops.py` directly after the `/rubric/reject` route (around line 600):
+Insert into `src/escalon/api/loops.py` directly after the `/rubric/reject` route (around line 600):
 
 ```python
 class RubricEditBody(BaseModel):
@@ -656,7 +656,7 @@ Expected: 3 passed.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/gamma/api/loops.py src/gamma/loop/storage.py tests/api/test_rubric_edit_endpoint.py
+git add src/escalon/api/loops.py src/escalon/loop/storage.py tests/api/test_rubric_edit_endpoint.py
 git commit -m "feat(api): POST /api/loops/{id}/rubric/edit — user-edited radical rubric"
 ```
 
@@ -665,7 +665,7 @@ git commit -m "feat(api): POST /api/loops/{id}/rubric/edit — user-edited radic
 ### Task 4: Declare four discovery event kinds in events.py
 
 **Files:**
-- Modify: `src/gamma/loop/events.py:10-32`
+- Modify: `src/escalon/loop/events.py:10-32`
 - Test: `tests/loop/test_events_kinds.py` (create — minimal)
 
 **Why this exists:** The frontend rail will pattern-match on these kinds. Declaring them in `EVENT_KINDS` now means P9 can emit them later without a schema migration; meanwhile the rail handles them as zero-row no-ops.
@@ -677,7 +677,7 @@ git commit -m "feat(api): POST /api/loops/{id}/rubric/edit — user-edited radic
 """EVENT_KINDS roster — declares the four D2 discovery event kinds reserved
 for Phase 9. Spec §4.10 (D2 schema) + Phase 11 frontend declares them."""
 
-from gamma.loop.events import EVENT_KINDS
+from escalon.loop.events import EVENT_KINDS
 
 
 def test_discovery_kinds_declared():
@@ -702,7 +702,7 @@ Expected: AssertionError listing all four missing kinds.
 
 - [ ] **Step 3: Add to `EVENT_KINDS`**
 
-Edit `src/gamma/loop/events.py` lines 10-32 — replace the frozenset with:
+Edit `src/escalon/loop/events.py` lines 10-32 — replace the frozenset with:
 
 ```python
 EVENT_KINDS: frozenset[str] = frozenset({
@@ -746,7 +746,7 @@ Expected: 1 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/gamma/loop/events.py tests/loop/test_events_kinds.py
+git add src/escalon/loop/events.py tests/loop/test_events_kinds.py
 git commit -m "feat(events): reserve four D2 discovery event kinds for P9"
 ```
 
@@ -756,11 +756,11 @@ git commit -m "feat(events): reserve four D2 discovery event kinds for P9"
 
 ### Task 5: Extend `types.ts`
 
-**Files:** `gamma-web/src/lib/types.ts`
+**Files:** `escalon-web/src/lib/types.ts`
 
 - [ ] **Step 1: Add new types**
 
-Edit `gamma-web/src/lib/types.ts`. Find the `EventKind` union (lines 74-90) and replace with:
+Edit `escalon-web/src/lib/types.ts`. Find the `EventKind` union (lines 74-90) and replace with:
 
 ```typescript
 export type EventKind =
@@ -884,7 +884,7 @@ export interface AnchorUsage {
 - [ ] **Step 2: Verify types compile**
 
 ```bash
-cd gamma-web && npm run build 2>&1 | tail -20
+cd escalon-web && npm run build 2>&1 | tail -20
 ```
 
 Expected: build passes (no type errors).
@@ -892,7 +892,7 @@ Expected: build passes (no type errors).
 - [ ] **Step 3: Commit**
 
 ```bash
-git add gamma-web/src/lib/types.ts
+git add escalon-web/src/lib/types.ts
 git commit -m "feat(types): rail/event/rubric types for P11 viewer"
 ```
 
@@ -900,11 +900,11 @@ git commit -m "feat(types): rail/event/rubric types for P11 viewer"
 
 ### Task 6: Extend `api.ts` with new endpoints
 
-**Files:** `gamma-web/src/lib/api.ts`
+**Files:** `escalon-web/src/lib/api.ts`
 
 - [ ] **Step 1: Add new types import + methods**
 
-Edit `gamma-web/src/lib/api.ts`. Update the imports at line 4-15:
+Edit `escalon-web/src/lib/api.ts`. Update the imports at line 4-15:
 
 ```typescript
 import type {
@@ -968,7 +968,7 @@ Then inside the `export const api = { ... }` object, before the closing brace (a
 - [ ] **Step 2: Verify build**
 
 ```bash
-cd gamma-web && npm run build 2>&1 | tail -20
+cd escalon-web && npm run build 2>&1 | tail -20
 ```
 
 Expected: build passes.
@@ -976,7 +976,7 @@ Expected: build passes.
 - [ ] **Step 3: Commit**
 
 ```bash
-git add gamma-web/src/lib/api.ts
+git add escalon-web/src/lib/api.ts
 git commit -m "feat(api-client): blocks/rubric/versions/approve/reject/edit"
 ```
 
@@ -987,12 +987,12 @@ git commit -m "feat(api-client): blocks/rubric/versions/approve/reject/edit"
 ### Task 7: `useLoopBlocks` hook + replace `DEFAULT_TARGETS` in LoopViewer
 
 **Files:**
-- Create: `gamma-web/src/lib/loop-blocks.ts`
-- Modify: `gamma-web/src/routes/LoopViewer.tsx:276` (remove `DEFAULT_TARGETS` constant) and the `<div className="tag-list">` that maps over it
+- Create: `escalon-web/src/lib/loop-blocks.ts`
+- Modify: `escalon-web/src/routes/LoopViewer.tsx:276` (remove `DEFAULT_TARGETS` constant) and the `<div className="tag-list">` that maps over it
 
 - [ ] **Step 1: Write the hook**
 
-Create `gamma-web/src/lib/loop-blocks.ts`:
+Create `escalon-web/src/lib/loop-blocks.ts`:
 
 ```typescript
 // useLoopBlocks — fetches the dynamic block id list for a loop.
@@ -1053,7 +1053,7 @@ export function useLoopBlocks(loopId: string | null | undefined): {
 
 - [ ] **Step 2: Wire it into LoopViewer**
 
-Edit `gamma-web/src/routes/LoopViewer.tsx`:
+Edit `escalon-web/src/routes/LoopViewer.tsx`:
 
 1. Add the import at the top with other lib imports:
 
@@ -1107,7 +1107,7 @@ with:
 - [ ] **Step 3: Build + smoke-test**
 
 ```bash
-cd gamma-web && npm run build 2>&1 | tail -20
+cd escalon-web && npm run build 2>&1 | tail -20
 ```
 
 Expected: build passes.
@@ -1116,7 +1116,7 @@ Visual smoke (manual): start backend + frontend, navigate to an existing referen
 
 - [ ] **Step 4: Add a vitest for the hook**
 
-Create `gamma-web/src/lib/loop-blocks.test.ts`:
+Create `escalon-web/src/lib/loop-blocks.test.ts`:
 
 ```typescript
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
@@ -1168,20 +1168,20 @@ describe("useLoopBlocks", () => {
 });
 ```
 
-Run: `cd gamma-web && npx vitest run src/lib/loop-blocks.test.ts`
+Run: `cd escalon-web && npx vitest run src/lib/loop-blocks.test.ts`
 
 Expected: 3 passed. If `@testing-library/react` is not yet installed, install it and `vitest`:
 
 ```bash
-cd gamma-web && npm install --save-dev @testing-library/react @testing-library/jest-dom jsdom
+cd escalon-web && npm install --save-dev @testing-library/react @testing-library/jest-dom jsdom
 ```
 
-If the project's vitest config does not yet enable jsdom, edit `gamma-web/vite.config.ts` `test` block to add `environment: "jsdom"`. (If the test infra is missing entirely, document that here and skip; the integration-level smoke at the end of this plan still covers the wiring.)
+If the project's vitest config does not yet enable jsdom, edit `escalon-web/vite.config.ts` `test` block to add `environment: "jsdom"`. (If the test infra is missing entirely, document that here and skip; the integration-level smoke at the end of this plan still covers the wiring.)
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/lib/loop-blocks.ts gamma-web/src/lib/loop-blocks.test.ts gamma-web/src/routes/LoopViewer.tsx
+git add escalon-web/src/lib/loop-blocks.ts escalon-web/src/lib/loop-blocks.test.ts escalon-web/src/routes/LoopViewer.tsx
 git commit -m "feat(viewer): dynamic block list via useLoopBlocks (replaces DEFAULT_TARGETS)"
 ```
 
@@ -1192,8 +1192,8 @@ git commit -m "feat(viewer): dynamic block list via useLoopBlocks (replaces DEFA
 ### Task 8: `ResearchNotesRail` component
 
 **Files:**
-- Create: `gamma-web/src/components/viewer/ResearchNotesRail.tsx`
-- Modify: `gamma-web/src/routes/LoopViewer.tsx` to mount it inside `<aside className="viewer-rail">` between the existing "events" and "current best" sections
+- Create: `escalon-web/src/components/viewer/ResearchNotesRail.tsx`
+- Modify: `escalon-web/src/routes/LoopViewer.tsx` to mount it inside `<aside className="viewer-rail">` between the existing "events" and "current best" sections
 
 **Layout:** A rail section that shows two sub-sections:
 - **reflections** — one row per `reflection_emitted` event, newest first. Each row: `iter N` badge, summary, hypothesis on hover/expand, plateau pressure pill if ≥1.
@@ -1203,7 +1203,7 @@ When P9 hasn't shipped, the discoveries section renders a single muted "no disco
 
 - [ ] **Step 1: Component file**
 
-Create `gamma-web/src/components/viewer/ResearchNotesRail.tsx`:
+Create `escalon-web/src/components/viewer/ResearchNotesRail.tsx`:
 
 ```typescript
 // Research notes rail — renders D1 reflections + D2 discovery findings/proposals.
@@ -1394,11 +1394,11 @@ function shortUrl(u: string): string {
 }
 ```
 
-> **Pill variants:** the existing `primitives.tsx` exports a `Pill` component with `variant` of `"muted" | "accent" | "warn" | "mint"`. If a variant is missing, fall back to `"muted"`. Verify in `gamma-web/src/components/primitives.tsx` before wiring.
+> **Pill variants:** the existing `primitives.tsx` exports a `Pill` component with `variant` of `"muted" | "accent" | "warn" | "mint"`. If a variant is missing, fall back to `"muted"`. Verify in `escalon-web/src/components/primitives.tsx` before wiring.
 
 - [ ] **Step 2: Mount in LoopViewer**
 
-Edit `gamma-web/src/routes/LoopViewer.tsx`. Add the import at the top:
+Edit `escalon-web/src/routes/LoopViewer.tsx`. Add the import at the top:
 
 ```typescript
 import { ResearchNotesRail } from "../components/viewer/ResearchNotesRail";
@@ -1413,14 +1413,14 @@ Inside the `<aside className="viewer-rail">` (around line 588), insert the new s
 - [ ] **Step 3: Build**
 
 ```bash
-cd gamma-web && npm run build 2>&1 | tail -10
+cd escalon-web && npm run build 2>&1 | tail -10
 ```
 
 Expected: build passes.
 
 - [ ] **Step 4: Vitest for the rail**
 
-Create `gamma-web/src/components/viewer/ResearchNotesRail.test.tsx`:
+Create `escalon-web/src/components/viewer/ResearchNotesRail.test.tsx`:
 
 ```typescript
 import { describe, expect, it } from "vitest";
@@ -1475,14 +1475,14 @@ describe("ResearchNotesRail", () => {
 });
 ```
 
-Run: `cd gamma-web && npx vitest run src/components/viewer/ResearchNotesRail.test.tsx`
+Run: `cd escalon-web && npx vitest run src/components/viewer/ResearchNotesRail.test.tsx`
 
 Expected: 4 passed.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/components/viewer/ResearchNotesRail.tsx gamma-web/src/components/viewer/ResearchNotesRail.test.tsx gamma-web/src/routes/LoopViewer.tsx
+git add escalon-web/src/components/viewer/ResearchNotesRail.tsx escalon-web/src/components/viewer/ResearchNotesRail.test.tsx escalon-web/src/routes/LoopViewer.tsx
 git commit -m "feat(viewer): research notes rail (reflections + discoveries + proposals)"
 ```
 
@@ -1492,13 +1492,13 @@ git commit -m "feat(viewer): research notes rail (reflections + discoveries + pr
 
 ### Task 9: `RubricDiff` pure component
 
-**Files:** `gamma-web/src/components/viewer/RubricDiff.tsx`
+**Files:** `escalon-web/src/components/viewer/RubricDiff.tsx`
 
 A side-by-side criterion diff. Pure / no fetching.
 
 - [ ] **Step 1: Component**
 
-Create `gamma-web/src/components/viewer/RubricDiff.tsx`:
+Create `escalon-web/src/components/viewer/RubricDiff.tsx`:
 
 ```typescript
 import type { RubricCriterion } from "../../lib/types";
@@ -1579,7 +1579,7 @@ function statusColor(s: Row["status"]): string {
 
 - [ ] **Step 2: Vitest**
 
-Create `gamma-web/src/components/viewer/RubricDiff.test.tsx`:
+Create `escalon-web/src/components/viewer/RubricDiff.test.tsx`:
 
 ```typescript
 import { describe, it, expect } from "vitest";
@@ -1608,14 +1608,14 @@ describe("RubricDiff", () => {
 });
 ```
 
-Run: `cd gamma-web && npx vitest run src/components/viewer/RubricDiff.test.tsx`
+Run: `cd escalon-web && npx vitest run src/components/viewer/RubricDiff.test.tsx`
 
 Expected: 1 passed.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add gamma-web/src/components/viewer/RubricDiff.tsx gamma-web/src/components/viewer/RubricDiff.test.tsx
+git add escalon-web/src/components/viewer/RubricDiff.tsx escalon-web/src/components/viewer/RubricDiff.test.tsx
 git commit -m "feat(viewer): RubricDiff pure side-by-side component"
 ```
 
@@ -1623,11 +1623,11 @@ git commit -m "feat(viewer): RubricDiff pure side-by-side component"
 
 ### Task 10: `useRubricVersions` hook with event-driven invalidation
 
-**Files:** `gamma-web/src/lib/rubric-versions.ts`
+**Files:** `escalon-web/src/lib/rubric-versions.ts`
 
 - [ ] **Step 1: Hook**
 
-Create `gamma-web/src/lib/rubric-versions.ts`:
+Create `escalon-web/src/lib/rubric-versions.ts`:
 
 ```typescript
 // useRubricVersions — fetches + maintains rubric history.
@@ -1673,7 +1673,7 @@ export function useRubricVersions(
 - [ ] **Step 2: Commit (no test yet — covered by RubricRail integration test)**
 
 ```bash
-git add gamma-web/src/lib/rubric-versions.ts
+git add escalon-web/src/lib/rubric-versions.ts
 git commit -m "feat(viewer): useRubricVersions hook with rubric_evolved invalidation"
 ```
 
@@ -1682,12 +1682,12 @@ git commit -m "feat(viewer): useRubricVersions hook with rubric_evolved invalida
 ### Task 11: `RubricRail` component
 
 **Files:**
-- Create: `gamma-web/src/components/viewer/RubricRail.tsx`
-- Modify: `gamma-web/src/routes/LoopViewer.tsx` to mount it
+- Create: `escalon-web/src/components/viewer/RubricRail.tsx`
+- Modify: `escalon-web/src/routes/LoopViewer.tsx` to mount it
 
 - [ ] **Step 1: Component**
 
-Create `gamma-web/src/components/viewer/RubricRail.tsx`:
+Create `escalon-web/src/components/viewer/RubricRail.tsx`:
 
 ```typescript
 // Rubric rail — current criteria + drift bars + version history with diff.
@@ -1811,7 +1811,7 @@ function DriftBar({ drift }: { drift: number }) {
 
 - [ ] **Step 2: Mount in LoopViewer**
 
-Edit `gamma-web/src/routes/LoopViewer.tsx`. Add import:
+Edit `escalon-web/src/routes/LoopViewer.tsx`. Add import:
 
 ```typescript
 import { RubricRail } from "../components/viewer/RubricRail";
@@ -1827,14 +1827,14 @@ Mount it after `ResearchNotesRail` and before "current best":
 - [ ] **Step 3: Build**
 
 ```bash
-cd gamma-web && npm run build 2>&1 | tail -10
+cd escalon-web && npm run build 2>&1 | tail -10
 ```
 
 Expected: build passes.
 
 - [ ] **Step 4: Vitest for the rail**
 
-Create `gamma-web/src/components/viewer/RubricRail.test.tsx`:
+Create `escalon-web/src/components/viewer/RubricRail.test.tsx`:
 
 ```typescript
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -1879,14 +1879,14 @@ describe("RubricRail", () => {
 });
 ```
 
-Run: `cd gamma-web && npx vitest run src/components/viewer/RubricRail.test.tsx`
+Run: `cd escalon-web && npx vitest run src/components/viewer/RubricRail.test.tsx`
 
 Expected: 2 passed.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/components/viewer/RubricRail.tsx gamma-web/src/components/viewer/RubricRail.test.tsx gamma-web/src/routes/LoopViewer.tsx
+git add escalon-web/src/components/viewer/RubricRail.tsx escalon-web/src/components/viewer/RubricRail.test.tsx escalon-web/src/routes/LoopViewer.tsx
 git commit -m "feat(viewer): rubric rail (current criteria + drift bars + version history)"
 ```
 
@@ -1897,14 +1897,14 @@ git commit -m "feat(viewer): rubric rail (current criteria + drift bars + versio
 ### Task 12: `PlateauModal` component
 
 **Files:**
-- Create: `gamma-web/src/components/viewer/PlateauModal.tsx`
-- Modify: `gamma-web/src/routes/LoopViewer.tsx` to detect `rubric_evolution_pending` and mount the modal
+- Create: `escalon-web/src/components/viewer/PlateauModal.tsx`
+- Modify: `escalon-web/src/routes/LoopViewer.tsx` to detect `rubric_evolution_pending` and mount the modal
 
 The modal mounts when the latest event of kind `rubric_evolution_pending` has not yet been resolved (no later `rubric_evolved`, `rubric_evolution_rejected`, or `loop_resumed{reason: rubric_*}` event with a higher sequence_id). Three buttons: approve / reject / edit. Edit reveals an inline criterion editor.
 
 - [ ] **Step 1: Component**
 
-Create `gamma-web/src/components/viewer/PlateauModal.tsx`:
+Create `escalon-web/src/components/viewer/PlateauModal.tsx`:
 
 ```typescript
 // Plateau modal — shown when a radical rubric proposal is pending user decision.
@@ -2117,11 +2117,11 @@ function RubricEditor({
 }
 ```
 
-> If the project does not already use `@tanstack/react-query`, the existing `LoopViewer.tsx` imports `useMutation` from somewhere — match it. If the file uses a custom hook instead, replace `useMutation`/`useQueryClient` with the same pattern (e.g. `useState` + a manual `setSubmitting` and call `api.X(...).then(onClosed)`). Verify with: `grep -n "useMutation\|useQueryClient" gamma-web/src/routes/LoopViewer.tsx`. If missing, refactor the modal to plain async handlers — no extra dep is required.
+> If the project does not already use `@tanstack/react-query`, the existing `LoopViewer.tsx` imports `useMutation` from somewhere — match it. If the file uses a custom hook instead, replace `useMutation`/`useQueryClient` with the same pattern (e.g. `useState` + a manual `setSubmitting` and call `api.X(...).then(onClosed)`). Verify with: `grep -n "useMutation\|useQueryClient" escalon-web/src/routes/LoopViewer.tsx`. If missing, refactor the modal to plain async handlers — no extra dep is required.
 
 - [ ] **Step 2: Mount in LoopViewer**
 
-Edit `gamma-web/src/routes/LoopViewer.tsx`. Add imports:
+Edit `escalon-web/src/routes/LoopViewer.tsx`. Add imports:
 
 ```typescript
 import { PlateauModal } from "../components/viewer/PlateauModal";
@@ -2154,14 +2154,14 @@ Then near the top of the JSX return (before the closing `</main>`), mount:
 - [ ] **Step 3: Build**
 
 ```bash
-cd gamma-web && npm run build 2>&1 | tail -10
+cd escalon-web && npm run build 2>&1 | tail -10
 ```
 
 Expected: build passes.
 
 - [ ] **Step 4: Vitest**
 
-Create `gamma-web/src/components/viewer/PlateauModal.test.tsx`:
+Create `escalon-web/src/components/viewer/PlateauModal.test.tsx`:
 
 ```typescript
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -2253,14 +2253,14 @@ describe("PlateauModal", () => {
 });
 ```
 
-Run: `cd gamma-web && npx vitest run src/components/viewer/PlateauModal.test.tsx`
+Run: `cd escalon-web && npx vitest run src/components/viewer/PlateauModal.test.tsx`
 
 Expected: 5 passed.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add gamma-web/src/components/viewer/PlateauModal.tsx gamma-web/src/components/viewer/PlateauModal.test.tsx gamma-web/src/routes/LoopViewer.tsx
+git add escalon-web/src/components/viewer/PlateauModal.tsx escalon-web/src/components/viewer/PlateauModal.test.tsx escalon-web/src/routes/LoopViewer.tsx
 git commit -m "feat(viewer): plateau modal with approve/reject/edit"
 ```
 
@@ -2270,16 +2270,16 @@ git commit -m "feat(viewer): plateau modal with approve/reject/edit"
 
 ### Task 13: `CalibrationAnchorPopover` and NodeDetailPanel wiring
 
-**Background:** the Phase 3 council evaluator persists which calibration items it consumed in `lineage_nodes.eval_metadata_json` under `anchors_used` (list of indices into `loop.calibration_set`) — see `src/gamma/eval/council.py:88-100` for where anchors are interpolated, and the engine writes `eval_metadata_json` per node. The viewer fetches both via `api.getNode(loopId, nodeId)` (returns `NodeDetail`) and a new `getCalibrationSet(loopId)` lookup. Calibration set is on `loop.calibration_set_json` — already persisted in Phase 1 of master plan.
+**Background:** the Phase 3 council evaluator persists which calibration items it consumed in `lineage_nodes.eval_metadata_json` under `anchors_used` (list of indices into `loop.calibration_set`) — see `src/escalon/eval/council.py:88-100` for where anchors are interpolated, and the engine writes `eval_metadata_json` per node. The viewer fetches both via `api.getNode(loopId, nodeId)` (returns `NodeDetail`) and a new `getCalibrationSet(loopId)` lookup. Calibration set is on `loop.calibration_set_json` — already persisted in Phase 1 of master plan.
 
 **Files:**
-- Create: `gamma-web/src/components/viewer/CalibrationAnchorPopover.tsx`
-- Modify: `gamma-web/src/components/NodeDetailPanel.tsx` — add a button "anchors used: N" that triggers the popover
-- Modify: `gamma-web/src/lib/types.ts` — extend `NodeDetail` with optional `eval_metadata: { anchors_used?: number[]; per_criterion_council?: Record<string, number>; per_criterion_rubric?: Record<string, number> }`
-- Modify: `gamma-web/src/lib/api.ts` — add `getCalibrationSet(loopId)`
-- Modify: `src/gamma/api/loops.py` — add `GET /api/loops/{id}/calibration-set` (read-only convenience; the data is already on the loops row)
+- Create: `escalon-web/src/components/viewer/CalibrationAnchorPopover.tsx`
+- Modify: `escalon-web/src/components/NodeDetailPanel.tsx` — add a button "anchors used: N" that triggers the popover
+- Modify: `escalon-web/src/lib/types.ts` — extend `NodeDetail` with optional `eval_metadata: { anchors_used?: number[]; per_criterion_council?: Record<string, number>; per_criterion_rubric?: Record<string, number> }`
+- Modify: `escalon-web/src/lib/api.ts` — add `getCalibrationSet(loopId)`
+- Modify: `src/escalon/api/loops.py` — add `GET /api/loops/{id}/calibration-set` (read-only convenience; the data is already on the loops row)
 
-> If `NodeDetail.eval_metadata` is already exposed, skip the type addition. Verify with `grep -n eval_metadata gamma-web/src/lib/types.ts`.
+> If `NodeDetail.eval_metadata` is already exposed, skip the type addition. Verify with `grep -n eval_metadata escalon-web/src/lib/types.ts`.
 
 - [ ] **Step 1: Backend endpoint test**
 
@@ -2296,14 +2296,14 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from gamma.api.app import app
-from gamma.loop.storage import _conn, insert_loop_meta
+from escalon.api.app import app
+from escalon.loop.storage import _conn, insert_loop_meta
 
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db = tmp_path / "calib.sqlite"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
     return TestClient(app)
 
 
@@ -2357,7 +2357,7 @@ Expected: 3 fails (route undefined). If "no such column: calibration_set_json", 
 
 - [ ] **Step 3: Add the route**
 
-Insert into `src/gamma/api/loops.py` directly after `/blocks`:
+Insert into `src/escalon/api/loops.py` directly after `/blocks`:
 
 ```python
 @router.get("/{loop_id}/calibration-set")
@@ -2391,7 +2391,7 @@ Expected: 3 passed.
 
 - [ ] **Step 5: Frontend type + api method**
 
-Edit `gamma-web/src/lib/types.ts` — add:
+Edit `escalon-web/src/lib/types.ts` — add:
 
 ```typescript
 export interface CalibrationItem {
@@ -2401,7 +2401,7 @@ export interface CalibrationItem {
 }
 ```
 
-Edit the existing `NodeDetail` interface (find via `grep -n NodeDetail gamma-web/src/lib/types.ts`) — extend with:
+Edit the existing `NodeDetail` interface (find via `grep -n NodeDetail escalon-web/src/lib/types.ts`) — extend with:
 
 ```typescript
   eval_metadata?: {
@@ -2414,7 +2414,7 @@ Edit the existing `NodeDetail` interface (find via `grep -n NodeDetail gamma-web
 
 > If `NodeDetail` already exposes `eval_metadata` of an opaque type, leave it.
 
-Edit `gamma-web/src/lib/api.ts` — add inside the `api` object:
+Edit `escalon-web/src/lib/api.ts` — add inside the `api` object:
 
 ```typescript
   getCalibrationSet(loopId: string) {
@@ -2429,7 +2429,7 @@ Edit `gamma-web/src/lib/api.ts` — add inside the `api` object:
 
 - [ ] **Step 6: Component**
 
-Create `gamma-web/src/components/viewer/CalibrationAnchorPopover.tsx`:
+Create `escalon-web/src/components/viewer/CalibrationAnchorPopover.tsx`:
 
 ```typescript
 // Shows the calibration items the council judge consumed when scoring this node.
@@ -2525,7 +2525,7 @@ export function CalibrationAnchorPopover({ loopId, anchorIndices, onClose }: Pro
 
 - [ ] **Step 7: Trigger from NodeDetailPanel**
 
-Edit `gamma-web/src/components/NodeDetailPanel.tsx`. Find the node detail body (likely renders score, strategy, target, rationale). Add a button row that opens the popover. Locate the existing rationale/score block — typical pattern:
+Edit `escalon-web/src/components/NodeDetailPanel.tsx`. Find the node detail body (likely renders score, strategy, target, rationale). Add a button row that opens the popover. Locate the existing rationale/score block — typical pattern:
 
 ```tsx
 {node.rationale && (
@@ -2572,14 +2572,14 @@ And inside the component body:
 - [ ] **Step 8: Build**
 
 ```bash
-cd gamma-web && npm run build 2>&1 | tail -10
+cd escalon-web && npm run build 2>&1 | tail -10
 ```
 
 Expected: build passes.
 
 - [ ] **Step 9: Vitest**
 
-Create `gamma-web/src/components/viewer/CalibrationAnchorPopover.test.tsx`:
+Create `escalon-web/src/components/viewer/CalibrationAnchorPopover.test.tsx`:
 
 ```typescript
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -2613,17 +2613,17 @@ describe("CalibrationAnchorPopover", () => {
 });
 ```
 
-Run: `cd gamma-web && npx vitest run src/components/viewer/CalibrationAnchorPopover.test.tsx`
+Run: `cd escalon-web && npx vitest run src/components/viewer/CalibrationAnchorPopover.test.tsx`
 
 Expected: 1 passed.
 
 - [ ] **Step 10: Commit**
 
 ```bash
-git add tests/api/test_calibration_set_endpoint.py src/gamma/api/loops.py
-git add gamma-web/src/lib/types.ts gamma-web/src/lib/api.ts
-git add gamma-web/src/components/viewer/CalibrationAnchorPopover.tsx gamma-web/src/components/viewer/CalibrationAnchorPopover.test.tsx
-git add gamma-web/src/components/NodeDetailPanel.tsx
+git add tests/api/test_calibration_set_endpoint.py src/escalon/api/loops.py
+git add escalon-web/src/lib/types.ts escalon-web/src/lib/api.ts
+git add escalon-web/src/components/viewer/CalibrationAnchorPopover.tsx escalon-web/src/components/viewer/CalibrationAnchorPopover.test.tsx
+git add escalon-web/src/components/NodeDetailPanel.tsx
 git commit -m "feat(viewer): calibration anchor inspector on scored nodes"
 ```
 
@@ -2639,13 +2639,13 @@ git commit -m "feat(viewer): calibration anchor inspector on scored nodes"
 
 ```bash
 # terminal A
-cd /Users/jollenshoulddai/Desktop/gamma
-uv run uvicorn gamma.api.app:app --reload --port 8000 2>&1 | tee /tmp/gamma-api.log
+cd /Users/jollenshoulddai/Desktop/escalon
+uv run uvicorn escalon.api.app:app --reload --port 8000 2>&1 | tee /tmp/escalon-api.log
 ```
 
 ```bash
 # terminal B
-cd /Users/jollenshoulddai/Desktop/gamma/gamma-web
+cd /Users/jollenshoulddai/Desktop/escalon/escalon-web
 npm run dev
 ```
 
@@ -2691,7 +2691,7 @@ import json, sqlite3, sys, uuid
 from datetime import UTC, datetime
 
 loop_id = sys.argv[1]
-db_path = "gamma.sqlite"
+db_path = "escalon.sqlite"
 conn = sqlite3.connect(db_path)
 conn.row_factory = sqlite3.Row
 seq = conn.execute(
@@ -2798,7 +2798,7 @@ Other deferred items that touch this rail:
 
 **Frontend dependency check:**
 - `Pill` from `primitives.tsx` with at least `variant: "muted" | "accent" | "warn" | "mint"` — verify before starting Phase 4.
-- `useMutation`/`useQueryClient` from `@tanstack/react-query` — verify with `grep -rn "@tanstack/react-query" gamma-web/package.json gamma-web/src/`. If missing, replace with manual async handlers (noted inline in Task 12).
+- `useMutation`/`useQueryClient` from `@tanstack/react-query` — verify with `grep -rn "@tanstack/react-query" escalon-web/package.json escalon-web/src/`. If missing, replace with manual async handlers (noted inline in Task 12).
 - `vitest` + `@testing-library/react` + `jsdom` — install if missing (noted inline in Task 7).
 
 If any of the above is not in place, fix before starting the dependent task; do not skip the test step.

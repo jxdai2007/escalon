@@ -8,7 +8,7 @@ import httpx
 import pytest
 import respx
 
-from gamma.tools import _Cache, _cached_get
+from escalon.tools import _Cache, _cached_get
 
 
 # ── Cache + retry helper ──────────────────────────────────────────
@@ -59,8 +59,8 @@ async def test_cached_get_returns_none_after_max_retries(tmp_path):
 @pytest.mark.asyncio
 async def test_web_search_returns_hits(monkeypatch, tmp_path):
     monkeypatch.setenv("BRAVE_API_KEY", "test-key")
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import web_search
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import web_search
 
     payload = {
         "web": {"results": [
@@ -88,8 +88,8 @@ async def test_web_search_returns_hits(monkeypatch, tmp_path):
 @pytest.mark.asyncio
 async def test_web_search_empty_when_key_missing(monkeypatch, tmp_path):
     monkeypatch.delenv("BRAVE_API_KEY", raising=False)
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import web_search
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import web_search
 
     hits = await web_search("anything")
     assert hits == []
@@ -98,8 +98,8 @@ async def test_web_search_empty_when_key_missing(monkeypatch, tmp_path):
 @pytest.mark.asyncio
 async def test_web_search_returns_empty_on_500(monkeypatch, tmp_path):
     monkeypatch.setenv("BRAVE_API_KEY", "test-key")
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import web_search
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import web_search
 
     with respx.mock() as mock:
         mock.get("https://api.search.brave.com/res/v1/web/search").mock(
@@ -114,8 +114,8 @@ async def test_web_search_returns_empty_on_500(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_arxiv_search_returns_papers(monkeypatch, tmp_path):
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import arxiv_search
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import arxiv_search
 
     payload = {"data": [
         {
@@ -152,8 +152,8 @@ async def test_arxiv_search_returns_papers(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_arxiv_search_returns_empty_on_500(monkeypatch, tmp_path):
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import arxiv_search
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import arxiv_search
 
     with respx.mock() as mock:
         mock.get("https://api.semanticscholar.org/graph/v1/paper/search").mock(
@@ -167,8 +167,8 @@ async def test_arxiv_search_returns_empty_on_500(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_paper_metadata_returns_meta(monkeypatch, tmp_path):
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import paper_metadata
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import paper_metadata
 
     with respx.mock() as mock:
         mock.get("https://api.semanticscholar.org/graph/v1/paper/abc123").mock(
@@ -193,8 +193,8 @@ async def test_paper_metadata_returns_meta(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_paper_metadata_404_returns_none(monkeypatch, tmp_path):
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import paper_metadata
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import paper_metadata
 
     with respx.mock() as mock:
         mock.get("https://api.semanticscholar.org/graph/v1/paper/missing").mock(
@@ -208,9 +208,9 @@ async def test_paper_metadata_404_returns_none(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_github_code_search_returns_hits(monkeypatch, tmp_path):
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
     monkeypatch.setenv("GITHUB_TOKEN", "ghp_xxx")
-    from gamma.tools import github_code_search
+    from escalon.tools import github_code_search
 
     payload = {"items": [
         {
@@ -239,9 +239,9 @@ async def test_github_code_search_returns_hits(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_github_code_search_empty_when_no_token(monkeypatch, tmp_path):
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
-    from gamma.tools import github_code_search
+    from escalon.tools import github_code_search
 
     out = await github_code_search("anything")
     assert out == []
@@ -252,8 +252,8 @@ async def test_github_code_search_empty_when_no_token(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_fetch_url_returns_text(monkeypatch, tmp_path):
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import fetch_url
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import fetch_url
 
     with respx.mock() as mock:
         mock.get("https://example.test/page").mock(
@@ -265,8 +265,8 @@ async def test_fetch_url_returns_text(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_fetch_url_truncates_large_body(monkeypatch, tmp_path):
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import fetch_url
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import fetch_url
 
     big = "x" * 500_000
     with respx.mock() as mock:
@@ -280,8 +280,8 @@ async def test_fetch_url_truncates_large_body(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_fetch_url_returns_none_on_error(monkeypatch, tmp_path):
-    monkeypatch.setenv("GAMMA_TOOL_CACHE_DIR", str(tmp_path))
-    from gamma.tools import fetch_url
+    monkeypatch.setenv("ESCALON_TOOL_CACHE_DIR", str(tmp_path))
+    from escalon.tools import fetch_url
 
     with respx.mock() as mock:
         mock.get("https://example.test/err").mock(

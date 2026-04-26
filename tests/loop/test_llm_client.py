@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gamma.eval.client import LLMClient
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.loop.cost_meter import CostMeter
 
 
 def _stub_resp(tokens_in=100, tokens_out=50, content="hello"):

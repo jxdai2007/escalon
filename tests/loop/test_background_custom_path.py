@@ -12,9 +12,9 @@ import sqlite3
 
 import pytest
 
-from gamma.agents.generic_solo import build_generic_solo_spec, spec_to_dict
-from gamma.loop.background import _run_mock_pipeline
-from gamma.loop.storage import init_schema, insert_loop, load_lineage_nodes
+from escalon.agents.generic_solo import build_generic_solo_spec, spec_to_dict
+from escalon.loop.background import _run_mock_pipeline
+from escalon.loop.storage import init_schema, insert_loop, load_lineage_nodes
 
 
 @pytest.fixture
@@ -88,7 +88,7 @@ async def test_legacy_reference_humor_still_runs(db_path):
 @pytest.mark.asyncio
 async def test_unknown_legacy_agent_without_spec_raises(db_path):
     """Legacy agent_id (not solo_generic, not in references) still raises."""
-    from gamma.loop.background import _resolve_spec_for_pipeline
+    from escalon.loop.background import _resolve_spec_for_pipeline
 
     conn = sqlite3.connect(db_path, isolation_level=None)
     conn.row_factory = sqlite3.Row

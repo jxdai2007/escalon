@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
-from gamma.api.models import (
+from escalon.api.models import (
     BlockBlame, Diagnosis, FailureMode, StrategyProposal,
 )
-from gamma.loop import discover as discover_mod
-from gamma.tools import CodeHit, PaperHit, WebHit
+from escalon.loop import discover as discover_mod
+from escalon.tools import CodeHit, PaperHit, WebHit
 
 
 @dataclass

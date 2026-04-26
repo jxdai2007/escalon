@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gamma.loop.background import _run_mock_pipeline
-from gamma.loop.storage import init_schema, insert_loop, load_lineage_nodes
+from escalon.loop.background import _run_mock_pipeline
+from escalon.loop.storage import init_schema, insert_loop, load_lineage_nodes
 
 
 @pytest.fixture
@@ -44,7 +44,7 @@ async def test_pipeline_runs_inference_when_spec_missing(db_path):
         '"calibration_seed_intermediates": []}'
     )
 
-    with patch("gamma.eval.client.LLMClient.complete",
+    with patch("escalon.eval.client.LLMClient.complete",
                new=AsyncMock(return_value=canned)):
         await _run_mock_pipeline("L1", db_path)
 
@@ -89,7 +89,7 @@ async def test_pipeline_uses_style_examples_in_inference(db_path):
             '"calibration_seed_intermediates": []}'
         )
 
-    with patch("gamma.eval.client.LLMClient.complete",
+    with patch("escalon.eval.client.LLMClient.complete",
                new=AsyncMock(side_effect=fake_complete)):
         await _run_mock_pipeline("L2", db_path)
 

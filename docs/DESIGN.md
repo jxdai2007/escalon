@@ -1,6 +1,6 @@
-# gamma — Design Document
+# escalon — Design Document
 
-**Project:** gamma — architecture-aware meta-optimizer for LLM agents
+**Project:** escalon — architecture-aware meta-optimizer for LLM agents
 **Status:** APPROVED (post-exploration, post-2026-SOTA-pivot, post-deep-read-of-10-papers)
 **Event:** LA Hacks 2026
 **Team:** 2 people
@@ -14,7 +14,7 @@
 
 AI agents and multi-agent systems fail in architecture-specific ways. A solo humor captioner fails from "no critique loop." A 3-agent coding team fails from "one block carries 70% of the blame." A ReAct RAG agent fails from "retrieval noise flooding context." Today's auto-optimization tools (DSPy, TextGrad, OPRO, PromptBreeder, MCE, JudgeFlow) each apply a **fixed** method regardless of agent shape. There is no system that inspects an agent's architecture + failure mode and picks the right optimization *method*.
 
-Gamma is that meta-layer.
+Escalon is that meta-layer.
 
 **Sales pitch (the user's words, preserved):** *"you give us an agent, we tell you how to measure its success and improve it."*
 
@@ -31,11 +31,11 @@ Gamma is that meta-layer.
 - **JudgeFlow (2601.07477)** scores block-level blame then applies a single optimizer (Add / Modify / Remove block). Architecture-agnostic dispatch.
 - **CASTER (2601.19793)** routes across *model scales* (big model vs. small model) based on graph topology. Closest to our claim but at the wrong level of abstraction — it picks *which LLM*, not *which optimization method*.
 
-Nobody has shipped architecture-aware *method* selection across optimizer families. That's gamma's contribution.
+Nobody has shipped architecture-aware *method* selection across optimizer families. That's escalon's contribution.
 
 ## 3. Building Blocks Reused (2026 SOTA)
 
-Gamma does not reinvent the eval stack. It composes the following:
+Escalon does not reinvent the eval stack. It composes the following:
 
 | Paper | Used as | Port cost | Notes (from deep-read) |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Gamma does not reinvent the eval stack. It composes the following:
 | [ArenaRL (2601.06487)](https://arxiv.org/abs/2601.06487) | Tournament ranking | 2 hr | **Seeded Single-Elimination**, not Swiss. 2(N−1) judge calls. Rank-based quantile rewards (no Bradley-Terry in hot path) |
 | [JudgeFlow (2601.07477)](https://arxiv.org/abs/2601.07477) | Block-level blame | 2 hr | Judge prompt + rank permutation aggregation (≥3 failures required) |
 | [Architecture-Aware (2601.19583)](https://arxiv.org/abs/2601.19583) | Component taxonomy inspiration | 2 hr (was 1) | 3-page proposal paper, no finished taxonomy. DIY taxonomy from the paper's framework + cited works (Mohammadi KDD '25, Lu AgentArcEval) |
-| [CASTER (2601.19793)](https://arxiv.org/abs/2601.19793) | Related work / differentiation | 0 hr (not ported) | Binary Strong/Weak model router. Dual-branch (sem + meta). Does NOT select across optimization methods — that's gamma's wedge |
+| [CASTER (2601.19793)](https://arxiv.org/abs/2601.19793) | Related work / differentiation | 0 hr (not ported) | Binary Strong/Weak model router. Dual-branch (sem + meta). Does NOT select across optimization methods — that's escalon's wedge |
 
 ## 4. Architecture
 
@@ -90,7 +90,7 @@ Gamma does not reinvent the eval stack. It composes the following:
 
 ## 5. Component Specifications
 
-### 5.1 Introspector (`src/gamma/introspect/`)
+### 5.1 Introspector (`src/escalon/introspect/`)
 
 **Input:** agent code + trace from one sample run.
 
@@ -111,7 +111,7 @@ class ArchProfile(BaseModel):
 
 **Classifier prompt sketch (Appendix A).**
 
-### 5.2 Rubric Layer (`src/gamma/eval/rubric.py`)
+### 5.2 Rubric Layer (`src/escalon/eval/rubric.py`)
 
 **Integration:** **vendor** AdaRubric (no pip package) from github.com/alphadl/AdaRubrics. Not pip-installable per deep-read of the paper.
 
@@ -143,7 +143,7 @@ pairs  = rubric.filter_and_pair(trajs, scores, strategy="DimAware")  # Stage 3
 
 **Fallback:** if AdaRubric integration breaks or API cost blows up, hand-written rubrics per reference agent (Appendix D). The rubric layer is plumbing, not contribution — a hand-written rubric is acceptable.
 
-### 5.3 Judge Panel — PoLL + MT-Bench hybrid (`src/gamma/eval/judge_panel.py`)
+### 5.3 Judge Panel — PoLL + MT-Bench hybrid (`src/escalon/eval/judge_panel.py`)
 
 **Lineage:** PoLL (Verga et al. 2024, arXiv 2404.18796) gives us composition-as-debiasing — 3 diverse-family judges beat single GPT-4 at 7-8× lower cost, Cohen's κ boost of +0.15 on QA benchmarks. MT-Bench (Zheng et al. 2023, arXiv 2306.05685) gives us position-swap: without it, even GPT-4 flips on 40%+ of borderline preferences. PoLL by itself does NOT include position-swap; we layer it on. JAF is cited as related work only — deep-read confirmed it's not a panel in our sense (single-judge-with-neighborhoods, cohort-specific to cloud misconfig).
 
@@ -214,7 +214,7 @@ def judge_pairwise(output_a, output_b, criterion, judges) -> dict:
 
 **Cost budget:** 3 judges × 2 orderings × N pairwise comparisons. For a tournament with 38 pairs (Seeded Single-Elim on N=20): 228 judge calls. At ~$0.001 per Haiku/flash/mini call → ~$0.20 per tournament run. Very cheap.
 
-### 5.4 Tournament Ranking — ArenaRL port (`src/gamma/eval/tournament.py`)
+### 5.4 Tournament Ranking — ArenaRL port (`src/escalon/eval/tournament.py`)
 
 **Method correction (from deep-read):** ArenaRL uses **Seeded Single-Elimination (O(N), 2(N-1) calls)**, NOT Adaptive Swiss. Also does not use Bradley-Terry MLE — uses rank-based quantile rewards + standardized advantages. Earlier spec was wrong. Port is simpler than I'd budgeted.
 
@@ -292,7 +292,7 @@ def run_tournament(query, outputs, rubric, judge_panel):
 
 **Port cost:** Revised down — ~2 hours (not 3). No BT fit needed in hot path; scipy BT is optional post-hoc.
 
-### 5.5 Diagnosis (`src/gamma/eval/diagnose.py`)
+### 5.5 Diagnosis (`src/escalon/eval/diagnose.py`)
 
 **Major upgrade (from deep-read of Stalled/Biased/Confused paper + its replication package):** we now use the 16-mode (actually 17 with their RF-00 extension) failure-mode taxonomy from Riddell et al. (arXiv 2601.22208). Inter-rater Cohen's κ = 0.92. Replication package at `vendor/sbc-replication/` contains the verbatim judge prompt + 3,076 labeled agent traces we can mine for exemplars.
 
@@ -364,7 +364,7 @@ def judgeflow_blame(failed_runs: list[Trace]) -> list[BlockBlame]:
 
 Judge prompt: Appendix B.
 
-### 5.6 ★ Meta-Selector (`src/gamma/introspect/selector.py`) — THE CORE
+### 5.6 ★ Meta-Selector (`src/escalon/introspect/selector.py`) — THE CORE
 
 **Input:** `(arch_profile, diagnosis, rubric, strategy_library)`.
 
@@ -384,7 +384,7 @@ class StrategyPick(BaseModel):
 
 **Fallback if meta-selector produces garbage:** rule-based default picks per archetype (hard-coded sensible defaults for each of the 3 reference agents' expected failure modes).
 
-### 5.7 Strategy Library (`src/gamma/strategies/`)
+### 5.7 Strategy Library (`src/escalon/strategies/`)
 
 Each strategy is a module with a uniform interface:
 ```python
@@ -410,7 +410,7 @@ async def apply(agent: AgentSpec, target: str, failure_examples: list[Trace]) ->
 10. `tool-restrict` — removes tools causing failures
 11. `mce-context-evolve` — iterative context artifact rewrite
 
-**Hardcoded rule module** (`src/gamma/introspect/rules.py`):
+**Hardcoded rule module** (`src/escalon/introspect/rules.py`):
 
 ```python
 FORBIDDEN = {
@@ -433,7 +433,7 @@ def validate_pick(strategy: str, task_properties: set[str]) -> tuple[bool, str]:
 
 Pseudocode for each v0 strategy: Appendix C.
 
-### 5.8 Execution Orchestrator (`src/gamma/orchestrator/`)
+### 5.8 Execution Orchestrator (`src/escalon/orchestrator/`)
 
 **Role:** run 2–3 picked strategies in parallel, re-evaluate each variant under the same rubric, pick winner.
 
@@ -452,7 +452,7 @@ async def run_strategies(agent, picks: list[StrategyPick], eval_batch) -> Optimi
 
 ## 6. API Contract
 
-Six endpoints. Full JSON schemas below. Fastapi routes in `src/gamma/api/routes.py`.
+Six endpoints. Full JSON schemas below. Fastapi routes in `src/escalon/api/routes.py`.
 
 ### POST /api/agents — register an agent
 
@@ -553,7 +553,7 @@ Three archetypes. Each is a pre-built agent we use in the demo.
 
 ### 7.1 Agent 1 — Solo humor captioner
 
-**Module:** `src/gamma/agents/humor_captioner.py`
+**Module:** `src/escalon/agents/humor_captioner.py`
 
 **Input:** New Yorker cartoon image + captioning task.
 
@@ -586,7 +586,7 @@ def baseline_humor_captioner(cartoon: Cartoon) -> str:
 
 ### 7.2 Agent 2 — Multi-agent coder
 
-**Module:** `src/gamma/agents/multi_agent_coder.py`
+**Module:** `src/escalon/agents/multi_agent_coder.py`
 
 **Architecture:** 3 blocks in sequence.
 - `planner` (Sonnet) — reads problem, outputs plan
@@ -612,7 +612,7 @@ def baseline_humor_captioner(cartoon: Cartoon) -> str:
 
 ### 7.3 Agent 3 — Tool-heavy ReAct RAG
 
-**Module:** `src/gamma/agents/react_rag.py`
+**Module:** `src/escalon/agents/react_rag.py`
 
 **Architecture:** ReAct loop with 2 tools — `search(query)` and `lookup(entity)`.
 
@@ -685,12 +685,12 @@ Demo length: 2 minutes. Pre-recorded optimization videos + live result inspectio
 
 **Beat sheet:**
 
-- **0:00–0:10** — hook slide: "Every auto-optimizer today applies one fixed method. Gamma picks the right method for your agent's architecture." Show AlphaEvolve → gamma logo transition.
+- **0:00–0:10** — hook slide: "Every auto-optimizer today applies one fixed method. Escalon picks the right method for your agent's architecture." Show AlphaEvolve → escalon logo transition.
 - **0:10–0:30** — show reference agent 1 (humor). Cartoon on screen. Baseline caption (meh). Show diagnosis: "single-block, no critique loop." Show picked strategies. *Cut to pre-recorded optimization, 5x speed, 15 sec of video.* Final improved caption appears.
 - **0:30–0:50** — same for agent 2 (HumanEval coder). Show baseline fail → diagnosis "blame concentrated on coder, planner verbose" → strategies picked → *pre-recorded 15-sec optimization* → final pass@1 improvement shown.
 - **0:50–1:10** — same for agent 3 (HotpotQA). Show baseline trace (many tool calls, wrong answer) → diagnosis "retrieval noise" → strategies → *pre-recorded* → improved answer + tool-call reduction chart.
 - **1:10–1:30** — comparison slide: "Same platform. Three agents. Three different optimization strategies auto-picked. Three different improvements." Show a 2x3 grid: (before, after) × (agent 1, 2, 3).
-- **1:30–1:45** — research claim slide: prior art table showing DSPy / TextGrad / OPRO / CASTER all apply fixed methods. Gamma is the meta-layer.
+- **1:30–1:45** — research claim slide: prior art table showing DSPy / TextGrad / OPRO / CASTER all apply fixed methods. Escalon is the meta-layer.
 - **1:45–2:00** — live moment: drag in a fresh agent (planted but unseen by judges), show diagnosis + picks in real time (~30 sec), skip the optimization, just show the picks + rationale. Cleanly end on "the strategy selection is the product."
 
 **Fallback if live moment breaks:** a 4th pre-recorded agent in reserve. Hot-swap without skipping a beat.
@@ -760,7 +760,7 @@ Demo length: 2 minutes. Pre-recorded optimization videos + live result inspectio
 # Appendix A — Meta-Selector Prompt (draft)
 
 ```
-You are gamma, a meta-optimizer for LLM agents. Your job: given a description of
+You are escalon, a meta-optimizer for LLM agents. Your job: given a description of
 an agent, its observed failure modes, its scoring rubric, and a library of
 optimization strategies, pick the 2-3 strategies most likely to produce the
 largest improvement.
@@ -1031,7 +1031,7 @@ RUBRIC_RAG = [
 
 ---
 
-# Appendix F — Hardcoded Meta-Selector Rules (`src/gamma/introspect/rules.py`)
+# Appendix F — Hardcoded Meta-Selector Rules (`src/escalon/introspect/rules.py`)
 
 Paper-cited rules that override the meta-selector LLM's preferences. Each rule has a citation so the reasoning is auditable.
 
@@ -1107,7 +1107,7 @@ RF-13 (Anchoring) fires on all three — it's the universal failure mode of pret
 
 From the deep-read of CASTER (Liu et al., arXiv:2601.19793v1, Jan 2026). Paste-able for the paper's Related Work section.
 
-> CASTER (Liu et al., 2026) is the closest prior work to gamma in the multi-agent routing paradigm, introducing a Dual-Branch Feature Fusion router that combines semantic task embeddings with structural agent-role features to dynamically allocate sub-tasks to Strong or Weak model tiers, reducing inference costs by up to 72.4% while matching strong-model quality. However, CASTER's action space is strictly confined to model-scale selection within a fixed provider's model family — it has no mechanism for selecting across optimization method families such as DSPy, TextGrad, JudgeFlow, or MCE, and its structural features encode only agent role and context length rather than optimizer-relevant signals like failure mode taxonomy, gradient feedback availability, or annotation budget. Furthermore, CASTER treats task failure as a binary re-labeling signal without diagnosing the underlying failure mode, whereas gamma's meta-selector uses failure mode analysis as a primary routing signal to match tasks to the optimization paradigm best suited to correct the specific deficiency. gamma thus extends CASTER's routing principle from the model-scale axis to the optimization-method axis, introducing a richer feature space and a multi-class routing objective that CASTER's architecture does not support.
+> CASTER (Liu et al., 2026) is the closest prior work to escalon in the multi-agent routing paradigm, introducing a Dual-Branch Feature Fusion router that combines semantic task embeddings with structural agent-role features to dynamically allocate sub-tasks to Strong or Weak model tiers, reducing inference costs by up to 72.4% while matching strong-model quality. However, CASTER's action space is strictly confined to model-scale selection within a fixed provider's model family — it has no mechanism for selecting across optimization method families such as DSPy, TextGrad, JudgeFlow, or MCE, and its structural features encode only agent role and context length rather than optimizer-relevant signals like failure mode taxonomy, gradient feedback availability, or annotation budget. Furthermore, CASTER treats task failure as a binary re-labeling signal without diagnosing the underlying failure mode, whereas escalon's meta-selector uses failure mode analysis as a primary routing signal to match tasks to the optimization paradigm best suited to correct the specific deficiency. escalon thus extends CASTER's routing principle from the model-scale axis to the optimization-method axis, introducing a richer feature space and a multi-class routing objective that CASTER's architecture does not support.
 
 **Borrowable architecture patterns from CASTER (for the meta-selector):**
 - Dual-branch fusion (semantic embedding + structural meta-features). We replace CASTER's 6-dim meta vector (4 role one-hot + 1 context len + 1 risk flag) with an optimizer-relevant meta vector (failure-mode one-hot, has-ground-truth flag, annotation budget tier, num blocks, uses-tools flag, avg tokens).
@@ -1115,7 +1115,7 @@ From the deep-read of CASTER (Liu et al., arXiv:2601.19793v1, Jan 2026). Paste-a
 - Cold-start synthetic data via LLM-generated task instances across difficulty tiers. Useful when we don't have real (agent, strategy, outcome) data yet.
 
 **Not-borrowable:**
-- Binary sigmoid output head — gamma needs multi-class over N optimization strategies.
+- Binary sigmoid output head — escalon needs multi-class over N optimization strategies.
 - Meta-feature design — CASTER's features are agent-role-specific, not optimizer-selection-specific.
 
 ---

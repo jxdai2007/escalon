@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.eval.drift import compute_drift, has_persistent_drift
+from escalon.eval.drift import compute_drift, has_persistent_drift
 
 
 def test_compute_drift_basic():

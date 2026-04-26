@@ -1,7 +1,7 @@
-# gamma Design System — Claude Design Handoff
+# escalon Design System — Claude Design Handoff
 
 **Status:** STARTER (fill in with scraped Modal reference + actual palette)
-**Target consumer:** Claude Design + teammate building `gamma-web/`
+**Target consumer:** Claude Design + teammate building `escalon-web/`
 **Related spec:** `2026-04-24-dashboard-ui-design.md`
 
 ---
@@ -29,7 +29,7 @@ Save to `refs/modal-*.png` and reference in handoff to Claude Design.
 
 ---
 
-## Tokens (exposed as CSS vars in `gamma-web/src/design-system/tokens.css`)
+## Tokens (exposed as CSS vars in `escalon-web/src/design-system/tokens.css`)
 
 See the live `tokens.css` — already seeded with Modal-inspired values. Adjust after scraping exact Modal hex values:
 
@@ -109,7 +109,7 @@ See the live `tokens.css` — already seeded with Modal-inspired values. Adjust 
 ## File structure Claude Design fills
 
 ```
-gamma-web/src/
+escalon-web/src/
 ├── routes/
 │   ├── LoopList.tsx          # TODO marker inside
 │   ├── LoopViewer.tsx        # TODO marker
@@ -136,8 +136,8 @@ Each file has a `TODO(claude-design)` JSDoc at the top describing exactly what t
 ## Handoff checklist for teammate
 
 1. Scrape Modal for exact palette/type (Firecrawl + refs/)
-2. Update `gamma-web/src/design-system/tokens.css` with scraped hex values
-3. Run `cd gamma-web && npm run dev` — backend at :8000, frontend at :5173
+2. Update `escalon-web/src/design-system/tokens.css` with scraped hex values
+3. Run `cd escalon-web && npm run dev` — backend at :8000, frontend at :5173
 4. Open `http://localhost:5173/` — placeholder UI loads
 5. Feed Claude Design: this doc + one ref screenshot + one file at a time
 6. Iterate on each component with visual verification in browser

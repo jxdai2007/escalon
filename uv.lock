@@ -576,7 +576,7 @@ http = [
 ]
 
 [[package]]
-name = "gamma"
+name = "escalon"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [

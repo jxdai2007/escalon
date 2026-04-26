@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.loop.discover import score_authority
-from gamma.tools import PaperHit, WebHit
+from escalon.loop.discover import score_authority
+from escalon.tools import PaperHit, WebHit
 
 
 def test_high_citation_recent_top_conf_scores_high():

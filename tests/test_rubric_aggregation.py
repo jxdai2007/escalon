@@ -1,11 +1,11 @@
-"""Tests for gamma.eval.rubric aggregation math with a stubbed LLM client."""
+"""Tests for escalon.eval.rubric aggregation math with a stubbed LLM client."""
 
 from __future__ import annotations
 
 import pytest
 
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.eval.rubric import RubricEvaluator
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.eval.rubric import RubricEvaluator
 
 
 class FakeClient:

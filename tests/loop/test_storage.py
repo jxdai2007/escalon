@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from gamma.loop.events import Event
-from gamma.loop.storage import (
+from escalon.loop.events import Event
+from escalon.loop.storage import (
     get_events_since,
     init_schema,
     insert_event,

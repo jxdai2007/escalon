@@ -1,4 +1,4 @@
-"""Tests for gamma.introspect.introspector — covers DESIGN §5.1 heuristics.
+"""Tests for escalon.introspect.introspector — covers DESIGN §5.1 heuristics.
 
 Uses asyncio_mode="auto" (see pyproject.toml), so async test functions are
 awaited by pytest-asyncio automatically — no @pytest.mark.asyncio needed.
@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
-from gamma.agents.base import AgentSpec, Block, Trace, TraceStep
-from gamma.agents.humor_captioner import build_spec as humor_spec
-from gamma.agents.multi_agent_coder import build_spec as coder_spec
-from gamma.agents.react_rag import build_spec as rag_spec
-from gamma.introspect.introspector import classify_via_llm, introspect
+from escalon.agents.base import AgentSpec, Block, Trace, TraceStep
+from escalon.agents.humor_captioner import build_spec as humor_spec
+from escalon.agents.multi_agent_coder import build_spec as coder_spec
+from escalon.agents.react_rag import build_spec as rag_spec
+from escalon.introspect.introspector import classify_via_llm, introspect
 
 # ---------------------------------------------------------------------------
 # (a) humor spec → solo

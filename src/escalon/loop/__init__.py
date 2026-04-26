@@ -1,4 +1,4 @@
-"""gamma autoresearch loop.
+"""escalon autoresearch loop.
 
 See docs/superpowers/specs/2026-04-24-autoresearch-loop-design.md
 """

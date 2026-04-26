@@ -7,10 +7,10 @@ not here.
 
 from __future__ import annotations
 
-from gamma.agents.base import AgentSpec, Trace
-from gamma.config import RUBRIC_JUDGE_MODEL
-from gamma.eval.client import LLMClient
-from gamma.strategies.base import register
+from escalon.agents.base import AgentSpec, Trace
+from escalon.config import RUBRIC_JUDGE_MODEL
+from escalon.eval.client import LLMClient
+from escalon.strategies.base import register
 
 _FALLBACK_REFLECTION = (
     "Review the output for errors and unclear sections. "

@@ -13,8 +13,8 @@ import sys
 
 from dotenv import load_dotenv
 
-from gamma.eval.client import LLMClient
-from gamma.loop.cost_meter import CostMeter
+from escalon.eval.client import LLMClient
+from escalon.loop.cost_meter import CostMeter
 
 
 async def main() -> int:
@@ -33,7 +33,7 @@ async def main() -> int:
         messages=[
             {
                 "role": "user",
-                "content": "Respond with exactly these four words: 'hello from gamma dogfood'.",
+                "content": "Respond with exactly these four words: 'hello from escalon dogfood'.",
             },
         ],
         max_tokens=50,

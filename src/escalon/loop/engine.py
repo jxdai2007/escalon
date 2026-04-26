@@ -423,9 +423,9 @@ async def run_loop(
             )
 
         # Phase 9 / D2 — plateau discovery trigger. Fires alongside radical
-        # rubric evolution on plateau hit. Opt-in via GAMMA_DISCOVERY_ENABLED=1.
+        # rubric evolution on plateau hit. Opt-in via ESCALON_DISCOVERY_ENABLED=1.
         import os as _os
-        _discovery_enabled = _os.environ.get("GAMMA_DISCOVERY_ENABLED") == "1"
+        _discovery_enabled = _os.environ.get("ESCALON_DISCOVERY_ENABLED") == "1"
         if (
             _discovery_enabled
             and conn is not None
@@ -462,11 +462,11 @@ async def run_loop(
             state.plateau_discovery_attempted = True
 
         # Phase 8: plateau-with-radical-proposal gate. Fires once per loop, before
-        # budget halts as plateau. Opt-in via GAMMA_RADICAL_RUBRIC_EVOLUTION=1 —
+        # budget halts as plateau. Opt-in via ESCALON_RADICAL_RUBRIC_EVOLUTION=1 —
         # the proposer makes a live LLM call (no httpx timeout), so default-off
         # keeps unit tests and offline runs from hanging. Production wires it on.
         _radical_enabled = (
-            _os.environ.get("GAMMA_RADICAL_RUBRIC_EVOLUTION") == "1"
+            _os.environ.get("ESCALON_RADICAL_RUBRIC_EVOLUTION") == "1"
         )
         if (
             _radical_enabled
@@ -616,8 +616,8 @@ async def run_loop(
             # Phase 9 / D2 — Nth-layer discovery trigger.
             # Fires after a successful layer advance when new_layer is a
             # multiple of cfg.budget.discovery_interval_layers. Opt-in via
-            # GAMMA_DISCOVERY_ENABLED=1.
-            _discovery_enabled_nth = _os.environ.get("GAMMA_DISCOVERY_ENABLED") == "1"
+            # ESCALON_DISCOVERY_ENABLED=1.
+            _discovery_enabled_nth = _os.environ.get("ESCALON_DISCOVERY_ENABLED") == "1"
             try:
                 interval = getattr(cfg.budget, "discovery_interval_layers", None)
                 new_layer = lineage.nodes[variant.id].layer

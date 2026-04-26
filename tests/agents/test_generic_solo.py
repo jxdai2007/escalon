@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gamma.agents.base import AgentSpec, Block, get_runner
-from gamma.agents.generic_solo import (
+from escalon.agents.base import AgentSpec, Block, get_runner
+from escalon.agents.generic_solo import (
     GENERIC_SOLO_AGENT_ID,
     build_generic_solo_spec,
     spec_from_dict,
@@ -69,7 +69,7 @@ def test_runner_registered():
 @pytest.mark.asyncio
 async def test_run_generic_solo_executes_block_with_input():
     """End-to-end: runner uses LLMClient to call execute_block on input_row['input']."""
-    from gamma.agents.generic_solo import run_generic_solo
+    from escalon.agents.generic_solo import run_generic_solo
 
     spec = build_generic_solo_spec(
         task_description="write haikus",
@@ -80,7 +80,7 @@ async def test_run_generic_solo_executes_block_with_input():
     fake_result.samples = []
     fake_result.iterations = []
 
-    with patch("gamma.agents.generic_solo.execute_block",
+    with patch("escalon.agents.generic_solo.execute_block",
                new=AsyncMock(return_value=fake_result)):
         trace = await run_generic_solo(spec, {"input": "write a haiku about snow"})
 
@@ -93,7 +93,7 @@ async def test_run_generic_solo_executes_block_with_input():
 @pytest.mark.asyncio
 async def test_run_generic_solo_prepends_style_examples():
     """When spec has style_examples in meta, they appear in the user-content prefix."""
-    from gamma.agents.generic_solo import run_generic_solo
+    from escalon.agents.generic_solo import run_generic_solo
 
     spec = build_generic_solo_spec(
         task_description="write haikus",
@@ -110,7 +110,7 @@ async def test_run_generic_solo_prepends_style_examples():
         result.iterations = []
         return result
 
-    with patch("gamma.agents.generic_solo.execute_block",
+    with patch("escalon.agents.generic_solo.execute_block",
                new=_fake_execute_block):
         await run_generic_solo(spec, {"input": "topic: rain"})
 

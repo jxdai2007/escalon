@@ -22,7 +22,7 @@ def main() -> int:
         return 2
 
     loop_id = sys.argv[1]
-    db_path = os.environ.get("GAMMA_DB_PATH", "gamma.sqlite")
+    db_path = os.environ.get("ESCALON_DB_PATH", "escalon.sqlite")
 
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row

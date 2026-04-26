@@ -10,7 +10,7 @@ Five async functions backing the discovery LLM's tool-use loop:
 
 Each function:
   - degrades to [] / None when its API key env var is absent (offline-friendly);
-  - caches GET responses on disk under .gamma_cache/tools/ for ttl_s=3600;
+  - caches GET responses on disk under .escalon_cache/tools/ for ttl_s=3600;
   - retries 5xx up to max_retries=3 with exponential backoff;
   - returns plain pydantic models (so json.dumps works for LLM tool-result return).
 
@@ -31,8 +31,8 @@ from typing import Any
 import httpx
 from pydantic import BaseModel
 
-CACHE_DIR_ENV = "GAMMA_TOOL_CACHE_DIR"
-DEFAULT_CACHE_DIR = ".gamma_cache/tools"
+CACHE_DIR_ENV = "ESCALON_TOOL_CACHE_DIR"
+DEFAULT_CACHE_DIR = ".escalon_cache/tools"
 DEFAULT_TTL_S = 3600
 
 

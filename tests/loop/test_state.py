@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from gamma.loop.state import LoopState, measure_noise_floor
+from escalon.loop.state import LoopState, measure_noise_floor
 
 
 def test_loop_state_defaults():

@@ -1,8 +1,8 @@
-// Agents — registered reference agents from the gamma codebase.
+// Agents — registered reference agents from the escalon codebase.
 
 import { useNavigate } from "react-router-dom";
 import AppHeader from "@/components/AppHeader";
-import { REFERENCE_AGENTS } from "@/lib/gamma-data";
+import { REFERENCE_AGENTS } from "@/lib/escalon-data";
 
 export default function AgentsPage() {
   const navigate = useNavigate();

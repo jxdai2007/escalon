@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from gamma.agents.base import AgentSpec, Block
-from gamma.loop.config import (
+from escalon.agents.base import AgentSpec, Block
+from escalon.loop.config import (
     AgentVersion,
     Budget,
     LoopConfig,

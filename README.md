@@ -1,6 +1,6 @@
-# gamma
+# escalon
 
-Architecture-aware meta-optimizer for LLM agents *(nod to Google's AlphaEvolve — next Greek letter after alpha, beta)*. Drop in any agent, gamma classifies its archetype, diagnoses where it's failing at the block level, vetoes inappropriate strategies via hardcoded rules, picks 2–3 likely-to-win optimizations from a library, runs them in parallel against a task-appropriate rubric scored by a 3-family judge panel, and returns the winner with full lineage.
+Architecture-aware meta-optimizer for LLM agents *(nod to Google's AlphaEvolve — next Greek letter after alpha, beta)*. Drop in any agent, escalon classifies its archetype, diagnoses where it's failing at the block level, vetoes inappropriate strategies via hardcoded rules, picks 2–3 likely-to-win optimizations from a library, runs them in parallel against a task-appropriate rubric scored by a 3-family judge panel, and returns the winner with full lineage.
 
 **LA Hacks 2026 build.** 2 people, ~60 hours. Python 3.12 backend + Vite/React frontend.
 
@@ -35,17 +35,17 @@ INPUT: (agent_code, task_description, example_inputs)
 [9] Return           — (improved_agent, rubric, strategies_tried, winner, before/after)
 ```
 
-Step 6 is the novelty. Steps 1–5 reuse 2026 SOTA as plumbing. `src/gamma/introspect/rules.py` enforces hardcoded FORBIDDEN rules that can override the meta-selector when a strategy is known-bad for the task class.
+Step 6 is the novelty. Steps 1–5 reuse 2026 SOTA as plumbing. `src/escalon/introspect/rules.py` enforces hardcoded FORBIDDEN rules that can override the meta-selector when a strategy is known-bad for the task class.
 
 ## Reference agents (built-in demo targets)
 
 | Agent ref | Archetype | Demo dataset | File |
 |---|---|---|---|
-| `humor` | Solo (single block) | New Yorker captions (`data/humor_nyer.jsonl`) | `src/gamma/agents/humor_captioner.py` |
-| `coder` | Multi-agent (planner → coder → tester) | HumanEval (`data/humaneval.jsonl`) | `src/gamma/agents/multi_agent_coder.py` |
-| `rag` | Tool-heavy (ReAct + search/lookup) | HotpotQA (`data/hotpotqa.jsonl`) | `src/gamma/agents/react_rag.py` |
+| `humor` | Solo (single block) | New Yorker captions (`data/humor_nyer.jsonl`) | `src/escalon/agents/humor_captioner.py` |
+| `coder` | Multi-agent (planner → coder → tester) | HumanEval (`data/humaneval.jsonl`) | `src/escalon/agents/multi_agent_coder.py` |
+| `rag` | Tool-heavy (ReAct + search/lookup) | HotpotQA (`data/hotpotqa.jsonl`) | `src/escalon/agents/react_rag.py` |
 
-Custom agents are imported as JSON specs via the MCP `gamma.import_agent` tool.
+Custom agents are imported as JSON specs via the MCP `escalon.import_agent` tool.
 
 ## Strategy library (v0 — all 5 shipped)
 
@@ -61,20 +61,20 @@ v1 (stretch, not shipped): `retrieval-reformulate`, `topology-trim`, `debate`, `
 
 ## Stack
 
-- Python 3.12 + uv, FastAPI + `sse-starlette`, SQLModel over SQLite (`gamma.sqlite` + `data/bakeoff.db`)
+- Python 3.12 + uv, FastAPI + `sse-starlette`, SQLModel over SQLite (`escalon.sqlite` + `data/bakeoff.db`)
 - 3-family judge panel via OpenRouter + direct Gemini SDK:
   - Anthropic `claude-sonnet-4-5` (judge / blocks)
   - Google `gemini-2.5-flash` (direct API)
   - OpenAI `gpt-4.1-mini` *or* DeepSeek (via OpenRouter)
 - AdaRubric vendored at `vendor/AdaRubrics/`
 - SBC replication vendored at `vendor/sbc-replication/` — taxonomy + judge prompt + 3,076 labeled traces
-- Frontend: Vite + React 18 + TypeScript + react-router-dom + Zustand + TanStack Query (`gamma-web/`)
-- MCP stdio server (`gamma-mcp`) exposes 10 tools
+- Frontend: Vite + React 18 + TypeScript + react-router-dom + Zustand + TanStack Query (`escalon-web/`)
+- MCP stdio server (`escalon-mcp`) exposes 10 tools
 
 ## Repository layout
 
 ```
-src/gamma/
+src/escalon/
   agents/         — base + executor + 3 reference agents (humor, coder, rag)
   api/            — FastAPI app (main.py) + 5 routers (routes, loops, openrouter, reference_agents, bakeoff)
   bakeoff/        — config, storage, explorer (clone+shortlist), proposer (LLM tasks), runner, api router
@@ -83,13 +83,13 @@ src/gamma/
   loop/           — engine, real_pipeline, lineage, cost_meter, storage, events, spot_check, strategy_adapter
   orchestrator/   — runner + scores (ground-truth + rubric)
   strategies/     — 5 v0 strategies + base
-  bench/          — random-sample benchmark harness (gamma bench CLI)
-  matrix/         — cross-model × cross-task evaluation matrix (gamma matrix CLI)
+  bench/          — random-sample benchmark harness (escalon bench CLI)
+  matrix/         — cross-model × cross-task evaluation matrix (escalon matrix CLI)
   mcp/            — stdio MCP server + 10 tools
-  cli.py          — `gamma {bench, matrix, mcp}` dispatcher
+  cli.py          — `escalon {bench, matrix, mcp}` dispatcher
   config.py       — env-driven model routing + cost knobs
 
-gamma-web/        — Vite/React frontend (see Frontend pages)
+escalon-web/        — Vite/React frontend (see Frontend pages)
 data/             — humaneval.jsonl, hotpotqa.jsonl, humor_nyer.jsonl + matching *_eval.json
 docs/             — DESIGN.md, reading_list.md, ui-polish-plan.md
 scripts/          — dogfood_*.py per stage, tier{1,2,3}_smoke.py, download_data.py
@@ -101,7 +101,7 @@ papers/, refs/    — 2026 SOTA papers we ported
 
 ## API endpoints
 
-FastAPI app: `gamma.api.main:app`. All routes mounted under `/api`.
+FastAPI app: `escalon.api.main:app`. All routes mounted under `/api`.
 
 ### Legacy single-agent flow (`api/routes.py`)
 ```
@@ -152,7 +152,7 @@ GET    /api/openrouter/models              # 1h TTL cache
 
 ## Frontend pages
 
-`gamma-web/` is a Vite SPA. Routes from `src/App.tsx`:
+`escalon-web/` is a Vite SPA. Routes from `src/App.tsx`:
 
 | Path | Purpose |
 |---|---|
@@ -171,10 +171,10 @@ Old paths (`/loops/*`, `/sim/*`, `/strategies`, `/rubrics`, `/start`, `/about`, 
 # Backend
 uv sync
 cp .env.example .env       # fill OPENROUTER_API_KEY, GOOGLE_API_KEY (and optionally GEMINI_API_KEY, HF_TOKEN)
-uv run uvicorn gamma.api.main:app --reload
+uv run uvicorn escalon.api.main:app --reload
 
 # Frontend (separate terminal)
-cd gamma-web
+cd escalon-web
 npm install
 npm run dev                # Vite dev server, talks to :8000 via src/lib/api.ts
 ```
@@ -194,22 +194,22 @@ Copy `.env.example` → `.env`. Required:
 
 Optional: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `HF_TOKEN`.
 
-Model routing (override defaults): `GAMMA_MODEL_RUBRIC_GEN`, `GAMMA_MODEL_RUBRIC_EVAL`, `GAMMA_MODEL_DIAGNOSE`, `GAMMA_MODEL_SELECTOR`, `GAMMA_MODEL_STRATEGY`, `GAMMA_MODEL_CODEGEN`, `GAMMA_JUDGE_PANEL`.
+Model routing (override defaults): `ESCALON_MODEL_RUBRIC_GEN`, `ESCALON_MODEL_RUBRIC_EVAL`, `ESCALON_MODEL_DIAGNOSE`, `ESCALON_MODEL_SELECTOR`, `ESCALON_MODEL_STRATEGY`, `ESCALON_MODEL_CODEGEN`, `ESCALON_JUDGE_PANEL`.
 
-Knobs: `GAMMA_USE_MOCK_PIPELINE` (set to `1` to skip real LLM calls), `GAMMA_MAX_TOTAL_USD_PER_LOOP`, `GAMMA_LLM_CONCURRENCY`, `GAMMA_LLM_RETRY_MAX`, `GAMMA_LLM_TIMEOUT_SEC`. Storage: `GAMMA_DB_PATH`, `GAMMA_TRACE_DIR`.
+Knobs: `ESCALON_USE_MOCK_PIPELINE` (set to `1` to skip real LLM calls), `ESCALON_MAX_TOTAL_USD_PER_LOOP`, `ESCALON_LLM_CONCURRENCY`, `ESCALON_LLM_RETRY_MAX`, `ESCALON_LLM_TIMEOUT_SEC`. Storage: `ESCALON_DB_PATH`, `ESCALON_TRACE_DIR`.
 
 ## CLI
 
 Console entry points (from `pyproject.toml`):
 
 ```bash
-gamma bench  --n 10                  # random-sample benchmark
-gamma matrix --suites humaneval,hotpotqa,humor
-gamma mcp                            # MCP stdio server (registers 10 tools)
-gamma-mcp / gamma-bench / gamma-matrix    # direct aliases
+escalon bench  --n 10                  # random-sample benchmark
+escalon matrix --suites humaneval,hotpotqa,humor
+escalon mcp                            # MCP stdio server (registers 10 tools)
+escalon-mcp / escalon-bench / escalon-matrix    # direct aliases
 ```
 
-The MCP server exposes: `gamma.list_reference_agents`, `gamma.register_agent`, `gamma.import_agent`, `gamma.diagnose`, `gamma.select`, `gamma.optimize`, `gamma.bench`, `gamma.matrix`, `gamma.replay`, `gamma.rerun`.
+The MCP server exposes: `escalon.list_reference_agents`, `escalon.register_agent`, `escalon.import_agent`, `escalon.diagnose`, `escalon.select`, `escalon.optimize`, `escalon.bench`, `escalon.matrix`, `escalon.replay`, `escalon.rerun`.
 
 ## Scripts (`scripts/`)
 

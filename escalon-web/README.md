@@ -1,17 +1,17 @@
-# gamma-web
+# escalon-web
 
 Production React + TypeScript + Vite port of the prototype in `app/`.
 
 ## Run
 
 ```
-cd gamma-web
+cd escalon-web
 npm install
 npm run dev          # http://localhost:5173
 npm run build        # tsc --noEmit && vite build
 ```
 
-The frontend expects the gamma backend at `/api/*` and `/api/loops/:id/events` (SSE).
+The frontend expects the escalon backend at `/api/*` and `/api/loops/:id/events` (SSE).
 Configure the dev proxy in `vite.config.ts` if the backend is on a non-default host.
 
 ## Layout
@@ -25,7 +25,7 @@ src/
     types.ts                   # backend shapes
     api.ts                     # fetch client
     sse.ts                     # useLoopEvents
-    gamma-data.ts              # static catalog (strategies, rubrics, reference agents)
+    escalon-data.ts              # static catalog (strategies, rubrics, reference agents)
     sim-engine.ts              # 9-step pipeline generator
     useSimulation.ts           # hook wrapping sim-engine
     lineage-layout.ts          # node tree layout
@@ -44,7 +44,7 @@ src/
 - The simulator is **fully client-side** — the 9 pipeline steps, judge votes, variant
   iteration and tournament all run inside `sim-engine.ts` so the demo works without a
   backend. SSE wiring (`useLoopEvents`) is reserved for real loop runs.
-- `gamma-data.ts` is the same hardcoded catalog used by the prototype; backend
+- `escalon-data.ts` is the same hardcoded catalog used by the prototype; backend
   archetype-detection / forbidden-rules logic is mirrored client-side for the demo
   selector path.
 - Design tokens live entirely in `cognition.css` — no CSS-in-JS. All component classes

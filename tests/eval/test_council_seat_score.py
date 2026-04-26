@@ -1,9 +1,9 @@
 import pytest
 from unittest.mock import AsyncMock
 
-from gamma.eval.council import CouncilConfig, Seat, score_seat
-from gamma.eval.openrouter_client import ChatResult
-from gamma.api.models import Rubric, RubricCriterion
+from escalon.eval.council import CouncilConfig, Seat, score_seat
+from escalon.eval.openrouter_client import ChatResult
+from escalon.api.models import Rubric, RubricCriterion
 
 
 @pytest.mark.asyncio

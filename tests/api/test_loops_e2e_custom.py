@@ -1,6 +1,6 @@
 """E2E: POST /api/loops with describe path → /start → wait for mock pipeline → assert lineage.
 
-This is the Phase 1 gate test for gamma v2 T1.1 must-ship. When it passes, the
+This is the Phase 1 gate test for escalon v2 T1.1 must-ship. When it passes, the
 agent-agnostic custom describe-path is fully runnable end-to-end through the
 mock pipeline (no real LLM keys required).
 """
@@ -16,9 +16,9 @@ from fastapi.testclient import TestClient
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     db = tmp_path / "loops.db"
-    monkeypatch.setenv("GAMMA_DB_PATH", str(db))
-    monkeypatch.setenv("GAMMA_USE_MOCK_PIPELINE", "1")
-    from gamma.api.main import app
+    monkeypatch.setenv("ESCALON_DB_PATH", str(db))
+    monkeypatch.setenv("ESCALON_USE_MOCK_PIPELINE", "1")
+    from escalon.api.main import app
     return TestClient(app)
 
 
@@ -104,7 +104,7 @@ def test_describe_path_persists_calibration_and_style(client):
     assert resp.status_code == 200
     loop_id = resp.json()["loop_id"]
 
-    conn = sqlite3.connect(os.environ["GAMMA_DB_PATH"])
+    conn = sqlite3.connect(os.environ["ESCALON_DB_PATH"])
     conn.row_factory = sqlite3.Row
     row = conn.execute("SELECT * FROM loops WHERE id=?", (loop_id,)).fetchone()
     conn.close()

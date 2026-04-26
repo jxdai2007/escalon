@@ -1,4 +1,4 @@
-from gamma.eval.personas import load_personas, Persona
+from escalon.eval.personas import load_personas, Persona
 
 
 def test_personas_load_returns_at_least_15():

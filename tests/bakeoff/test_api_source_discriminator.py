@@ -7,9 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from gamma.api.main import app
-from gamma.api.models import Rubric, RubricCriterion
-from gamma.bakeoff.config import BakeoffCreateRequest, BakeoffTask
+from escalon.api.main import app
+from escalon.api.models import Rubric, RubricCriterion
+from escalon.bakeoff.config import BakeoffCreateRequest, BakeoffTask
 
 
 @pytest.fixture
@@ -147,8 +147,8 @@ def test_post_legacy_codebase_path_still_works(client):
     this AND the codebase background task must still run."""
     from unittest.mock import AsyncMock, patch
     fake_tasks = [_sample_task(1)]
-    with patch("gamma.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
-         patch("gamma.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
+    with patch("escalon.bakeoff.api.explore_repo", AsyncMock(return_value=([], None))), \
+         patch("escalon.bakeoff.api.propose_tasks", AsyncMock(return_value=fake_tasks)):
         res = client.post("/api/bakeoffs", json={
             "repo_url": "https://github.com/foo/bar",
             "models": ["openai/gpt-4o-mini"],
@@ -171,7 +171,7 @@ def test_post_intent_kicks_off_expansion(client, monkeypatch):
         return fake_tasks
 
     monkeypatch.setattr(
-        "gamma.bakeoff.api.expand_intent_to_tasks", fake_expand,
+        "escalon.bakeoff.api.expand_intent_to_tasks", fake_expand,
     )
 
     res = client.post("/api/bakeoffs", json={

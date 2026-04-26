@@ -1,8 +1,8 @@
-"""Tests for gamma.eval.diagnose parsers + SBC mode consistency."""
+"""Tests for escalon.eval.diagnose parsers + SBC mode consistency."""
 
 from __future__ import annotations
 
-from gamma.eval.diagnose import SBC_MODES, _parse_jf_perm, _parse_sbc_hits
+from escalon.eval.diagnose import SBC_MODES, _parse_jf_perm, _parse_sbc_hits
 
 # --- SBC hit parser ---
 
