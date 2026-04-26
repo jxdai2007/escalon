@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import uuid
 from pathlib import Path
 
@@ -119,6 +120,20 @@ async def create_bakeoff(req: BakeoffCreateRequest, background_tasks: Background
         background_tasks.add_task(
             _expand_intent_in_background, bakeoff_id,
             req.description or "", req.values_text, req.max_tasks,
+        )
+        return {"id": bakeoff_id, "status": "proposing"}
+
+    if req.source == "agent_spec":
+        spec = json.loads(req.spec_json_content)  # already validated
+        task_description = spec.get("task_description", "")
+        bakeoff = Bakeoff(
+            id=bakeoff_id, repo_url=None, repo_path=None,
+            models=req.models, evaluator=req.evaluator, status="proposing",
+        )
+        storage.insert_bakeoff(bakeoff)
+        background_tasks.add_task(
+            _expand_intent_in_background, bakeoff_id,
+            task_description, None, req.max_tasks,
         )
         return {"id": bakeoff_id, "status": "proposing"}
 
