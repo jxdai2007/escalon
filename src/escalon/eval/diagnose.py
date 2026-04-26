@@ -17,7 +17,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..api.models import BlockBlame, FailureMode
+from ..api.models import BlockBlame, CouncilDisagreement, CriterionDisagreement, FailureMode
 from ..config import (
     JUDGEFLOW_JUDGE_MODEL,
     JUDGEFLOW_MIN_FAILURES,
@@ -80,6 +80,70 @@ Return strict JSON:
 _JSON_RE = re.compile(r"\{.*\}", re.DOTALL)
 
 
+def compute_council_disagreement(
+    *,
+    per_criterion_per_persona: dict[str, dict[str, float]],
+    overall_scores: list[float],
+) -> "CouncilDisagreement | None":
+    """Compute the top-3 per-criterion disagreements + 95% CI of overall score.
+
+    Args:
+        per_criterion_per_persona: maps criterion_name -> {persona_name: mean_score}
+        overall_scores: sample of overall variant scores for CI computation
+
+    Returns None if inputs are empty.
+    """
+    import statistics
+
+    if not per_criterion_per_persona or not overall_scores:
+        return None
+
+    # Per-criterion deltas
+    per_crit: list[CriterionDisagreement] = []
+    for crit, splits in per_criterion_per_persona.items():
+        if not splits:
+            continue
+        vals = list(splits.values())
+        delta = max(vals) - min(vals)
+        per_crit.append(CriterionDisagreement(
+            criterion=crit, persona_split=dict(splits), delta=delta,
+        ))
+
+    per_crit.sort(key=lambda x: x.delta, reverse=True)
+    top = per_crit[:3]
+
+    # 95% CI from overall scores. Use t-distribution approx via stdev.
+    if len(overall_scores) >= 2:
+        mean = statistics.fmean(overall_scores)
+        stdev = statistics.stdev(overall_scores)
+        # 95% CI ≈ mean ± 1.96 * stdev/sqrt(n)
+        margin = 1.96 * stdev / (len(overall_scores) ** 0.5)
+        ci = (round(mean - margin, 4), round(mean + margin, 4))
+    else:
+        s = overall_scores[0]
+        ci = (s, s)
+
+    # One-line summary
+    if top:
+        first = top[0]
+        sorted_personas = sorted(first.persona_split.items(), key=lambda kv: kv[1], reverse=True)
+        hi_name, hi_score = sorted_personas[0]
+        lo_name, lo_score = sorted_personas[-1]
+        summary = (
+            f"council split on {first.criterion}: "
+            f"{hi_name} liked it ({hi_score:.1f}), "
+            f"{lo_name} did not ({lo_score:.1f})"
+        )
+    else:
+        summary = "council unanimous"
+
+    return CouncilDisagreement(
+        confidence_interval=ci,
+        top_disagreements=top,
+        summary=summary,
+    )
+
+
 @dataclass
 class SBCHit:
     mode_id: str
@@ -97,6 +161,7 @@ class DiagnosisResult:
     compound_failure: bool = False
     sbc_hits: list[SBCHit] = field(default_factory=list)
     meta: dict[str, Any] = field(default_factory=dict)
+    council_disagreement: CouncilDisagreement | None = None
 
 
 class SBCClassifier:
@@ -324,6 +389,7 @@ async def run_diagnosis(
     failed_traces: list[dict[str, Any]],
     epsilon: float,
     num_blocks: int,
+    council_output: dict[str, Any] | None = None,
 ) -> DiagnosisResult:
     """Run Layer A on every failing trace + Layer B if multi-block and ≥ min failures.
 
@@ -376,6 +442,14 @@ async def run_diagnosis(
 
     root_cause = _root_cause_sentence(failure_modes, block_blame)
 
+    # NEW: populate council_disagreement from council output (Task 4).
+    council_disagreement = None
+    if council_output is not None:
+        council_disagreement = compute_council_disagreement(
+            per_criterion_per_persona=council_output.get("per_criterion_per_persona", {}),
+            overall_scores=council_output.get("sample_scores", []),
+        )
+
     return DiagnosisResult(
         failure_modes=failure_modes,
         block_blame=block_blame,
@@ -388,6 +462,7 @@ async def run_diagnosis(
             "epsilon": epsilon,
             "layer_b_run": num_blocks > 1 and len(failed_traces) >= JUDGEFLOW_MIN_FAILURES,
         },
+        council_disagreement=council_disagreement,
     )
 
 
