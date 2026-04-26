@@ -5,9 +5,11 @@ import {
   initialUnifiedWizardState,
   unifiedWizardReducer,
   buildBakeoffRequestFromUnified,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  buildLoopRequestFromUnified,
   validateUnifiedStep,
 } from "./wizard-state.ts";
-import type { InferRubricResponse, RubricCriterion } from "../../lib/types";
+import type { BakeoffSource, InferRubricResponse, RubricCriterion } from "../../lib/types";
 
 const inferredCriteria: RubricCriterion[] = [
   { name: "accuracy", description: "gets the facts right", weight: 0.6 },
@@ -221,4 +223,118 @@ test("unified: USE_DEFAULT_RUBRIC seeds fallback criterion and preserves error s
   assert.deepEqual(s.calibration, []);
   assert.equal(s.inferProvenance, null);
   assert.equal(s.inferEdited, false);
+});
+
+// ─── T2.4 tests ──────────────────────────────────────────────────────────
+
+test("buildLoopRequestFromUnified maps accepted tasks to eval_source rows", () => {
+  const s = {
+    ...initialUnifiedWizardState(),
+    goal: "optimize" as const,
+    tasks: [
+      { input: "fix bug in auth", accepted: true, expected: "" },
+      { input: "add tests", accepted: false, expected: "" },
+    ],
+    rubric: { criteria: [{ name: "correctness", weight: 1.0, description: "" }] },
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const req = (buildLoopRequestFromUnified as any)(s);
+  assert.equal(req.eval_source.kind, "manual");
+  assert.equal(req.eval_source.rows.length, 1);
+  assert.equal((req.eval_source.rows as { input: string }[])[0].input, "fix bug in auth");
+  assert.equal(req.source.kind, "describe");
+});
+
+test("validateUnifiedStep step 4 passes for optimize without models", () => {
+  const s = {
+    ...initialUnifiedWizardState(),
+    goal: "optimize" as const,
+    models: [],
+  };
+  const v = validateUnifiedStep(s, 4);
+  assert.equal(v.ok, true);
+});
+
+test("validateUnifiedStep step 4 fails for compare without models", () => {
+  const s = {
+    ...initialUnifiedWizardState(),
+    goal: "compare" as const,
+    models: [],
+  };
+  const v = validateUnifiedStep(s, 4);
+  assert.equal(v.ok, false);
+});
+
+test("SET_GOAL action updates goal in state", () => {
+  const s = initialUnifiedWizardState();
+  const next = unifiedWizardReducer(s, { type: "SET_GOAL", goal: "optimize" });
+  assert.equal(next.goal, "optimize");
+});
+
+test("SET_BUDGET action updates budget in state", () => {
+  const s = initialUnifiedWizardState();
+  const next = unifiedWizardReducer(s, { type: "SET_BUDGET", budget: { usd_cap: 50, max_iters: 20 } });
+  assert.equal(next.budget.usd_cap, 50);
+  assert.equal(next.budget.max_iters, 20);
+});
+
+// ─── T2.1 tests ──────────────────────────────────────────────────────────
+
+test("validateUnifiedStep step 1 fails for agent source with empty spec", () => {
+  const s = { ...initialUnifiedWizardState(), source: "agent" as BakeoffSource, agent_spec_json: "" };
+  const v = validateUnifiedStep(s, 1);
+  assert.equal(v.ok, false);
+});
+
+test("validateUnifiedStep step 1 fails for agent source with invalid JSON", () => {
+  const s = { ...initialUnifiedWizardState(), source: "agent" as BakeoffSource, agent_spec_json: "not json" };
+  const v = validateUnifiedStep(s, 1);
+  assert.equal(v.ok, false);
+});
+
+test("validateUnifiedStep step 1 fails for agent source with no blocks", () => {
+  const s = {
+    ...initialUnifiedWizardState(),
+    source: "agent" as BakeoffSource,
+    agent_spec_json: JSON.stringify({ task_description: "test", blocks: [] }),
+  };
+  const v = validateUnifiedStep(s, 1);
+  assert.equal(v.ok, false);
+});
+
+test("validateUnifiedStep step 1 passes for valid agent spec JSON", () => {
+  const spec = JSON.stringify({
+    task_description: "caption images",
+    blocks: [{
+      id: "b0", name: "gen", prompt: "you are funny",
+      model: "m", max_tokens: 32, temperature: 0.7,
+    }],
+  });
+  const s = { ...initialUnifiedWizardState(), source: "agent" as BakeoffSource, agent_spec_json: spec };
+  const v = validateUnifiedStep(s, 1);
+  assert.equal(v.ok, true);
+});
+
+test("buildLoopRequestFromUnified agent source uses spec_json kind", () => {
+  const spec = JSON.stringify({
+    task_description: "caption",
+    blocks: [{ id: "b0", name: "gen", prompt: "p", model: "m", max_tokens: 32, temperature: 0.7 }],
+  });
+  const s = {
+    ...initialUnifiedWizardState(),
+    source: "agent" as BakeoffSource,
+    agent_spec_json: spec,
+    goal: "optimize" as const,
+    budget: { usd_cap: 5, max_iters: 10 },
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const req = (buildLoopRequestFromUnified as any)(s);
+  assert.equal(req.source.kind, "spec_json");
+  assert.equal((req.source as { kind: string; spec_json_content?: string }).spec_json_content, spec);
+});
+
+test("SET_AGENT_SPEC_JSON action updates agent_spec_json", () => {
+  const s = initialUnifiedWizardState();
+  const next = unifiedWizardReducer(s, { type: "SET_AGENT_SPEC_JSON", value: '{"blocks":[]}' });
+  assert.equal(next.agent_spec_json, '{"blocks":[]}');
 });
