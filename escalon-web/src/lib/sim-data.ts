@@ -85,6 +85,11 @@ export const MOCK_METRICS = {
     "compose": 2,
   },
   compositions_discovered: 1,
+  // Savings vs baseline — drives the new "saved" rows in SPEND / SPEED cards
+  baseline_tokens_per_sample: 12_400,
+  optimized_tokens_per_sample: 7_950,
+  baseline_turns_avg: 3.2,
+  optimized_turns_avg: 2.0,
 };
 
 // Loop list entry shape for the sim — feeds the MetricsBoard fallback chain

@@ -51,3 +51,29 @@ export function burnPerIter(cost: number | null | undefined, iters: number | nul
   if (cost == null || cost <= 0 || iters == null || iters <= 0) return null;
   return cost / iters;
 }
+
+/**
+ * Compute a savings delta between baseline and optimized values. Returns null
+ * when either input is missing or non-positive (we can't claim savings without
+ * a valid baseline). For tokens/turns, lower is better — `saved` is positive
+ * when `optimized < baseline`.
+ */
+export interface Savings {
+  absolute: number;   // baseline - optimized (positive = improvement)
+  pct: number;        // fraction of baseline saved (0..1, can exceed 1 if regression flips sign)
+  baseline: number;
+  optimized: number;
+}
+export function computeSavings(
+  baseline: number | null | undefined,
+  optimized: number | null | undefined,
+): Savings | null {
+  if (baseline == null || baseline <= 0) return null;
+  if (optimized == null || optimized < 0) return null;
+  return {
+    absolute: baseline - optimized,
+    pct: (baseline - optimized) / baseline,
+    baseline,
+    optimized,
+  };
+}

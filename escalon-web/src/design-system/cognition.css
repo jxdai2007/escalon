@@ -4980,6 +4980,25 @@ h2 {
 .lvr-ref.root           { fill: var(--color-text-secondary); }
 .lvr-ref.selected       { fill: var(--color-text-primary); font-weight: 600; }
 
+/* Savings deltas inside SPEND / SPEED cards. Mint when the optimized agent
+   uses fewer tokens / turns than baseline (improvement); rose when worse. */
+.lvr-board-savings-row {
+  margin-top: 2px;
+  border-top: 1px dashed var(--color-border);
+  padding-top: 6px;
+}
+.lvr-savings {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.lvr-savings.good { color: var(--color-mint); }
+.lvr-savings.bad { color: var(--color-status-rejected); }
+.lvr-savings-pct {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+
 .lvr-val {
   font-family: var(--font-mono);
   font-weight: 600; font-size: 14px; letter-spacing: 0.02em;

@@ -508,6 +508,12 @@ export interface LoopMetrics {
   selector_steps_total?: number;
   selector_tools_called?: Record<string, number>;
   compositions_discovered?: number;
+  // Savings vs baseline. Per-sample averages so the comparison is normalized
+  // across loops with different eval-batch sizes.
+  baseline_tokens_per_sample?: number;
+  optimized_tokens_per_sample?: number;
+  baseline_turns_avg?: number;
+  optimized_turns_avg?: number;
 }
 
 export interface BakeoffResultV2 extends BakeoffResultRow {

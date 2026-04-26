@@ -2,10 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { LoopListEntry, LoopMetrics } from "@/lib/types";
 import { fmtScore } from "./MetricsBanner.format";
+import { fmtTokens } from "./MetricsBanner.format";
 import {
   DASH,
   burnPerIter,
   capFraction,
+  computeSavings,
   fmtMsOrDash,
   fmtTokensOrDash,
   fmtTurnsOrDash,
@@ -66,6 +68,11 @@ export function MetricsBoard({ loopId, baselineScore, costCap = 20, sparkline = 
   const burn = burnPerIter(cost, itersForBurn);
   const sparkMax = Math.max(...sparkline, 1);
 
+  // Savings vs baseline. Tokens & turns: lower is better, so positive
+  // `absolute` means improvement.
+  const tokenSavings = computeSavings(data.baseline_tokens_per_sample, data.optimized_tokens_per_sample);
+  const turnSavings = computeSavings(data.baseline_turns_avg, data.optimized_turns_avg);
+
   return (
     <div className="lvr-board">
       <div className="lvr-board-card">
@@ -97,6 +104,21 @@ export function MetricsBoard({ loopId, baselineScore, costCap = 20, sparkline = 
           <span className="k">tokens</span>
           <span className="v">{fmtTokensOrDash(totalTokens)}</span>
         </div>
+        {tokenSavings && (
+          <div className="lvr-board-row lvr-board-savings-row">
+            <span className="k">saved/sample</span>
+            <span className="v">
+              <span className={`lvr-savings ${tokenSavings.absolute > 0 ? "good" : "bad"}`}>
+                {tokenSavings.absolute > 0 ? "−" : "+"}
+                {fmtTokens(Math.abs(tokenSavings.absolute))}
+                {" "}
+                <span className="lvr-savings-pct">
+                  ({tokenSavings.absolute > 0 ? "−" : "+"}{Math.abs(tokenSavings.pct * 100).toFixed(0)}%)
+                </span>
+              </span>
+            </span>
+          </div>
+        )}
         {capFrac != null ? (
           <>
             <div className="lvr-board-progress">
@@ -126,8 +148,23 @@ export function MetricsBoard({ loopId, baselineScore, costCap = 20, sparkline = 
         </div>
         <div className="lvr-board-row">
           <span className="k">turns avg</span>
-          <span className="v">{fmtTurnsOrDash(data.turns_avg)}</span>
+          <span className="v">{fmtTurnsOrDash(data.optimized_turns_avg ?? data.turns_avg)}</span>
         </div>
+        {turnSavings && (
+          <div className="lvr-board-row lvr-board-savings-row">
+            <span className="k">saved</span>
+            <span className="v">
+              <span className={`lvr-savings ${turnSavings.absolute > 0 ? "good" : "bad"}`}>
+                {turnSavings.absolute > 0 ? "−" : "+"}
+                {Math.abs(turnSavings.absolute).toFixed(1)}
+                {" "}
+                <span className="lvr-savings-pct">
+                  ({turnSavings.absolute > 0 ? "−" : "+"}{Math.abs(turnSavings.pct * 100).toFixed(0)}%)
+                </span>
+              </span>
+            </span>
+          </div>
+        )}
       </div>
 
       {/* New: agentic-selector telemetry — only renders if backend exposes the fields */}
