@@ -3796,6 +3796,17 @@ h2 {
   text-align: center;
   font-size: var(--fs-small);
 }
+.bk-cell-pending {
+  display: inline-block;
+  font-family: var(--font-mono);
+  letter-spacing: 0.18em;
+  color: var(--color-text-faint);
+  animation: bk-cell-pending-pulse 1400ms ease-in-out infinite;
+}
+@keyframes bk-cell-pending-pulse {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 0.85; }
+}
 .bakeoff-table tbody td.bk-cell.lo { background: rgba(255, 107, 138, 0.04); }
 .bakeoff-table tbody td.bk-cell.mid { background: rgba(240, 184, 108, 0.04); }
 .bakeoff-table tbody td.bk-cell.hi { background: rgba(94, 207, 177, 0.05); }
@@ -4908,6 +4919,9 @@ h2 {
   position: relative;
   overflow: hidden;
   height: 360px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
   background:
     linear-gradient(var(--paper-line) 1px, transparent 1px) 0 0/100% 50px,
     linear-gradient(90deg, var(--paper-line) 1px, transparent 1px) 0 0/50px 100%,
