@@ -138,3 +138,25 @@ export function layoutLineage(
     y: n.score == null ? runY : yMap[n.score],
   }));
 }
+
+export interface ViewportScrollInput {
+  spineTopY: number;
+  desiredViewportY: number;
+}
+
+export interface ViewportScrollOutput {
+  scrollTop: number;
+}
+
+/**
+ * Compute scrollTop so the spine top lands at desiredViewportY in the visible
+ * area. Clamped to 0 — when the spine is already above the desired offset,
+ * we just sit at the top of the chart.
+ */
+export function computeViewportScroll(
+  input: ViewportScrollInput,
+): ViewportScrollOutput {
+  return {
+    scrollTop: Math.max(0, input.spineTopY - input.desiredViewportY),
+  };
+}

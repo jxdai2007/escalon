@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { computeScoreYMap, layoutLineage } from "./lineage-layout.ts";
+import { computeScoreYMap, layoutLineage, computeViewportScroll } from "./lineage-layout.ts";
 import type { LineageInput, LineageNodePosition } from "./lineage-layout.ts";
 
 test("computeScoreYMap: empty input returns empty map", () => {
@@ -97,4 +97,19 @@ test("layoutLineage: run-only input places running nodes at topY (no upward offs
   const q1 = positioned.find((n) => n.id === "Q1")!;
   // No scored nodes exist → running anchors at topY itself, not above it
   assert.equal(q1.y, 80);
+});
+
+test("computeViewportScroll: spine top below desired offset → scrollTop is the difference", () => {
+  const r = computeViewportScroll({ spineTopY: 100, desiredViewportY: 60 });
+  assert.equal(r.scrollTop, 40);
+});
+
+test("computeViewportScroll: spine top equals desired offset → scrollTop = 0", () => {
+  const r = computeViewportScroll({ spineTopY: 60, desiredViewportY: 60 });
+  assert.equal(r.scrollTop, 0);
+});
+
+test("computeViewportScroll: spine top above desired offset clamps to 0 (no negative scroll)", () => {
+  const r = computeViewportScroll({ spineTopY: 20, desiredViewportY: 60 });
+  assert.equal(r.scrollTop, 0);
 });
