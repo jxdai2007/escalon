@@ -3,20 +3,20 @@
   "version": "0.1.0",
   "description": "Escalon agent runtime — MCP server + standalone executor",
   "type": "module",
-  "main": "./dist/runtime.js",
-  "types": "./dist/runtime.d.ts",
+  "main": "./dist/src/runtime.js",
+  "types": "./dist/src/runtime.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/runtime.js",
-      "types": "./dist/runtime.d.ts"
+      "import": "./dist/src/runtime.js",
+      "types": "./dist/src/runtime.d.ts"
     },
     "./server": {
-      "import": "./dist/server.js",
-      "types": "./dist/server.d.ts"
+      "import": "./dist/src/server.js",
+      "types": "./dist/src/server.d.ts"
     }
   },
   "bin": {
-    "escalon-agent": "./bin/escalon-agent.js"
+    "escalon-agent": "./dist/bin/escalon-agent.js"
   },
   "scripts": {
     "build": "tsc",
