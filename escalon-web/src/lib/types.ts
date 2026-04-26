@@ -120,7 +120,9 @@ export type EventKind =
   | "discovery_started"
   | "discovery_finding"
   | "discovery_completed"
-  | "strategy_proposed";
+  | "strategy_proposed"
+  | "selector_thought"
+  | "step_budget_exceeded";
 
 export interface LoopEvent {
   sequence_id: number;
@@ -378,6 +380,18 @@ export interface RubricEvolvedPayload {
   generated_from: string;
   layer: number;
   diff?: Record<string, unknown>;
+}
+
+// New event-kind payloads (Task 6)
+export interface SelectorThoughtPayload {
+  iter_n: number;
+  step: number;        // step within the iter's tool budget (1-10)
+  content: string;     // GPT-5.5's free-form text between tool calls
+}
+
+export interface StepBudgetExceededPayload {
+  iter_n: number;
+  steps_used: number;
 }
 
 export interface AnchorUsage {
