@@ -1,4 +1,4 @@
-"""Agentic selector loop driver — happy path (Task 12)."""
+"""Agentic selector loop driver — happy path (Task 12) + coercion path (Task 13)."""
 from __future__ import annotations
 
 import sqlite3
