@@ -4859,6 +4859,48 @@ h2 {
 .lvr-detail-stat .v { color: var(--color-text-primary); }
 .lvr-detail-stat .v.up { color: var(--color-mint); }
 
+.lvr-detail-sources { grid-column: 1 / -1; }
+.lvr-detail-source-note {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.lvr-detail-source-note:last-child { border-bottom: none; }
+.lvr-detail-source-note .k {
+  color: var(--color-text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 9px;
+}
+.lvr-detail-source-note .v {
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* Narrow variant — when the detail panel is rendered inside the right rail
+   instead of below the tree, collapse to single-column. */
+.run-rail .lvr-detail {
+  margin-top: 0;
+  padding: 14px 16px;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+}
+.run-rail .lvr-detail-rationale,
+.run-rail .lvr-detail-rubric,
+.run-rail .lvr-detail-stats,
+.run-rail .lvr-detail-sources { grid-column: 1 / -1; }
+.run-rail .lvr-detail-strategy { font-size: 18px; }
+
 /* ── LineageTreeLive ─────────────────────────────────────── */
 .lvr-tree-wrap { position: relative; }
 /* Pan surface for LineageTreeLive — replaces nested h+v scroll containers. */
@@ -4928,12 +4970,15 @@ h2 {
 
 .lvr-ref {
   font-family: var(--font-mono);
-  font-weight: 500; font-size: 11px; letter-spacing: 0.06em;
-  fill: var(--color-text-secondary);
+  font-weight: 500; font-size: 10px; letter-spacing: 0.16em;
+  text-transform: uppercase;
+  fill: var(--color-text-muted);
 }
 .lvr-ref.spine          { fill: var(--color-mint); }
 .lvr-ref.spine.plateau  { fill: var(--color-amber, #d9a557); }
 .lvr-ref.run            { fill: var(--color-accent); }
+.lvr-ref.root           { fill: var(--color-text-secondary); }
+.lvr-ref.selected       { fill: var(--color-text-primary); font-weight: 600; }
 
 .lvr-val {
   font-family: var(--font-mono);
@@ -4973,9 +5018,9 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin-left: 20px;
+  margin-left: 17px;
   font-family: var(--font-display);
-  font-size: 56px;
+  font-size: 39px;
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1;
@@ -4984,8 +5029,8 @@ h2 {
 }
 .home-best-delta svg {
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
+  width: 25px;
+  height: 25px;
   filter: drop-shadow(0 0 12px rgba(94, 207, 177, 0.35));
 }
 

@@ -24,6 +24,13 @@ interface Props {
   /** Loop id — when provided, the detail panel will fetch full NodeDetail
    * (diff, judge council, per-criterion) for the selected node. */
   loopId?: string | null;
+  /** Controlled selection — when provided, the parent owns selectedId and
+   * onSelect drives a sibling-rendered detail panel. */
+  selectedId?: string | null;
+  onSelect?: (id: string | null) => void;
+  /** When true, suppress the inline detail panel — useful when the parent
+   * renders the detail panel as a sibling (e.g. in the right rail). */
+  suppressInlineDetail?: boolean;
 }
 
 const COL_X = 180;
@@ -33,6 +40,30 @@ const SCORE_GAP = 50;
 const RUN_OFFSET = 40;
 const VIEWPORT_OFFSET_X = 120;
 const VIEWPORT_OFFSET_Y = 60;
+
+// Map verbose strategy ids to terse 1-2 word display labels. Static map
+// covers known strategies; unknowns fall back to the first segment of the
+// id, truncated. Composed strategies always collapse to "composed".
+const STRATEGY_SHORT: Record<string, string> = {
+  "prompt-rewrite": "rewrite",
+  "critic-insert": "critic",
+  "self-consistency": "consistency",
+  "self-refine": "refine",
+  "few-shot": "few-shot",
+  "chain-of-thought": "cot",
+  "tool-use": "tools",
+  "tool-router": "router",
+  "decompose": "decompose",
+  "reflect": "reflect",
+  "verify": "verify",
+};
+export function shortStrategyName(s?: string | null): string | null {
+  if (!s) return null;
+  if (s.startsWith("composed:")) return "composed";
+  const core = s.includes(":") ? s.split(":").pop()! : s;
+  const head = core.split("+")[0];
+  return STRATEGY_SHORT[head] ?? head.slice(0, 14);
+}
 
 function nodeHalfWidth(kind: LineageNodePosition["kind"]): number {
   switch (kind) {
@@ -49,7 +80,16 @@ function nodeHalfHeight(kind: LineageNodePosition["kind"]): number {
   }
 }
 
-export function LineageTreeLive({ nodes, meta, labels, initialSelected, loopId }: Props) {
+export function LineageTreeLive({
+  nodes,
+  meta,
+  labels,
+  initialSelected,
+  loopId,
+  selectedId: controlledSelectedId,
+  onSelect,
+  suppressInlineDetail,
+}: Props) {
   const positioned = useMemo(
     () =>
       layoutLineage(nodes, {
@@ -82,7 +122,17 @@ export function LineageTreeLive({ nodes, meta, labels, initialSelected, loopId }
 
   const latestLayerX = COL_X + Math.max(0, layerCount - 1) * COL_GAP;
 
-  const [selectedId, setSelectedId] = useState<string | null>(initialSelected ?? null);
+  const isControlled = controlledSelectedId !== undefined;
+  const [uncontrolledSelectedId, setUncontrolledSelectedId] = useState<string | null>(initialSelected ?? null);
+  const selectedId = isControlled ? controlledSelectedId ?? null : uncontrolledSelectedId;
+  const setSelectedId = (next: string | null) => {
+    if (isControlled) {
+      onSelect?.(next);
+    } else {
+      setUncontrolledSelectedId(next);
+      onSelect?.(next);
+    }
+  };
   const selected = positioned.find((n) => n.id === selectedId) ?? null;
 
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -241,7 +291,7 @@ export function LineageTreeLive({ nodes, meta, labels, initialSelected, loopId }
         </div>
       </div>
 
-      {selected && (
+      {selected && !suppressInlineDetail && (
         <LineageDetailPanel
           node={selected}
           labels={labels}
@@ -343,9 +393,14 @@ function NodeBox({
   ].filter(Boolean).join(" ");
 
   const score = node.score == null ? "···" : node.score.toFixed(2);
-  // Show strategy name on EVERY node (pass, plateau, veto, run). Fall back
-  // to node id only when no labelled strategy is available.
-  const refText = label?.strategy ?? node.id;
+  // Label only successes (root = baseline, spine = accepted). Vetoed nodes
+  // get only their score chip — keeps the canvas readable.
+  const refText =
+    node.kind === "root"
+      ? "baseline"
+      : node.kind === "spine"
+      ? shortStrategyName(label?.strategy)
+      : null;
 
   return (
     <g className={`lvr-node l${node.layer}`} style={{ cursor: "pointer" }} onClick={onClick}>
@@ -358,15 +413,16 @@ function NodeBox({
       >
         {score}
       </text>
-      <text
-        className={`lvr-ref ${node.kind}${node.plateau ? " plateau" : ""}`}
-        x={node.x}
-        y={node.y - hh - 10}
-        textAnchor="middle"
-      >
-        {refText}
-        {selected ? " ★" : ""}
-      </text>
+      {refText && (
+        <text
+          className={`lvr-ref ${node.kind}${node.plateau ? " plateau" : ""}${selected ? " selected" : ""}`}
+          x={node.x}
+          y={node.y - hh - 10}
+          textAnchor="middle"
+        >
+          {refText}
+        </text>
+      )}
       {node.kind === "spine" && node.score != null && (
         <text
           className={`lvr-tag spine${node.plateau ? " plateau" : ""}`}

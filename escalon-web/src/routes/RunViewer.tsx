@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
@@ -6,6 +6,8 @@ import { Matrix } from "@/components/viewer/Matrix";
 import { MetricsBoard } from "@/components/viewer/MetricsBoard";
 import { PipelineProgress } from "@/components/viewer/PipelineProgress";
 import { LineageTreeLive } from "@/components/viewer/LineageTreeLive";
+import { LineageDetailPanel } from "@/components/viewer/LineageDetailPanel";
+import { layoutLineage } from "@/lib/lineage-layout";
 import { useRun } from "@/lib/run-entity";
 import { api } from "@/lib/api";
 import type { LoopEvent } from "@/lib/types";
@@ -17,17 +19,18 @@ function lineageInputsFromTree(
   tree: { nodes: LineageNode[] } | undefined,
 ): LineageInput[] {
   if (!tree) return [];
-  return tree.nodes.map((n) => ({
-    id: n.id,
-    layer: n.layer,
-    score: typeof n.score === "number" ? n.score : null,
-    kind:
-      n.parent_id == null
-        ? "root"
-        : n.accepted
-        ? "spine"
-        : "veto",
-  }));
+  // Layer 0 is reserved for the baseline node only. Any non-root node that
+  // claims layer 0 gets bumped to layer 1 so the baseline scoring stays the
+  // sole occupant of its row.
+  return tree.nodes.map((n) => {
+    const isRoot = n.parent_id == null;
+    return {
+      id: n.id,
+      layer: !isRoot && n.layer === 0 ? 1 : n.layer,
+      score: typeof n.score === "number" ? n.score : null,
+      kind: isRoot ? "root" : n.accepted ? "spine" : "veto",
+    };
+  });
 }
 
 function lineageLabelsFromTree(
@@ -252,6 +255,7 @@ function RunTopBar({
 
 function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: LoopEvent[] }) {
   const isLive = run.phase === "loop_running";
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const lineageTree = useQuery({
     queryKey: ["loop", run.loop_id, "tree"],
@@ -259,6 +263,20 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
     enabled: !!run.loop_id && (run.phase === "loop_running" || run.phase === "loop_done"),
     refetchInterval: isLive ? 5_000 : false,
   });
+
+  const lineageInputs = useMemo(
+    () => lineageInputsFromTree(lineageTree.data),
+    [lineageTree.data],
+  );
+  const lineageLabels = useMemo(
+    () => lineageLabelsFromTree(lineageTree.data),
+    [lineageTree.data],
+  );
+  const positioned = useMemo(
+    () => layoutLineage(lineageInputs, { topY: 80, gap: 50, columnX: 180, columnGap: 200, runOffsetY: 40 }),
+    [lineageInputs],
+  );
+  const selectedNode = positioned.find((n) => n.id === selectedId) ?? null;
 
   if (run.phase === "bakeoff_running") {
     return <Matrix bakeoffId={run.bakeoff_id} />;
@@ -268,26 +286,40 @@ function RunMain({ run, events }: { run: ReturnType<typeof useRun>; events: Loop
   }
   if (run.phase === "loop_running" || run.phase === "loop_done") {
     return (
-      <div className="loop-running-canvas">
-        {run.loop_id && (
-          <MetricsBoard
-            loopId={run.loop_id}
-            baselineScore={run.loop?.baseline_score}
-            costCap={20}
-            sparkline={run.loop?.score_by_layer ?? []}
-          />
-        )}
-        <PipelineProgress events={events} halted={run.phase === "loop_done"} iters={run.loop?.iters} />
-        {run.loop_id && (
-          <LineageTreeLive
-            nodes={lineageInputsFromTree(lineageTree.data)}
-            meta={metaPeriodsFromEvents(events)}
-            labels={lineageLabelsFromTree(lineageTree.data)}
-            initialSelected={null}
-            loopId={run.loop_id}
-          />
-        )}
-      </div>
+      <>
+        <div className="loop-running-canvas">
+          {run.loop_id && (
+            <MetricsBoard
+              loopId={run.loop_id}
+              baselineScore={run.loop?.baseline_score}
+              costCap={20}
+              sparkline={run.loop?.score_by_layer ?? []}
+            />
+          )}
+          <PipelineProgress events={events} halted={run.phase === "loop_done"} iters={run.loop?.iters} />
+          {run.loop_id && (
+            <LineageTreeLive
+              nodes={lineageInputs}
+              meta={metaPeriodsFromEvents(events)}
+              labels={lineageLabels}
+              loopId={run.loop_id}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              suppressInlineDetail
+            />
+          )}
+        </div>
+        <aside className="run-rail">
+          {selectedNode && (
+            <LineageDetailPanel
+              node={selectedNode}
+              labels={lineageLabels}
+              loopId={run.loop_id}
+              onClose={() => setSelectedId(null)}
+            />
+          )}
+        </aside>
+      </>
     );
   }
   return <HaltedCanvas />;
