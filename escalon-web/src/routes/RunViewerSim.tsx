@@ -7,14 +7,18 @@ import AppHeader from "@/components/AppHeader";
 import { MetricsBoard } from "@/components/viewer/MetricsBoard";
 import { PipelineProgress } from "@/components/viewer/PipelineProgress";
 import { LineageTreeLive } from "@/components/viewer/LineageTreeLive";
+import { EventTicker } from "@/components/viewer/EventTicker";
+import { ResearchNotesRail } from "@/components/viewer/ResearchNotesRail";
 import {
   MOCK_EVENT_HISTORY,
   MOCK_EVENT_FUTURE,
   MOCK_LINEAGE_EXTENDED,
   MOCK_LINEAGE_LABELS,
   MOCK_META_PERIODS,
+  MOCK_METRICS,
+  MOCK_LOOP_ENTRY,
 } from "@/lib/sim-data";
-import type { LoopEvent } from "@/lib/types";
+import type { LoopEvent, LoopMetrics, LoopListEntry } from "@/lib/types";
 
 const SIM_LOOP_ID = "sim-loop-coder";
 const SIM_BAKEOFF_ID = "sim-bakeoff-coder";
@@ -67,6 +71,10 @@ export default function RunViewerSim() {
               baselineScore={0.55}
               costCap={20}
               sparkline={[0.55, 0.62, 0.67, 0.71, 0.73, 0.73]}
+              simData={{
+                metrics: MOCK_METRICS as LoopMetrics,
+                loopEntry: MOCK_LOOP_ENTRY as LoopListEntry,
+              }}
             />
             <PipelineProgress events={events} />
             <LineageTreeLive
@@ -76,7 +84,10 @@ export default function RunViewerSim() {
               initialSelected="U3"
             />
           </div>
-
+          <aside className="run-rail">
+            <EventTicker events={events} live />
+            <ResearchNotesRail events={events} live />
+          </aside>
         </div>
       </div>
     </main>

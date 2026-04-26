@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import type { LoopListEntry, LoopMetrics } from "@/lib/types";
 import { fmtScore } from "./MetricsBanner.format";
 import {
   DASH,
@@ -17,22 +18,31 @@ interface Props {
   baselineScore?: number;
   costCap?: number;
   sparkline?: number[];
+  /** When provided, skips the API queries and renders directly from mock data.
+   * Used by the sim viewer (`/runs/sim/loop`) to populate without a backend. */
+  simData?: { metrics: LoopMetrics; loopEntry?: LoopListEntry };
 }
 
-export function MetricsBoard({ loopId, baselineScore, costCap = 20, sparkline = [] }: Props) {
-  const { data, isLoading } = useQuery({
+export function MetricsBoard({ loopId, baselineScore, costCap = 20, sparkline = [], simData }: Props) {
+  const live = useQuery({
     queryKey: ["loop-metrics", loopId],
     queryFn: () => api.getLoopMetrics(loopId),
     refetchInterval: 5_000,
+    enabled: !simData,
   });
 
   // Fallback source for past runs: the loop list entry sometimes carries
   // cost_usd / tokens_total / iters when the lineage-node aggregate is empty.
-  const { data: loopEntry } = useQuery({
+  const liveEntry = useQuery({
     queryKey: ["loop-entry", loopId],
     queryFn: () => api.getLoop(loopId),
     refetchInterval: 30_000,
+    enabled: !simData,
   });
+
+  const data = simData?.metrics ?? live.data;
+  const loopEntry = simData?.loopEntry ?? liveEntry.data;
+  const isLoading = !simData && live.isLoading;
 
   if (isLoading || !data) {
     return <div className="lvr-board lvr-board-loading" aria-label="metrics loading" />;

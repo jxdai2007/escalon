@@ -72,6 +72,37 @@ export const MOCK_METRICS = {
   score_ci_low: 0.687,
   score_ci_high: 0.733,
   score_std: 0.023,
+  baseline_score: 0.55,
+  best_score: 0.71,
+  score_delta: 0.16,
+  n_iters: 3,
+  n_variants: 7,
+  selector_steps_total: 14,
+  selector_tools_called: {
+    "list_strategies": 5,
+    "get_strategy_evidence": 4,
+    "veto_strategy": 3,
+    "compose": 2,
+  },
+  compositions_discovered: 1,
+};
+
+// Loop list entry shape for the sim — feeds the MetricsBoard fallback chain
+// when LoopMetrics fields are missing/zero.
+export const MOCK_LOOP_ENTRY = {
+  id: "sim-loop-coder",
+  agent_archetype: "solo" as const,
+  status: "running" as const,
+  iters: 3,
+  baseline_score: 0.55,
+  best_score: 0.71,
+  delta: 0.16,
+  score_by_layer: [0.55, 0.62, 0.67, 0.71],
+  cost_usd: 1.24,
+  tokens_total: 382_000,
+  started_at: new Date(Date.now() - 480_000).toISOString(),
+  bakeoff_id: null,
+  halt_reason: null,
 };
 
 // ── Mock lineage nodes (for the inline lineage tree) ──────────────────────────
