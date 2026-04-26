@@ -566,6 +566,8 @@ async def run_loop(
 
         # Build + score K variants in parallel
         async def _build_and_score(p: StrategyPick):
+            from .cost_meter import cost_delta as _cost_delta
+            _cost_before = cost_meter.snapshot() if cost_meter is not None else None
             try:
                 v = await apply_strategy_fn(
                     parent, p,
@@ -591,11 +593,17 @@ async def run_loop(
             v.score = score_local
             delta_local = score_local - current_best.score
             pc_local, em_local = await _collect_eval_metadata(v.spec, traces_local)
+            _cost_after = cost_meter.snapshot() if cost_meter is not None else None
+            _cost_telemetry = (
+                _cost_delta(_cost_before, _cost_after)
+                if (_cost_before is not None and _cost_after is not None)
+                else {}
+            )
             emit.emit("variant_scored", {
                 "version_id": v.id, "score": score_local, "delta": delta_local,
                 "per_criterion": pc_local,
             })
-            return (p, v, traces_local, score_local, delta_local, pc_local, em_local)
+            return (p, v, traces_local, score_local, delta_local, pc_local, em_local, _cost_telemetry)
 
         # Sequential for K-picks — asyncio.gather over child coroutines triggers
         # CancelledError under TestClient's portal lifecycle when the portal closes
@@ -611,7 +619,7 @@ async def run_loop(
             continue
 
         # Persist all candidates to lineage (in-memory; accepted=False until advance_spine)
-        for (_p, _v, _tv, _sv, _dv, _pc, _em) in candidates:
+        for (_p, _v, _tv, _sv, _dv, _pc, _em, _ct) in candidates:
             from ..api.models import ComposedPick as _CP3
             if isinstance(_p, _CP3):
                 _pick_strategy = f"composed:{'+'.join(m.strategy for m in _p.plan)}"
@@ -626,6 +634,9 @@ async def run_loop(
                 pick_strategy=_pick_strategy, pick_target=_pick_target,
                 rationale=_pick_rationale, source="auto", delta=_dv,
                 per_criterion=_pc, eval_metadata=_em,
+                tokens_in_total=_ct.get("tokens_in"),
+                tokens_out_total=_ct.get("tokens_out"),
+                cost_usd=_ct.get("cost_usd"),
             )
             # Attach traces/scores to node for metric aggregation in _persist_node.
             _node._traces = list(_tv)
@@ -634,7 +645,7 @@ async def run_loop(
         # Pick winner by highest score; unpack into legacy variable names so the
         # downstream accept/reject + drift hook code keeps working unchanged.
         candidates.sort(key=lambda c: c[3], reverse=True)
-        (pick, variant, traces_v, score_v, delta, per_criterion_v, eval_metadata_v) = candidates[0]
+        (pick, variant, traces_v, score_v, delta, per_criterion_v, eval_metadata_v, _winner_ct) = candidates[0]
 
         # Persist losers (non-winner candidates) with accepted=0 to DB
         for (_p_l, _v_l, *_rest) in candidates[1:]:

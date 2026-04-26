@@ -97,6 +97,13 @@ class LineageTree(BaseModel):
         diff: dict | None = None,
         per_criterion: dict | None = None,
         eval_metadata: dict | None = None,
+        # Per-variant LLM telemetry (Sierra)
+        tokens_in_total: int | None = None,
+        tokens_out_total: int | None = None,
+        reasoning_tokens_total: int | None = None,
+        cost_usd: float | None = None,
+        latency_ms_p50: int | None = None,
+        latency_ms_p95: int | None = None,
     ) -> LineageNode:
         node = LineageNode(
             id=variant.id,
@@ -113,6 +120,12 @@ class LineageTree(BaseModel):
             diff_from_parent=diff or {},
             per_criterion_scores=per_criterion or {},
             eval_metadata=eval_metadata or {},
+            tokens_in_total=tokens_in_total,
+            tokens_out_total=tokens_out_total,
+            reasoning_tokens_total=reasoning_tokens_total,
+            cost_usd=cost_usd,
+            latency_ms_p50=latency_ms_p50,
+            latency_ms_p95=latency_ms_p95,
         )
         self.nodes[variant.id] = node
         self._traces[variant.id] = list(traces)

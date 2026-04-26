@@ -4,6 +4,25 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+
+@dataclass
+class CostSnapshot:
+    """Frozen snapshot of cost state at a point in time."""
+    total_usd: float
+    tokens_in: int
+    tokens_out: int
+    n_calls: int
+
+
+def cost_delta(before: CostSnapshot, after: CostSnapshot) -> dict:
+    """Tokens/cost incurred between two snapshots."""
+    return {
+        "cost_usd": round(after.total_usd - before.total_usd, 6),
+        "tokens_in": after.tokens_in - before.tokens_in,
+        "tokens_out": after.tokens_out - before.tokens_out,
+        "n_calls": after.n_calls - before.n_calls,
+    }
+
 # Prices: (input_usd_per_1M, output_usd_per_1M). Approximate 2026-Q2.
 # Keys are canonical "provider/model" (no leading "openrouter/" prefix).
 # record() strips "openrouter/" before lookup so full ModelSpec strings work.
@@ -71,3 +90,10 @@ class CostMeter:
         bucket["tokens_out"] += tokens_out
         bucket["usd"] += cost
         return cost
+
+    def snapshot(self) -> CostSnapshot:
+        """Capture current state for later delta computation."""
+        tin = sum(b["tokens_in"] for b in self.by_provider.values())
+        tout = sum(b["tokens_out"] for b in self.by_provider.values())
+        ncalls = sum(b["calls"] for b in self.by_provider.values())
+        return CostSnapshot(total_usd=self.total_usd, tokens_in=tin, tokens_out=tout, n_calls=ncalls)

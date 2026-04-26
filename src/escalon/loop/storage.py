@@ -289,6 +289,10 @@ def insert_lineage_node(
     )
 
 
+# Alias for backward-compat and test convenience (Sierra)
+add_lineage_node = insert_lineage_node
+
+
 def get_baseline_node(
     conn: sqlite3.Connection, *, loop_id: str
 ) -> sqlite3.Row | None:
