@@ -2,9 +2,15 @@
 // Vite proxies /api → http://localhost:8000 in dev (see vite.config.ts).
 
 import type {
+  BakeoffCreateRequestV2,
+  BakeoffResultRow,
+  BakeoffStatus,
+  BakeoffSummary,
   CalibrationItem,
   DatasetMatch,
   DirectiveSubmit,
+  ExpandTasksRequest,
+  ExpandTasksResponse,
   IntakeInferRequest,
   IntakeInferResponse,
   LineageNode,
@@ -199,5 +205,35 @@ export const api = {
       "GET",
       `/api/loops/${loopId}/calibration-set`,
     );
+  },
+
+  // ── bake-off ───────────────────────────────────────────
+  getBakeoff(bakeoffId: string) {
+    return http<BakeoffSummary>("GET", `/api/bakeoffs/${bakeoffId}`);
+  },
+  getBakeoffMatrix(bakeoffId: string) {
+    return http<{ results: BakeoffResultRow[] }>("GET", `/api/bakeoffs/${bakeoffId}/matrix`);
+  },
+  getBakeoffCell(bakeoffId: string, taskId: string, model: string) {
+    const qs = new URLSearchParams({ task_id: taskId, model }).toString();
+    return http<BakeoffResultRow>("GET", `/api/bakeoffs/${bakeoffId}/cell?${qs}`);
+  },
+  createBakeoff(req: BakeoffCreateRequestV2) {
+    return http<{ id: string; status: BakeoffStatus }>("POST", `/api/bakeoffs`, req);
+  },
+  runBakeoff(bakeoffId: string) {
+    return http<{ id: string; status: BakeoffStatus }>("POST", `/api/bakeoffs/${bakeoffId}/run`);
+  },
+  haltBakeoff(bakeoffId: string) {
+    return http<{ id: string; status: BakeoffStatus }>("POST", `/api/bakeoffs/${bakeoffId}/halt`);
+  },
+  patchBakeoffTasks(bakeoffId: string, tasks: { id: string; accepted?: boolean; ideal_output?: string }[]) {
+    return http<{ ok: true }>("PATCH", `/api/bakeoffs/${bakeoffId}/tasks`, { tasks });
+  },
+  expandTasks(req: ExpandTasksRequest) {
+    return http<ExpandTasksResponse>("POST", `/api/intake/expand-tasks`, req);
+  },
+  listLoopsByBakeoff(bakeoffId: string) {
+    return http<{ loops: LoopListEntry[] }>("GET", `/api/loops?bakeoff_id=${encodeURIComponent(bakeoffId)}`);
   },
 };

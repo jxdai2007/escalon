@@ -161,6 +161,7 @@ export interface LoopConfig {
   bad_examples?: string[];
   values_text?: string;
   calibration_set?: { input: string; output: string; scores: Record<string, number> }[];
+  bakeoff_id?: string;
 }
 
 export type AgentSource =
@@ -372,4 +373,37 @@ export interface ExpandTasksRequest {
 
 export interface ExpandTasksResponse {
   tasks: BakeoffTaskInput[];
+}
+
+export type BakeoffStatus =
+  | "proposing"
+  | "ready"
+  | "running"
+  | "complete"
+  | "halted"
+  | "error";
+
+export interface BakeoffResultRow {
+  bakeoff_id: string;
+  task_id: string;
+  model: string;
+  score: number;
+  per_criterion: Record<string, number>;
+  cost_usd: number;
+  latency_ms: number;
+  output: string;
+  eval_metadata: Record<string, unknown>;
+  completed_at: string | null;
+}
+
+export interface BakeoffSummary {
+  id: string;
+  created_at: string;
+  completed_at: string | null;
+  models: string[];
+  evaluator: string | object;
+  tasks: BakeoffTaskInput[];
+  status: BakeoffStatus;
+  progress: { completed?: number; total?: number; errored?: number };
+  error: string | null;
 }
