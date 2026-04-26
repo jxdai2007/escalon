@@ -329,7 +329,10 @@ async def run_loop(
 
     def _persist_node(node: LineageNode) -> None:
         if conn is not None:
+            from .metrics import aggregate_lineage_metrics
             from .storage import insert_lineage_node
+            # Aggregate metric atoms from ephemeral per-node trace store.
+            m = aggregate_lineage_metrics(node._traces, node._per_sample_scores)
             insert_lineage_node(
                 conn, loop_id=loop_id, node_id=node.id,
                 parent_id=node.parent_id,
@@ -341,6 +344,18 @@ async def run_loop(
                 accepted=1 if node.accepted else 0, layer=node.layer,
                 diff_json=_json.dumps(node.diff_from_parent),
                 per_criterion_json=_json.dumps(node.per_criterion_scores),
+                tokens_in_total=m.tokens_in_total,
+                tokens_out_total=m.tokens_out_total,
+                reasoning_tokens_total=m.reasoning_tokens_total,
+                cost_usd=m.cost_usd,
+                latency_ms_p50=m.latency_ms_p50,
+                latency_ms_p95=m.latency_ms_p95,
+                turns_avg=m.turns_avg,
+                tool_turns_avg=m.tool_turns_avg,
+                n_samples=m.n_samples,
+                score_ci_low=m.score_ci_low,
+                score_ci_high=m.score_ci_high,
+                score_std=m.score_std,
             )
 
     def _finalize(reason: str) -> LoopResult:
@@ -393,16 +408,25 @@ async def run_loop(
         eval_metadata = per_item_results[-1].metadata if per_item_results else {}
         return per_criterion, eval_metadata
 
-    # Noise floor: re-eval baseline 3× (Spec §6.1)
+    # Noise floor: re-eval baseline 3× (Spec §6.1); capture traces for metric atoms.
+    _baseline_traces: list[Trace] = []
+    _baseline_scores: list[float] = []
+
     async def eval_baseline_once() -> float:
-        _, s = await eval_fn(cfg.agent.spec, cfg.eval_batch)
+        t_list, s = await eval_fn(cfg.agent.spec, cfg.eval_batch)
+        _baseline_traces.extend(t_list)
+        _baseline_scores.append(s)
         return s
 
     baseline_mean, baseline_sigma = await measure_noise_floor(eval_baseline_once, runs=3)
     state.baseline_sigma = baseline_sigma
     cfg.agent.score = baseline_mean
     lineage = LineageTree.from_root(cfg.agent, loop_id=loop_id)
-    _persist_node(lineage.nodes[cfg.agent.id])
+    # Attach baseline traces to root node for metric aggregation in _persist_node.
+    root_node = lineage.nodes[cfg.agent.id]
+    root_node._traces = list(_baseline_traces)
+    root_node._per_sample_scores = list(_baseline_scores)
+    _persist_node(root_node)
     emit.emit("baseline_scored", {
         "score": baseline_mean, "noise_sigma": baseline_sigma, "per_criterion": {},
     })
@@ -563,12 +587,15 @@ async def run_loop(
 
         # Persist all candidates to lineage (in-memory; accepted=False until advance_spine)
         for (_p, _v, _tv, _sv, _dv, _pc, _em) in candidates:
-            lineage.add(
+            _node = lineage.add(
                 variant=_v, parent=parent_node, score=_sv, traces=_tv,
                 pick_strategy=_p.strategy, pick_target=_p.target,
                 rationale=_p.rationale, source="auto", delta=_dv,
                 per_criterion=_pc, eval_metadata=_em,
             )
+            # Attach traces/scores to node for metric aggregation in _persist_node.
+            _node._traces = list(_tv)
+            _node._per_sample_scores = [_sv]
 
         # Pick winner by highest score; unpack into legacy variable names so the
         # downstream accept/reject + drift hook code keeps working unchanged.
