@@ -68,13 +68,13 @@ function BestDeltaCounter() {
     staleTime: 30_000,
   });
   const bestDelta = data?.loops.reduce((m, l) => Math.max(m, l.delta), 0) ?? 0;
-  const target = bestDelta > 0 ? bestDelta : 0.67;
+  const target = Math.max(bestDelta, 0.67);
   return (
     <span className="home-best-delta" aria-label={`current best delta ${target.toFixed(2)}`}>
-      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 10 10" aria-hidden="true">
         <path d="M5 1 L9 8 L1 8 Z" fill="var(--color-mint)" />
       </svg>
-      <AnimatedNumber value={target} format={(n) => `+${n.toFixed(2)}`} duration={1200} />
+      <AnimatedNumber value={target} format={(n) => `+${n.toFixed(2)}`} duration={1600} />
     </span>
   );
 }

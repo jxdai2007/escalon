@@ -4949,16 +4949,19 @@ h2 {
 .home-best-delta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-left: 14px;
-  font-family: var(--font-mono);
-  font-size: 14px;
-  color: var(--color-mint);
-  vertical-align: middle;
+  gap: 14px;
+  margin-left: 24px;
+  font-family: var(--font-display);
+  font-size: 56px;
   font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--color-mint);
+  vertical-align: baseline;
 }
 .home-best-delta svg {
   flex: 0 0 auto;
+  filter: drop-shadow(0 0 12px rgba(94, 207, 177, 0.35));
 }
 
 /* ── Run-rail export slide-in panel ──────────────────────── */
