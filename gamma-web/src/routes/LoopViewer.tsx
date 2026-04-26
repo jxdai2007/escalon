@@ -28,6 +28,7 @@ import {
   type LoopEvent,
 } from "@/lib/types";
 import { ResearchNotesRail } from "../components/viewer/ResearchNotesRail";
+import { RubricRail } from "../components/viewer/RubricRail";
 import { useUIStore } from "@/store/useUIStore";
 
 interface NodeCircleProps {
@@ -473,6 +474,7 @@ export default function LoopViewerPage() {
           </div>
 
           <ResearchNotesRail events={events} />
+          {loopId && <RubricRail loopId={loopId} events={events} />}
 
           <div className="rail-section">
             <h3 className="title">current best <span className="count">{bestNode ? `L${bestNode.layer}` : "—"}</span></h3>
