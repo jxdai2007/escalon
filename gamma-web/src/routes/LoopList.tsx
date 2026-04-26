@@ -274,9 +274,11 @@ export default function LoopListPage() {
               {bestLoop ? (bestLoop.delta >= 0 ? "+" : "") : ""}
               <AnimatedNumber value={bestLoop?.delta ?? 0} format={(n) => n.toFixed(2)}/>
               {" "}
-              <span className="unit">{bestLoop ? (bestLoop.name ?? bestLoop.id) : "no data"}</span>
+              <span className="unit">rubric Δ</span>
             </div>
-            <div className="delta" style={{color: "var(--color-text-muted)"}}>{positiveCount}/{loops.length} positive</div>
+            <div className="delta" style={{color: "var(--color-text-muted)"}}>
+              {bestLoop?.name ? `${bestLoop.name} · ` : ""}{positiveCount}/{loops.length} positive
+            </div>
           </div>
           <div className="stat">
             <div className="label">total iters <HelpHint term="total iters" def={GLOSSARY.iter}/></div>
