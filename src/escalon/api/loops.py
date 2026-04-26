@@ -17,6 +17,7 @@ from ..loop.background import is_running, start_in_background
 from ..loop.config import Budget, LoopConfig
 from ..loop.events import Event
 from ..loop.storage import (
+    get_baseline_node,
     get_events_since,
     init_schema,
     insert_event,
@@ -253,9 +254,67 @@ async def get_tree(loop_id: str) -> dict:
                     "layer": r["layer"],
                     "source": r["source"],
                     "failure_reason": r["failure_reason"],
+                    # Metric atoms
+                    "tokens_in_total": r["tokens_in_total"],
+                    "tokens_out_total": r["tokens_out_total"],
+                    "reasoning_tokens_total": r["reasoning_tokens_total"],
+                    "cost_usd": r["cost_usd"],
+                    "latency_ms_p50": r["latency_ms_p50"],
+                    "latency_ms_p95": r["latency_ms_p95"],
+                    "turns_avg": r["turns_avg"],
+                    "tool_turns_avg": r["tool_turns_avg"],
+                    "n_samples": r["n_samples"],
+                    "score_ci_low": r["score_ci_low"],
+                    "score_ci_high": r["score_ci_high"],
+                    "score_std": r["score_std"],
                 }
                 for r in rows
             ],
+        }
+    finally:
+        conn.close()
+
+
+@router.get("/{loop_id}/metrics")
+async def get_metrics(loop_id: str) -> dict:
+    """Return metric atoms for the baseline (L0) node of a loop."""
+    conn = _conn()
+    try:
+        # Verify loop exists
+        row = conn.execute("SELECT id FROM loops WHERE id=?", (loop_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="loop not found")
+        node = get_baseline_node(conn, loop_id=loop_id)
+        if node is None:
+            return {
+                "loop_id": loop_id,
+                "tokens_in_total": 0,
+                "tokens_out_total": 0,
+                "reasoning_tokens_total": 0,
+                "cost_usd": 0.0,
+                "latency_ms_p50": 0,
+                "latency_ms_p95": 0,
+                "turns_avg": 0.0,
+                "tool_turns_avg": 0.0,
+                "n_samples": 0,
+                "score_ci_low": 0.0,
+                "score_ci_high": 0.0,
+                "score_std": 0.0,
+            }
+        return {
+            "loop_id": loop_id,
+            "tokens_in_total": node["tokens_in_total"] or 0,
+            "tokens_out_total": node["tokens_out_total"] or 0,
+            "reasoning_tokens_total": node["reasoning_tokens_total"] or 0,
+            "cost_usd": node["cost_usd"] or 0.0,
+            "latency_ms_p50": node["latency_ms_p50"] or 0,
+            "latency_ms_p95": node["latency_ms_p95"] or 0,
+            "turns_avg": node["turns_avg"] or 0.0,
+            "tool_turns_avg": node["tool_turns_avg"] or 0.0,
+            "n_samples": node["n_samples"] or 0,
+            "score_ci_low": node["score_ci_low"] or 0.0,
+            "score_ci_high": node["score_ci_high"] or 0.0,
+            "score_std": node["score_std"] or 0.0,
         }
     finally:
         conn.close()
