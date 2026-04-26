@@ -5,6 +5,7 @@ import AppHeader from "@/components/AppHeader";
 import { AnimatedNumber, CubeC, HelpHint, Pill, StatusDot } from "@/components/primitives";
 import { api } from "@/lib/api";
 import { useLoopEvents } from "@/lib/sse";
+import { useLoopBlocks } from "@/lib/loop-blocks";
 import {
   layerX,
   layoutTree,
@@ -159,7 +160,6 @@ function LineageTree({ tree, current, onSelect }: LineageTreeProps) {
 }
 
 const STRATEGY_OPTIONS = Object.keys(STRATEGY_CATALOG);
-const DEFAULT_TARGETS = ["planner", "coder", "tester", "captioner", "react_agent"];
 
 function fmtTime(iso: string): string {
   const d = new Date(iso);
@@ -247,7 +247,14 @@ export default function LoopViewerPage() {
 
   // Form state
   const [strategy, setStrategy] = useState("prompt-rewrite");
-  const [target, setTarget] = useState("coder");
+  const { blocks: loopBlocks } = useLoopBlocks(loopId);
+  const [target, setTarget] = useState<string>("");
+  // Default the target to the first available block once we have them.
+  useEffect(() => {
+    if (!target && loopBlocks.length > 0) {
+      setTarget(loopBlocks[0].id);
+    }
+  }, [loopBlocks, target]);
   const [rationale, setRationale] = useState("");
   // Halt confirm state — two-step inline confirm replaces native confirm()
   const [haltArmed, setHaltArmed] = useState(false);
@@ -543,8 +550,14 @@ export default function LoopViewerPage() {
               <div className="field">
                 <div className="field-label">target block <HelpHint term="blocks" def={GLOSSARY.blocks}/></div>
                 <div className="tag-list">
-                  {DEFAULT_TARGETS.map((t) => (
-                    <span key={t} className={`tag ${t === target ? "selected" : ""}`} onClick={() => setTarget(t)}>{t}</span>
+                  {loopBlocks.map((b) => (
+                    <span
+                      key={b.id}
+                      className={`tag ${b.id === target ? "selected" : ""}`}
+                      onClick={() => setTarget(b.id)}
+                    >
+                      {b.id}
+                    </span>
                   ))}
                 </div>
                 {STRATEGY_CATALOG[strategy]?.granularity === "inter-block" && (
