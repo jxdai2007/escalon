@@ -2593,3 +2593,16 @@ input[type="range"]::-moz-range-thumb    { width: 18px; height: 18px; }
 .model-picker-tier-cheap { background: color-mix(in srgb, #4caf50 25%, transparent); color: #4caf50; }
 .model-picker-tier-mid { background: color-mix(in srgb, var(--color-accent) 25%, transparent); color: var(--color-accent); }
 .model-picker-tier-pricey { background: color-mix(in srgb, #ffaa00 25%, transparent); color: #ffaa00; }
+
+/* Phase 12 — task review list (T1.2 step 2) */
+.task-review-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.task-review-row {
+  display: grid; grid-template-columns: 24px 1fr;
+  gap: 10px; padding: 8px 12px;
+  border: 1px solid var(--color-border); border-radius: 4px;
+  cursor: pointer; align-items: start;
+}
+.task-review-row.rejected { opacity: 0.45; }
+.task-review-row input[type="checkbox"] { accent-color: var(--color-accent); margin-top: 4px; }
+.task-review-title { font-size: 13px; font-weight: 500; }
+.task-review-input { font-size: 12px; color: var(--color-text-muted); margin-top: 4px; }
