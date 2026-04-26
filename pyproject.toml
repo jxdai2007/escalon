@@ -53,6 +53,9 @@ ignore = ["E501"]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = [
+    "smoke: real-LLM end-to-end smoke tests, skip by default",
+]
 
 [dependency-groups]
 dev = [
