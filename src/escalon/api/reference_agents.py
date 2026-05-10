@@ -78,8 +78,8 @@ def _load_batch(agent_id: str, n: int = 20) -> list[dict]:
 
 
 # Enriched metadata used by both /reference-agents and the wizard.
-# Mirrors escalon-web/src/lib/escalon-data.ts REFERENCE_AGENTS shape so the
-# frontend can render dataset/blocks/baseline/has_* without extra calls.
+# Shape: dataset/blocks/baseline/has_* fields used by the frontend wizard
+# to render agent cards without extra API calls.
 _REFERENCE_META = [
     {
         "agent_id": "humor",
