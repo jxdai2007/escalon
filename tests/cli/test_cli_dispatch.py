@@ -34,3 +34,31 @@ def test_unknown_subcommand_errors(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["frobnicate"])
     assert exc.value.code == 2
+
+
+def test_run_requires_agent_and_task(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["run"])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err.lower()
+    assert "agent" in err or "required" in err
+
+
+def test_run_n_flag_parses_int():
+    parser = build_parser()
+    args = parser.parse_args(["run", "humor", "humor_nyer", "--n", "7"])
+    assert args.n == 7
+    assert args.agent == "humor"
+    assert args.task == "humor_nyer"
+
+
+def test_run_n_default_is_5():
+    parser = build_parser()
+    args = parser.parse_args(["run", "humor", "humor_nyer"])
+    assert args.n == 5
+
+
+def test_run_out_default_is_runs_dir():
+    parser = build_parser()
+    args = parser.parse_args(["run", "humor", "humor_nyer"])
+    assert args.out == "runs/"
