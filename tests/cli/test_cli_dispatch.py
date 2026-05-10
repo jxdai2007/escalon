@@ -7,12 +7,6 @@ import pytest
 from escalon.cli import build_parser, main
 
 
-def _run(argv: list[str], capsys) -> tuple[int, str, str]:
-    code = main(argv)
-    captured = capsys.readouterr()
-    return code, captured.out, captured.err
-
-
 def test_help_lists_all_subcommands(capsys):
     with pytest.raises(SystemExit):
         main(["--help"])
