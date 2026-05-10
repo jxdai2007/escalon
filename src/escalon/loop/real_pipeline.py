@@ -102,29 +102,49 @@ def build_real_pipeline(
 
         traces = list(await asyncio.gather(*(_run_one(r) for r in batch)))
 
-        rubric = await _get_rubric(spec.task_description)
-        evaluator = RubricEvaluator(client=client)
+        # Score path picks based on agent: coder/rag agents already run their
+        # ground-truth check (HumanEval test execution / RAG exact-match) inside
+        # the runner — `trace.passed` is authoritative. Use it directly so the
+        # eval signal matches what users care about (pass@1 for code) instead of
+        # an LLM-rubric proxy. Humor + custom agents fall through to rubric.
+        agent_id = getattr(spec, "agent_id", "")
+        use_ground_truth = agent_id in {"coder", "rag"}
 
-        async def _score_one(trace: Trace) -> float:
-            if trace.meta.get("error"):
-                trace.score = 0.0
-                return 0.0
-            async with _semaphore:
-                try:
-                    # evaluate_trajectory(task_description, rubric, steps: list[str])
-                    step_texts = [
-                        f"{s.block_name}: {s.output}" for s in trace.steps
-                    ] or [trace.final_output]
-                    result = await evaluator.evaluate_trajectory(
-                        spec.task_description, rubric, step_texts
-                    )
-                    # result is TrajectoryEval; normalize total (1..5) to [0,1]
-                    score = float(result.total) / 5.0
-                except Exception as e:  # noqa: BLE001
-                    trace.meta["eval_error"] = f"{type(e).__name__}: {e}"
+        if use_ground_truth:
+            async def _score_one(trace: Trace) -> float:
+                if trace.meta.get("error"):
+                    trace.score = 0.0
+                    return 0.0
+                if trace.passed is True:
+                    score = 1.0
+                elif trace.passed is False:
                     score = 0.0
-            trace.score = score
-            return score
+                else:
+                    score = 0.5 if trace.final_output.strip() else 0.0
+                trace.score = score
+                return score
+        else:
+            rubric = await _get_rubric(spec.task_description)
+            evaluator = RubricEvaluator(client=client)
+
+            async def _score_one(trace: Trace) -> float:
+                if trace.meta.get("error"):
+                    trace.score = 0.0
+                    return 0.0
+                async with _semaphore:
+                    try:
+                        step_texts = [
+                            f"{s.block_name}: {s.output}" for s in trace.steps
+                        ] or [trace.final_output]
+                        result = await evaluator.evaluate_trajectory(
+                            spec.task_description, rubric, step_texts
+                        )
+                        score = float(result.total) / 5.0
+                    except Exception as e:  # noqa: BLE001
+                        trace.meta["eval_error"] = f"{type(e).__name__}: {e}"
+                        score = 0.0
+                trace.score = score
+                return score
 
         scores = list(await asyncio.gather(*(_score_one(t) for t in traces)))
 
