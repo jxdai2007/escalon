@@ -271,8 +271,13 @@ def _cmd_export(args: argparse.Namespace) -> int:
     return 2
 
 
-def _cmd_serve(args: argparse.Namespace) -> int:  # pragma: no cover - stub
-    raise NotImplementedError("wired in Task 10")
+def _cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+    from escalon.cli_format import emit
+
+    emit("SERVE", f"http://{args.host}:{args.port}  app=escalon.api.main:app")
+    uvicorn.run("escalon.api.main:app", host=args.host, port=args.port)
+    return 0
 
 
 if __name__ == "__main__":

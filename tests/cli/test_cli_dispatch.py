@@ -125,3 +125,31 @@ def test_export_returns_2_with_v1_message(capsys):
     out = capsys.readouterr().out
     assert "v1.0" in out.lower() or "v1.0" in out
     assert "export" in out.lower()
+
+
+def test_serve_calls_uvicorn_with_app_string(monkeypatch):
+    captured: dict = {}
+
+    def _fake_uvicorn_run(app, **kw):
+        captured["app"] = app
+        captured["kw"] = kw
+
+    import uvicorn
+    monkeypatch.setattr(uvicorn, "run", _fake_uvicorn_run)
+
+    code = main(["serve", "--port", "9001"])
+    assert code == 0
+    assert captured["app"] == "escalon.api.main:app"
+    assert captured["kw"]["port"] == 9001
+    assert captured["kw"]["host"] == "127.0.0.1"
+
+
+def test_serve_default_port_is_8000(monkeypatch):
+    captured: dict = {}
+    def _fake(app, **kw):
+        captured["kw"] = kw
+    import uvicorn
+    monkeypatch.setattr(uvicorn, "run", _fake)
+    code = main(["serve"])
+    assert code == 0
+    assert captured["kw"]["port"] == 8000
