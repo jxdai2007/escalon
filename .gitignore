@@ -93,3 +93,11 @@ data/
 !data/.gitkeep
 !runs/.gitkeep
 .superpowers/
+
+# v0.2.0 hygiene
+.impeccable-live*.json
+skills-lock*.json
+agentdb.rvf
+agentdb.rvf.lock
+.escalon_cache/
+/*.png
