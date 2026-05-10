@@ -1,6 +1,6 @@
 [project]
 name = "escalon"
-version = "0.0.1"
+version = "0.2.0"
 description = "Architecture-aware meta-optimizer for LLM agents"
 requires-python = ">=3.12"
 dependencies = [

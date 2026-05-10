@@ -72,6 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _cmd_run(args: argparse.Namespace) -> int:
     import asyncio
+
     from escalon.cli_format import emit
 
     try:
@@ -84,10 +85,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
 async def _run_async(args: argparse.Namespace) -> int:
     import os
 
-    from escalon.cli_format import emit
-
     # 1. Resolve agent
     from escalon.api.reference_agents import REFERENCE_AGENTS, _load_batch
+    from escalon.cli_format import emit
 
     ref = next((r for r in REFERENCE_AGENTS if r["agent_id"] == args.agent), None)
     if ref is None:
@@ -195,6 +195,7 @@ async def _run_async(args: argparse.Namespace) -> int:
 
 def _cmd_bench(args: argparse.Namespace) -> int:
     import asyncio
+
     from escalon.cli_format import emit
     try:
         return asyncio.run(_bench_async(args))
@@ -204,8 +205,8 @@ def _cmd_bench(args: argparse.Namespace) -> int:
 
 
 async def _bench_async(args: argparse.Namespace) -> int:
-    from escalon.cli_format import emit
     from escalon.api.reference_agents import REFERENCE_AGENTS, _load_batch
+    from escalon.cli_format import emit
 
     ref = next((r for r in REFERENCE_AGENTS if r["agent_id"] == args.agent), None)
     if ref is None:
@@ -232,7 +233,7 @@ async def _bench_async(args: argparse.Namespace) -> int:
 
     # Pick score_fn matching api/routes.py pattern.
     from escalon.eval.rubric import FALLBACK_RUBRICS
-    from escalon.orchestrator.scores import score_via_rubric, score_ground_truth
+    from escalon.orchestrator.scores import score_ground_truth, score_via_rubric
     if args.agent == "humor":
         score_fn = score_via_rubric(FALLBACK_RUBRICS["humor"])
     else:
@@ -273,6 +274,7 @@ def _cmd_export(args: argparse.Namespace) -> int:
 
 def _cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
+
     from escalon.cli_format import emit
 
     emit("SERVE", f"http://{args.host}:{args.port}  app=escalon.api.main:app")

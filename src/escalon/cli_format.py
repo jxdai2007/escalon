@@ -9,7 +9,8 @@ from __future__ import annotations
 import sys
 from typing import TextIO
 
-from colorama import Fore, Style, init as _colorama_init
+from colorama import Fore, Style
+from colorama import init as _colorama_init
 
 _colorama_init(autoreset=True)
 
