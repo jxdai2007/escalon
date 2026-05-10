@@ -74,6 +74,9 @@ papers/
 escalon-web/node_modules/
 escalon-web/dist/
 escalon-web/.env.development
+escalon-agent/node_modules/
+escalon-agent/dist/
+node_modules/
 
 # Playwright session transcripts (large JSONL + console logs)
 .playwright-mcp/
