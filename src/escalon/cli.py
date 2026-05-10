@@ -120,13 +120,33 @@ async def _run_async(args: argparse.Namespace) -> int:
     # 5. Build LoopConfig
     from escalon.loop.config import AgentVersion, Budget, LoopConfig
 
+    # Budget scales with n + mock vs real. Real path needs minutes per LLM call;
+    # mock is instant. Strategy library uses all 5 v0 strategies so the
+    # selector has real choices to make.
+    use_mock_for_budget = os.environ.get("ESCALON_USE_MOCK_PIPELINE", "1") == "1"
+    if use_mock_for_budget:
+        budget = Budget(max_iterations=2, max_wall_seconds=60, plateau_patience=None)
+    else:
+        # Real-LLM: allow ~5 min per sample for n iterations of variant testing.
+        budget = Budget(
+            max_iterations=4,
+            max_wall_seconds=max(600, args.n * 60),
+            plateau_patience=None,
+        )
+
     cfg = LoopConfig(
         agent=AgentVersion(id=f"cli-{args.agent}-root", spec=spec, score=0.0, layer=0),
         eval_batch=rows,
         rubric={"criteria": [{"name": "demo", "description": "d", "weight": 1.0}]},
-        strategy_library=["prompt-rewrite"],
+        strategy_library=[
+            "prompt-rewrite",
+            "critic-insert",
+            "self-consistency",
+            "self-refine",
+            "context-compress",
+        ],
         mode="one_shot",
-        budget=Budget(max_iterations=2, max_wall_seconds=60, plateau_patience=None),
+        budget=budget,
     )
 
     # 6. Build CLI emitter — maps engine event kinds to stage markers
@@ -187,9 +207,19 @@ async def _run_async(args: argparse.Namespace) -> int:
         emit("ERROR", f"loop crashed: {type(e).__name__}: {e}")
         return 1
 
-    # 9. Emit WINNER from LoopResult
-    winner = result.current_best
-    emit("WINNER", f"agent={winner.id} mu={winner.score:.3f}")
+    # 9. Emit WINNER from LoopResult — defensive against missing fields
+    try:
+        winner = getattr(result, "current_best", None) or getattr(result, "best_agent", None)
+        if winner is not None:
+            wid = getattr(winner, "id", "?")
+            wscore = getattr(winner, "score", None)
+            score_str = f"{wscore:.3f}" if isinstance(wscore, (int, float)) else "?"
+            emit("WINNER", f"agent={wid} mu={score_str}")
+        else:
+            emit("WINNER", "no winner — loop completed but no improved variant kept")
+    except Exception as e:
+        emit("ERROR", f"winner emit failed: {type(e).__name__}: {e}")
+        return 1
     return 0
 
 
