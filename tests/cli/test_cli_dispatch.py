@@ -109,3 +109,19 @@ def test_bench_emits_baseline_line(capsys, monkeypatch):
 def test_bench_unknown_agent_returns_nonzero(capsys):
     code = main(["bench", "frobnicate", "humor_nyer"])
     assert code != 0
+
+
+def test_matrix_returns_2_with_v1_message(capsys):
+    code = main(["matrix", "humor,coder", "humor_nyer,humaneval"])
+    assert code == 2
+    out = capsys.readouterr().out
+    assert "v1.0" in out.lower() or "v1.0" in out
+    assert "matrix" in out.lower()
+
+
+def test_export_returns_2_with_v1_message(capsys):
+    code = main(["export", "r_test123"])
+    assert code == 2
+    out = capsys.readouterr().out
+    assert "v1.0" in out.lower() or "v1.0" in out
+    assert "export" in out.lower()

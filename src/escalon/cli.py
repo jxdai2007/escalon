@@ -249,12 +249,26 @@ async def _bench_async(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_matrix(args: argparse.Namespace) -> int:  # pragma: no cover - stub
-    raise NotImplementedError("wired in Task 8")
+def _cmd_matrix(args: argparse.Namespace) -> int:
+    from escalon.cli_format import emit
+    emit(
+        "ERROR",
+        "matrix subcommand is v1.0 — needs BakeoffStorage + Executor wiring. "
+        "For v0.2.0, use the FastAPI backend: `escalon serve` then "
+        "POST to /api/bakeoffs. See ROADMAP.md.",
+    )
+    return 2
 
 
-def _cmd_export(args: argparse.Namespace) -> int:  # pragma: no cover - stub
-    raise NotImplementedError("wired in Task 9")
+def _cmd_export(args: argparse.Namespace) -> int:
+    from escalon.cli_format import emit
+    emit(
+        "ERROR",
+        "export subcommand is v1.0 — needs persistent run DB. "
+        "For v0.2.0, runs are in-memory only via `escalon run`. "
+        "See ROADMAP.md.",
+    )
+    return 2
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:  # pragma: no cover - stub
