@@ -1,12 +1,13 @@
 # Benchmarks
 
-## Headline result (v0.2.0, 2026-05-09)
+## Headline results (v0.2.0)
 
-| Agent | Dataset | n | Metric | Baseline | Optimized | Δ | Run |
-|---|---|---|---|---|---|---|---|
-| `coder` | HumanEval | 20 | pass@1 | 0.850 (17/20) | **0.950 (19/20)** | **+0.100 (+11.8%)** | [details](benchmarks/2026-05-09-coder-humaneval-n20.md) |
+| Agent | Dataset | n | Metric | Baseline | Optimized | Δ | Winning strategy | Run |
+|---|---|---|---|---|---|---|---|---|
+| `coder` | HumanEval | 20 | pass@1 | 0.850 (17/20) | **0.950 (19/20)** | **+0.100 (+11.8%)** | `prompt-rewrite` (single) | [details](benchmarks/2026-05-09-coder-humaneval-n20.md) |
+| `humor` | NewYorker | 20 | rubric μ | 0.559 | **0.609** | **+0.050 (+8.9%)** | `composed:context-compress+critic-insert+self-refine` | [details](benchmarks/2026-05-10-humor-newyorker-n20.md) |
 
-Selector picked `prompt-rewrite` as a single-strategy variant in iteration 1; that variant solved 19/20 HumanEval problems vs the baseline's 17/20. Engine ran 4 optimize iterations (13 variants total); 3 improved baseline, 10 regressed; engine correctly held the iter-1 winner without chasing later regressions. SBC classifier surfaced "RF-09 Failure to update belief at reflection" as the dominant failure mode by iteration 2 — concrete, taxonomy-grounded, not generic.
+**Cross-domain finding**: the meta-selector picks *different* winning strategies across domains (single `prompt-rewrite` for code; composed multi-strategy chain for humor), and the SBC failure-mode classifier surfaces *different* taxonomy hits (RF-09 belief-update failure for code; RF-08 evidential insufficiency for humor). The wedge — architecture-aware meta-selection across optimizer families — is producing domain-specific behavior, not blindly applying the same trick.
 
 > **Status (v0.2.0):** one real headline result above; standardized benchmark suite (full HumanEval n=164 with seeds + DSPy/OPRO direct comparison) is the v1.0 milestone (see `ROADMAP.md`).
 
