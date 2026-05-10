@@ -70,8 +70,127 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _cmd_run(args: argparse.Namespace) -> int:  # pragma: no cover - stub
-    raise NotImplementedError("wired in Task 6")
+def _cmd_run(args: argparse.Namespace) -> int:
+    import asyncio
+    from escalon.cli_format import emit
+
+    try:
+        return asyncio.run(_run_async(args))
+    except KeyboardInterrupt:
+        emit("ERROR", "interrupted")
+        return 130
+
+
+async def _run_async(args: argparse.Namespace) -> int:
+    import os
+
+    from escalon.cli_format import emit
+
+    # 1. Resolve agent
+    from escalon.api.reference_agents import REFERENCE_AGENTS, _load_batch
+
+    ref = next((r for r in REFERENCE_AGENTS if r["agent_id"] == args.agent), None)
+    if ref is None:
+        emit("ERROR", f"unknown agent {args.agent!r}; known: humor, coder, rag")
+        return 1
+    task_description = ref.get("task_description", args.task)
+
+    # 2. Build spec
+    try:
+        from escalon.loop.background import _build_default_spec_for
+        spec = _build_default_spec_for(args.agent, task_description)
+    except Exception as e:
+        emit("ERROR", f"spec build failed: {e}")
+        return 1
+
+    # 3. Load eval batch
+    try:
+        rows = _load_batch(args.agent, args.n)
+        if not rows:
+            emit("ERROR", f"no eval rows for task {args.task!r}")
+            return 1
+    except Exception as e:
+        emit("ERROR", f"dataset load failed: {e}")
+        return 1
+
+    # 4. Emit INTROSPECT (not an engine event — emit directly)
+    archetype = spec.archetype
+    emit("INTROSPECT", f"agent={args.agent} archetype={archetype} blocks={len(spec.blocks)}")
+
+    # 5. Build LoopConfig
+    from escalon.loop.config import AgentVersion, Budget, LoopConfig
+
+    cfg = LoopConfig(
+        agent=AgentVersion(id=f"cli-{args.agent}-root", spec=spec, score=0.0, layer=0),
+        eval_batch=rows,
+        rubric={"criteria": [{"name": "demo", "description": "d", "weight": 1.0}]},
+        strategy_library=["prompt-rewrite"],
+        mode="one_shot",
+        budget=Budget(max_iterations=2, max_wall_seconds=60, plateau_patience=None),
+    )
+
+    # 6. Build CLI emitter — maps engine event kinds to stage markers
+    from escalon.loop.events import EventEmitter
+
+    def _on_emit(event):
+        kind = event.kind
+        data = event.data
+        if kind == "baseline_scored":
+            score = data.get("score", 0.0)
+            sigma = data.get("noise_sigma", 0.0)
+            emit("BASELINE", f"n={len(rows)} mu={score:.3f} sigma={sigma:.3f}")
+        elif kind == "diagnosis_done":
+            root = data.get("root_cause", "?") if isinstance(data, dict) else "?"
+            emit("DIAGNOSE", f"root_cause={root}")
+        elif kind == "strategy_picked":
+            strat = data.get("strategy", "?")
+            target = data.get("target", "?")
+            emit("SELECT", f"strategy={strat} target={target}")
+        elif kind == "variant_scored":
+            vid = data.get("version_id", data.get("strategy", "?"))
+            mu = data.get("score", data.get("mean_score", 0.0))
+            delta = data.get("delta", 0.0)
+            emit("EXECUTE", f"variant={vid} mu={mu:.3f} delta={delta:+.3f}")
+
+    cli_emitter = EventEmitter(loop_id=f"cli-{args.agent}", on_emit=_on_emit)
+
+    # 7. Pick mock vs real plug-fns
+    use_mock = os.environ.get("ESCALON_USE_MOCK_PIPELINE", "1") == "1"
+    if not use_mock and not os.environ.get("OPENROUTER_API_KEY"):
+        emit("ERROR", "real pipeline requires OPENROUTER_API_KEY; set ESCALON_USE_MOCK_PIPELINE=1 for mock")
+        return 1
+
+    if use_mock:
+        from escalon.loop.mock_pipeline import make_mock_fns
+        eval_fn, diagnose_fn, pick_fn, apply_fn = make_mock_fns(spec)
+    else:
+        from escalon.loop.real_pipeline import build_real_pipeline
+        pipeline = build_real_pipeline(agent_id=args.agent, rubric_obj=None, cost_meter=None, custom_meta={})
+        eval_fn = pipeline["eval_fn"]
+        diagnose_fn = pipeline["diagnose_fn"]
+        pick_fn = pipeline["meta_select_fn"]
+        apply_fn = pipeline["apply_strategy_fn"]
+
+    # 8. Run the loop
+    from escalon.loop.engine import run_loop
+
+    try:
+        result = await run_loop(
+            cfg,
+            eval_fn=eval_fn,
+            diagnose_fn=diagnose_fn,
+            meta_select_fn=pick_fn,
+            apply_strategy_fn=apply_fn,
+            emitter=cli_emitter,
+        )
+    except Exception as e:
+        emit("ERROR", f"loop crashed: {type(e).__name__}: {e}")
+        return 1
+
+    # 9. Emit WINNER from LoopResult
+    winner = result.current_best
+    emit("WINNER", f"agent={winner.id} mu={winner.score:.3f}")
+    return 0
 
 
 def _cmd_bench(args: argparse.Namespace) -> int:  # pragma: no cover - stub

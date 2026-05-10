@@ -62,3 +62,29 @@ def test_run_out_default_is_runs_dir():
     parser = build_parser()
     args = parser.parse_args(["run", "humor", "humor_nyer"])
     assert args.out == "runs/"
+
+
+def test_run_emits_introspect_baseline_diagnose_select_execute_winner(capsys, stub_engine_run_loop):
+    code = main(["run", "humor", "humor_nyer", "--n", "2"])
+    out = capsys.readouterr().out
+    assert code == 0, f"exit code {code}; stdout:\n{out}"
+    for stage in ("INTROSPECT", "BASELINE", "DIAGNOSE", "SELECT", "EXECUTE", "WINNER"):
+        assert f"[{stage}]" in out, f"missing [{stage}] marker. Output:\n{out}"
+
+
+def test_run_passes_loopconfig_to_engine(stub_engine_run_loop, capsys):
+    main(["run", "humor", "humor_nyer", "--n", "3"])
+    capsys.readouterr()
+    assert len(stub_engine_run_loop) == 1
+    cfg = stub_engine_run_loop[0]["cfg"]
+    assert cfg.agent.spec.agent_id == "humor"
+
+
+def test_run_unknown_agent_returns_nonzero(capsys):
+    code = main(["run", "frobnicate", "humor_nyer"])
+    out = capsys.readouterr().out
+    assert code != 0, "unknown agent must return nonzero"
+    assert any(
+        word in out.lower()
+        for word in ("frobnicate", "unknown", "error")
+    ), f"expected error mention in output:\n{out}"
