@@ -88,3 +88,24 @@ def test_run_unknown_agent_returns_nonzero(capsys):
         word in out.lower()
         for word in ("frobnicate", "unknown", "error")
     ), f"expected error mention in output:\n{out}"
+
+
+def test_bench_emits_baseline_line(capsys, monkeypatch):
+    """`escalon bench` emits a [BASELINE] line and exits 0 with stub."""
+    async def _fake_run_baseline(spec, rows, *, score_fn, concurrency=5):
+        from escalon.orchestrator.runner import BaselineRun
+        return BaselineRun(spec=spec, traces=[], scores=[0.5, 0.7], mean_score=0.6)
+
+    import escalon.orchestrator.runner as runner_mod
+    monkeypatch.setattr(runner_mod, "run_baseline", _fake_run_baseline)
+
+    code = main(["bench", "humor", "humor_nyer", "--n", "2"])
+    assert code == 0, f"exit {code}; out={capsys.readouterr().out}"
+    out = capsys.readouterr().out
+    assert "[BASELINE]" in out
+    assert "0.600" in out or "mu=" in out
+
+
+def test_bench_unknown_agent_returns_nonzero(capsys):
+    code = main(["bench", "frobnicate", "humor_nyer"])
+    assert code != 0

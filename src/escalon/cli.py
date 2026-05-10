@@ -193,8 +193,60 @@ async def _run_async(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_bench(args: argparse.Namespace) -> int:  # pragma: no cover - stub
-    raise NotImplementedError("wired in Task 7")
+def _cmd_bench(args: argparse.Namespace) -> int:
+    import asyncio
+    from escalon.cli_format import emit
+    try:
+        return asyncio.run(_bench_async(args))
+    except KeyboardInterrupt:
+        emit("ERROR", "interrupted")
+        return 130
+
+
+async def _bench_async(args: argparse.Namespace) -> int:
+    from escalon.cli_format import emit
+    from escalon.api.reference_agents import REFERENCE_AGENTS, _load_batch
+
+    ref = next((r for r in REFERENCE_AGENTS if r["agent_id"] == args.agent), None)
+    if ref is None:
+        emit("ERROR", f"unknown agent {args.agent!r}; known: humor, coder, rag")
+        return 1
+
+    task_description = ref.get("task_description", args.task)
+
+    try:
+        from escalon.loop.background import _build_default_spec_for
+        spec = _build_default_spec_for(args.agent, task_description)
+    except Exception as e:
+        emit("ERROR", f"spec build failed: {e}")
+        return 1
+
+    try:
+        rows = _load_batch(args.agent, args.n)
+    except Exception as e:
+        emit("ERROR", f"dataset load failed: {e}")
+        return 1
+    if not rows:
+        emit("ERROR", f"no eval rows for task {args.task!r}")
+        return 1
+
+    # Pick score_fn matching api/routes.py pattern.
+    from escalon.eval.rubric import FALLBACK_RUBRICS
+    from escalon.orchestrator.scores import score_via_rubric, score_ground_truth
+    if args.agent == "humor":
+        score_fn = score_via_rubric(FALLBACK_RUBRICS["humor"])
+    else:
+        score_fn = score_ground_truth
+
+    from escalon.orchestrator.runner import run_baseline
+    try:
+        result = await run_baseline(spec, rows, score_fn=score_fn)
+    except Exception as e:
+        emit("ERROR", f"bench failed: {type(e).__name__}: {e}")
+        return 1
+
+    emit("BASELINE", f"agent={args.agent} task={args.task} n={len(rows)} mu={result.mean_score:.3f}")
+    return 0
 
 
 def _cmd_matrix(args: argparse.Namespace) -> int:  # pragma: no cover - stub
