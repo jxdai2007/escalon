@@ -74,6 +74,9 @@ papers/
 escalon-web/node_modules/
 escalon-web/dist/
 escalon-web/.env.development
+escalon-agent/node_modules/
+escalon-agent/dist/
+node_modules/
 
 # Playwright session transcripts (large JSONL + console logs)
 .playwright-mcp/
@@ -90,3 +93,11 @@ data/
 !data/.gitkeep
 !runs/.gitkeep
 .superpowers/
+
+# v0.2.0 hygiene
+.impeccable-live*.json
+skills-lock*.json
+agentdb.rvf
+agentdb.rvf.lock
+.escalon_cache/
+/*.png

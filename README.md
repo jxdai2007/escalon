@@ -1,239 +1,130 @@
 # escalon
 
-Architecture-aware meta-optimizer for LLM agents *(nod to Google's AlphaEvolve — next Greek letter after alpha, beta)*. Drop in any agent, escalon classifies its archetype, diagnoses where it's failing at the block level, vetoes inappropriate strategies via hardcoded rules, picks 2–3 likely-to-win optimizations from a library, runs them in parallel against a task-appropriate rubric scored by a 3-family judge panel, and returns the winner with full lineage.
+architecture-aware meta-optimizer for llm agents. drop in any agent, escalon classifies its archetype, diagnoses block-level failure, vetoes inappropriate optimization strategies, picks 2–3 likely-to-win optimizations from a strategy library, runs them in parallel against a task-appropriate rubric scored by a 3-family judge panel, and returns the winner with full lineage.
 
-**LA Hacks 2026 build.** 2 people, ~60 hours. Python 3.12 backend + Vite/React frontend.
+## the wedge
 
----
+given `(agent, task)` → predict which optimization method wins. dspy, textgrad, opro, mce, judgeflow, and caster each apply a **fixed** method. none inspects the agent's architecture and failure mode and routes across method *families*. that meta-selector is the contribution.
 
-## The wedge
+## results (v0.2.0)
 
-Given `(agent, task)` → predict which optimization method wins. DSPy / TextGrad / OPRO / MCE / JudgeFlow / CASTER each apply a **fixed** method. None inspects the agent's architecture and failure mode and routes across method *families*. That meta-selector is the contribution.
+| agent | dataset | n | metric | baseline | optimized | Δ | winning strategy |
+|---|---|---|---|---|---|---|---|
+| `coder` | HumanEval | 20 | pass@1 | 0.850 | **0.950** | **+10.0pp / +11.8%** | `prompt-rewrite` (single) |
+| `humor` | NewYorker | 20 | rubric μ | 0.559 | **0.609** | **+5.0pp / +8.9%** | `composed:context-compress+critic-insert+self-refine` |
 
-## Two top-level workflows
+cross-domain: meta-selector picks *different* winning strategies per domain; SBC classifier surfaces *different* failure modes (RF-09 belief-update for code, RF-08 evidential insufficiency for humor). same library, different picks per archetype × failure_mode. full writeups: [coder](docs/benchmarks/2026-05-09-coder-humaneval-n20.md) · [humor](docs/benchmarks/2026-05-10-humor-newyorker-n20.md).
 
-The repo ships two related products that share the eval stack:
-
-1. **Bake-off** — N×M matrix (phase 1 of every run). Compare a set of LLMs across the user's tasks; pick the winning baseline.
-2. **Optimization loop** — single-agent optimize cycle (phase 2 of every run, runs against the bake-off winner). Run baseline → diagnose → pick strategies → execute → re-score → return winner. Streams events over SSE.
-
-Both phases live behind a single front-end URL (`/runs/:id`), which auto-advances bake-off → loop. The backend keeps the two entities (`/api/bakeoffs/*` and `/api/loops/*`) separate; the frontend wraps them into one `Run`.
-
-## Pipeline (the loop path)
+## pipeline
 
 ```
 INPUT: (agent_code, task_description, example_inputs)
   ↓
-[1] Introspect       — classify archetype (solo / multi-agent / tool-heavy / RAG), extract arch profile
-[2] Baseline         — run agent on eval batch
-[3] Rubric           — AdaRubric generates task-specific criteria
-[4] Score            — 3-family judge panel + tournament ranking
-[5] Diagnose         — Architecture-Aware Eval component mapping + JudgeFlow-style block-blame
-[6] ★ SELECT ★       — meta-selector picks 2–3 strategies from library based on (arch, failure_mode, blame)
-[7] Execute          — run strategies in parallel
-[8] Compare          — re-score each variant, pick winner
-[9] Return           — (improved_agent, rubric, strategies_tried, winner, before/after)
+[1] INTROSPECT   — classify archetype (solo / multi-agent / tool-heavy / RAG)
+[2] BASELINE     — run agent on eval batch
+[3] RUBRIC       — AdaRubric generates task-specific criteria
+[4] SCORE        — 3-family judge panel + tournament ranking
+[5] DIAGNOSE     — Architecture-Aware Eval block-blame
+[6] SELECT       ★ meta-selector picks 2–3 strategies (the wedge)
+[7] EXECUTE      — run picked strategies in parallel
+[8] COMPARE      — re-score variants, pick winner
+[9] RETURN       — improved agent + full lineage
 ```
 
-Step 6 is the novelty. Steps 1–5 reuse 2026 SOTA as plumbing. `src/escalon/introspect/rules.py` enforces hardcoded FORBIDDEN rules that can override the meta-selector when a strategy is known-bad for the task class.
-
-## Reference agents (built-in demo targets)
-
-| Agent ref | Archetype | Demo dataset | File |
-|---|---|---|---|
-| `humor` | Solo (single block) | New Yorker captions (`data/humor_nyer.jsonl`) | `src/escalon/agents/humor_captioner.py` |
-| `coder` | Multi-agent (planner → coder → tester) | HumanEval (`data/humaneval.jsonl`) | `src/escalon/agents/multi_agent_coder.py` |
-| `rag` | Tool-heavy (ReAct + search/lookup) | HotpotQA (`data/hotpotqa.jsonl`) | `src/escalon/agents/react_rag.py` |
-
-Custom agents are imported as JSON specs via the MCP `escalon.import_agent` tool.
-
-## Strategy library (v0 — all 5 shipped)
-
-| Strategy | What it does | FORBIDDEN when | File |
-|---|---|---|---|
-| `prompt-rewrite` | LLM rewrites block prompt from failure examples | — | `strategies/prompt_rewrite.py` |
-| `critic-insert` | Adds a critic node downstream of failing block | — | `strategies/critic_insert.py` |
-| `self-consistency` | N=3 samples + aggregation | no verifiable signal | `strategies/self_consistency.py` |
-| `self-refine` | Block critiques + revises own output | math / verifiable-correctness | `strategies/self_refine.py` |
-| `context-compress` | RECOMP-style summarization with `NO_CONTEXT` sentinel | multi-hop reasoning | `strategies/context_compress.py` |
-
-v1 (stretch, not shipped): `retrieval-reformulate`, `topology-trim`, `debate`, `model-role-swap`, `tool-restrict`, `mce-context-evolve`.
-
-## Stack
-
-- Python 3.12 + uv, FastAPI + `sse-starlette`, SQLModel over SQLite (`escalon.sqlite` + `data/bakeoff.db`)
-- 3-family judge panel via OpenRouter + direct Gemini SDK:
-  - Anthropic `claude-sonnet-4-5` (judge / blocks)
-  - Google `gemini-2.5-flash` (direct API)
-  - OpenAI `gpt-4.1-mini` *or* DeepSeek (via OpenRouter)
-- AdaRubric vendored at `vendor/AdaRubrics/`
-- SBC replication vendored at `vendor/sbc-replication/` — taxonomy + judge prompt + 3,076 labeled traces
-- Frontend: Vite + React 18 + TypeScript + react-router-dom + Zustand + TanStack Query (`escalon-web/`)
-- MCP stdio server (`escalon-mcp`) exposes 10 tools
-
-## Repository layout
-
-```
-src/escalon/
-  agents/         — base + executor + 3 reference agents (humor, coder, rag)
-  api/            — FastAPI app (main.py) + 5 routers (routes, loops, openrouter, reference_agents, bakeoff)
-  bakeoff/        — config, storage, explorer (clone+shortlist), proposer (LLM tasks), runner, api router
-  eval/           — rubric, judge_panel, council, tournament, diagnose, code_exec, openrouter_client, personas
-  introspect/     — introspector, FORBIDDEN rules, meta-selector (with archetype fallback)
-  loop/           — engine, real_pipeline, lineage, cost_meter, storage, events, spot_check, strategy_adapter
-  orchestrator/   — runner + scores (ground-truth + rubric)
-  strategies/     — 5 v0 strategies + base
-  bench/          — random-sample benchmark harness (escalon bench CLI)
-  matrix/         — cross-model × cross-task evaluation matrix (escalon matrix CLI)
-  mcp/            — stdio MCP server + 10 tools
-  cli.py          — `escalon {bench, matrix, mcp}` dispatcher
-  config.py       — env-driven model routing + cost knobs
-
-escalon-web/        — Vite/React frontend (see Frontend pages)
-data/             — humaneval.jsonl, hotpotqa.jsonl, humor_nyer.jsonl + matching *_eval.json
-docs/             — DESIGN.md, reading_list.md, ui-polish-plan.md
-scripts/          — dogfood_*.py per stage, tier{1,2,3}_smoke.py, download_data.py
-tests/            — pytest, ~30 test files (loop/, eval/, agents, strategies, api routes)
-vendor/           — AdaRubrics + sbc-replication
-runs/             — persisted run artifacts
-papers/, refs/    — 2026 SOTA papers we ported
-```
-
-## API endpoints
-
-FastAPI app: `escalon.api.main:app`. All routes mounted under `/api`.
-
-### Legacy single-agent flow (`api/routes.py`)
-```
-GET  /api/healthz
-POST /api/agents
-POST /api/agents/{id}/baseline
-POST /api/agents/{id}/diagnose
-POST /api/agents/{id}/select-strategies
-POST /api/agents/{id}/optimize        # SSE stream
-GET  /api/agents/{id}/result
-```
-
-### Loops (`api/loops.py`) — long-running optimize sessions
-```
-POST   /api/loops                          # create
-GET    /api/loops                          # list
-GET    /api/loops/{loop_id}/tree
-GET    /api/loops/{loop_id}/result
-GET    /api/loops/{loop_id}/events         # SSE
-GET    /api/loops/{loop_id}/nodes/{node_id}
-POST   /api/loops/{loop_id}/start
-POST   /api/loops/{loop_id}/pause
-POST   /api/loops/{loop_id}/resume
-POST   /api/loops/{loop_id}/halt
-POST   /api/loops/{loop_id}/directive      # human-in-the-loop steering
-POST   /api/loops/estimate-cost            # pre-flight
-```
-
-### Bake-offs (`bakeoff/api.py`) — N×M matrix
-```
-POST   /api/bakeoffs                       # create + background propose
-GET    /api/bakeoffs                       # list
-GET    /api/bakeoffs/{id}
-PATCH  /api/bakeoffs/{id}/tasks            # edit proposed task list
-POST   /api/bakeoffs/{id}/run              # background N×M execution
-GET    /api/bakeoffs/{id}/matrix
-GET    /api/bakeoffs/{id}/cell?task_id=&model=
-POST   /api/bakeoffs/{id}/halt
-```
-
-### Reference data + utility
-```
-GET    /api/reference-agents
-GET    /api/datasets/match?task=...
-POST   /api/datasets/match
-GET    /api/openrouter/models              # 1h TTL cache
-```
-
-## Frontend pages
-
-`escalon-web/` is a Vite SPA. Routes from `src/App.tsx`:
-
-| Path | Purpose |
-|---|---|
-| `/` | Home — project overview, papers, single CTA |
-| `/runs` | Live monitor — running + paused runs |
-| `/runs/past` | History — finished, halted, errored runs |
-| `/runs/new` | Unified 4-step wizard (input · rubric · calibrate · models+confirm) |
-| `/runs/:id` | Auto-advance viewer (phase 1 bake-off matrix → phase 2 optimization tree) |
-| `/agents` | Reference agent catalog |
-
-Old paths (`/loops/*`, `/sim/*`, `/strategies`, `/rubrics`, `/start`, `/about`, `/bakeoff/*`) redirect to the new IA. See `docs/superpowers/specs/2026-04-25-ui-simplification-design.md`.
-
-## Setup
+## quickstart
 
 ```bash
-# Backend
+git clone https://github.com/jxdai2007/escalon.git
+cd escalon
 uv sync
-cp .env.example .env       # fill OPENROUTER_API_KEY, GOOGLE_API_KEY (and optionally GEMINI_API_KEY, HF_TOKEN)
-uv run uvicorn escalon.api.main:app --reload
-
-# Frontend (separate terminal)
-cd escalon-web
-npm install
-npm run dev                # Vite dev server, talks to :8000 via src/lib/api.ts
+uv pip install -e .
+uv run escalon run humor humor_nyer --n 5
 ```
 
-Vendored deps (clone separately if missing):
-```bash
-git clone https://github.com/alphadl/AdaRubrics vendor/AdaRubrics
-# sbc-replication ships in-tree
+default mode runs against a mock pipeline (no api keys required). expected output:
+
+```
+[INTROSPECT] agent=humor archetype=solo blocks=1
+[BASELINE] n=5 mu=0.900 sigma=0.000
+[DIAGNOSE] root_cause=demo
+[SELECT] strategy=prompt-rewrite target=captioner
+[EXECUTE] variant=cli-humor-root+ mu=0.900 delta=+0.000
+[DIAGNOSE] root_cause=demo
+[SELECT] strategy=prompt-rewrite target=captioner
+[WINNER] agent=cli-humor-root mu=0.900
 ```
 
-## Environment variables
-
-Copy `.env.example` → `.env`. Required:
-
-- `OPENROUTER_API_KEY` — gateway for all Anthropic models + 3rd-family judge
-- `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) — direct Gemini judge
-
-Optional: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `HF_TOKEN`.
-
-Model routing (override defaults): `ESCALON_MODEL_RUBRIC_GEN`, `ESCALON_MODEL_RUBRIC_EVAL`, `ESCALON_MODEL_DIAGNOSE`, `ESCALON_MODEL_SELECTOR`, `ESCALON_MODEL_STRATEGY`, `ESCALON_MODEL_CODEGEN`, `ESCALON_JUDGE_PANEL`.
-
-Knobs: `ESCALON_USE_MOCK_PIPELINE` (set to `1` to skip real LLM calls), `ESCALON_MAX_TOTAL_USD_PER_LOOP`, `ESCALON_LLM_CONCURRENCY`, `ESCALON_LLM_RETRY_MAX`, `ESCALON_LLM_TIMEOUT_SEC`. Storage: `ESCALON_DB_PATH`, `ESCALON_TRACE_DIR`.
-
-## CLI
-
-Console entry points (from `pyproject.toml`):
+for the real-LLM optimize loop (used to produce the headline results above):
 
 ```bash
-escalon bench  --n 10                  # random-sample benchmark
-escalon matrix --suites humaneval,hotpotqa,humor
-escalon mcp                            # MCP stdio server (registers 10 tools)
-escalon-mcp / escalon-bench / escalon-matrix    # direct aliases
+export OPENROUTER_API_KEY=...    # required
+export GOOGLE_API_KEY=...        # required (gemini-2.5-flash judge)
+ESCALON_USE_MOCK_PIPELINE=0 uv run escalon run coder humaneval --n 20
 ```
 
-The MCP server exposes: `escalon.list_reference_agents`, `escalon.register_agent`, `escalon.import_agent`, `escalon.diagnose`, `escalon.select`, `escalon.optimize`, `escalon.bench`, `escalon.matrix`, `escalon.replay`, `escalon.rerun`.
+full cli reference: [`docs/cli.md`](docs/cli.md).
 
-## Scripts (`scripts/`)
+## strategy library
 
-- `dogfood_*.py` — one smoke-runner per pipeline stage (rubric_gen, rubric_eval, judge_panel, tournament, diagnose, selector, agents, client, integration)
-- `tier{1,2,3}_smoke.py` — increasing-cost end-to-end sanity checks
-- `download_data.py` — pulls HumanEval / HotpotQA / humor datasets into `data/`
-- `resample_humaneval_hard.py` — filters HumanEval to the harder subset
-- `fetch_papers.sh`, `scrape_modal_brand.sh` — helpers
+| strategy | what it does | FORBIDDEN when |
+|---|---|---|
+| `prompt-rewrite` | LLM rewrites block prompt from failure examples | — |
+| `critic-insert` | adds a critic node downstream of failing block | — |
+| `self-consistency` | N=3 samples + aggregation | no verifiable output signal |
+| `self-refine` | block critiques + revises own output | math / verifiable correctness |
+| `context-compress` | RECOMP-style summarization with `NO_CONTEXT` sentinel | multi-hop reasoning |
 
-## Tests
+full reference: [`docs/strategies.md`](docs/strategies.md).
 
-```bash
-uv run pytest
-```
+## judge panel
 
-~30 test files in `tests/`. Notable: `test_api_routes.py`, `test_loop_*`, `test_judge_panel_parser.py`, `test_strategy_*.py`, `test_introspector.py`, `test_selector.py`, `test_react_rag_meta.py`, `test_code_exec.py`. SQLite fixtures in `tests/loop/conftest.py`.
+3 disjoint families: `claude-haiku-4.5` (anthropic) + `gemini-2.5-flash` (google) + `z-ai/glm-4.7` (z-ai). tournament aggregation. AdaRubric for task-specific criteria. SBC replication for judge calibration. orchestration uses smarter reasoning models (`glm-5.1` selector + `deepseek-v4-pro` SBC/blame). see [`docs/judges.md`](docs/judges.md) and [`src/escalon/config.py`](src/escalon/config.py).
 
-## 2026 papers ported / used
+## reference agents
 
-- [AdaRubric (2603.21362)](https://arxiv.org/abs/2603.21362) — vendored
-- [JAF Judge Agent Forest (2601.22269)](https://arxiv.org/abs/2601.22269)
-- [ArenaRL (2601.06487)](https://arxiv.org/abs/2601.06487)
-- [JudgeFlow (2601.07477)](https://arxiv.org/abs/2601.07477)
-- [Architecture-Aware Eval Metrics (2601.19583)](https://arxiv.org/abs/2601.19583)
-- [CASTER (2601.19793)](https://arxiv.org/abs/2601.19793) — closest prior art; cite + differentiate
+| agent | archetype | dataset | source |
+|---|---|---|---|
+| `humor` | solo (single block) | `data/humor_nyer.jsonl` | `src/escalon/agents/humor_captioner.py` |
+| `coder` | multi-agent (planner → coder → tester) | `data/humaneval.jsonl` | `src/escalon/agents/multi_agent_coder.py` |
+| `rag` | tool-heavy (ReAct + search) | `data/hotpotqa.jsonl` | `src/escalon/agents/react_rag.py` |
 
-Full reading list: `docs/reading_list.md`.
+## architecture
+
+pipeline diagram + module map: [`docs/architecture.md`](docs/architecture.md).
+
+## benchmarks
+
+v0.2.0 ships two real measured optimization runs (coder/HumanEval pass@1 + humor/NewYorker rubric — see [results](#results-v020)). a standardized full benchmark suite (n=164 HumanEval, multiple seeds, DSPy/OPRO direct A/B) is the v1.0 milestone — see [`docs/benchmarks.md`](docs/benchmarks.md).
+
+## stack
+
+- python 3.12, uv, FastAPI + `sse-starlette`, SQLModel over SQLite
+- 3-family judge panel via openrouter + direct gemini sdk
+- AdaRubric vendored at `vendor/AdaRubrics/`
+- SBC replication vendored at `vendor/sbc-replication/`
+
+## citations (papers ported)
+
+- AdaRubric — task-adaptive rubric generation
+- JudgeFlow — block-level blame propagation
+- ArenaRL — tournament-style judge aggregation
+- Architecture-Aware Eval — archetype-conditioned diagnostic
+- JAF — judge-as-function calibration
+- CASTER — strategy composition
+
+see `papers/` and `refs/` for the full reading list.
+
+## roadmap
+
+[`ROADMAP.md`](ROADMAP.md) — v1.0 plans: public benchmark suite, MCP stdio server, standalone bake-off + export CLIs, expanded strategy library, reproducibility manifest.
+
+## authors
+
+- **Jollen Dai** ([@jxdai2007](https://github.com/jxdai2007)) — primary maintainer
+- **Lyric Hagen** — hackathon co-founder
+
+started as a 2-person LA Hacks 2026 build; continued by Jollen.
+
+## license
+
+MIT — see [`LICENSE`](LICENSE).

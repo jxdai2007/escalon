@@ -449,10 +449,11 @@ wheels = [
 
 [[package]]
 name = "escalon"
-version = "0.0.1"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
+    { name = "colorama" },
     { name = "datasets" },
     { name = "fastapi" },
     { name = "google-generativeai" },
@@ -487,6 +488,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=0.40.0" },
+    { name = "colorama", specifier = ">=0.4.6" },
     { name = "datasets", specifier = ">=3.0.0" },
     { name = "fastapi", specifier = ">=0.115.0" },
     { name = "google-generativeai", specifier = ">=0.8.0" },

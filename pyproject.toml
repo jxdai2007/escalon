@@ -1,6 +1,6 @@
 [project]
 name = "escalon"
-version = "0.0.1"
+version = "0.2.0"
 description = "Architecture-aware meta-optimizer for LLM agents"
 requires-python = ">=3.12"
 dependencies = [
@@ -20,6 +20,7 @@ dependencies = [
     "sqlmodel>=0.0.22",
     "pyyaml>=6.0",                   # reads SBC judge prompt YAML
     "jinja2>=3.1.6",
+    "colorama>=0.4.6",
 ]
 
 [project.optional-dependencies]
@@ -30,6 +31,9 @@ dev = [
     "ruff>=0.7.0",
     "mypy>=1.13.0",
 ]
+
+[project.scripts]
+escalon = "escalon.cli:main"
 
 [build-system]
 requires = ["hatchling"]
