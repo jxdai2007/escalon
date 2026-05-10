@@ -7,7 +7,12 @@
 - 3 reference agents (humor / coder / rag) on 3 datasets
 - 5 optimization strategies + FORBIDDEN rules + meta-selector
 - 3-family judge panel + tournament + AdaRubric
-- 600+ pytest tests covering pipeline, agents, strategies, eval, CLI
+- 670+ pytest tests covering pipeline, agents, strategies, eval, CLI
+- **Two real measured optimization runs end-to-end:**
+  - `coder` + HumanEval n=20 pass@1: 0.850 → 0.950 (+11.8%)
+  - `humor` + NewYorker n=20 rubric: 0.559 → 0.609 (+8.9%)
+- Real pass@1 scoring path for coder/rag agents (executes test cases, not LLM-rubric proxy)
+- Smart-orchestration model swap (glm-5.1 selector, deepseek-v4-pro SBC) — ~$0.50 per n=20 run
 
 ## v1.0 (next)
 

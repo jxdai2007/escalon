@@ -6,6 +6,15 @@ architecture-aware meta-optimizer for llm agents. drop in any agent, escalon cla
 
 given `(agent, task)` → predict which optimization method wins. dspy, textgrad, opro, mce, judgeflow, and caster each apply a **fixed** method. none inspects the agent's architecture and failure mode and routes across method *families*. that meta-selector is the contribution.
 
+## results (v0.2.0)
+
+| agent | dataset | n | metric | baseline | optimized | Δ | winning strategy |
+|---|---|---|---|---|---|---|---|
+| `coder` | HumanEval | 20 | pass@1 | 0.850 | **0.950** | **+10.0pp / +11.8%** | `prompt-rewrite` (single) |
+| `humor` | NewYorker | 20 | rubric μ | 0.559 | **0.609** | **+5.0pp / +8.9%** | `composed:context-compress+critic-insert+self-refine` |
+
+cross-domain: meta-selector picks *different* winning strategies per domain; SBC classifier surfaces *different* failure modes (RF-09 belief-update for code, RF-08 evidential insufficiency for humor). same library, different picks per archetype × failure_mode. full writeups: [coder](docs/benchmarks/2026-05-09-coder-humaneval-n20.md) · [humor](docs/benchmarks/2026-05-10-humor-newyorker-n20.md).
+
 ## pipeline
 
 ```
@@ -45,7 +54,13 @@ default mode runs against a mock pipeline (no api keys required). expected outpu
 [WINNER] agent=cli-humor-root mu=0.900
 ```
 
-for real llm judges set `ESCALON_USE_MOCK_PIPELINE=0` and provide `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`.
+for the real-LLM optimize loop (used to produce the headline results above):
+
+```bash
+export OPENROUTER_API_KEY=...    # required
+export GOOGLE_API_KEY=...        # required (gemini-2.5-flash judge)
+ESCALON_USE_MOCK_PIPELINE=0 uv run escalon run coder humaneval --n 20
+```
 
 full cli reference: [`docs/cli.md`](docs/cli.md).
 
@@ -63,7 +78,7 @@ full reference: [`docs/strategies.md`](docs/strategies.md).
 
 ## judge panel
 
-3 families: `claude-sonnet-4-5` (anthropic) + `gemini-2.5-flash` (google) + `gpt-4.1-mini` or `deepseek-chat` (openrouter). tournament aggregation. AdaRubric for task-specific criteria. SBC replication for judge calibration. see [`docs/judges.md`](docs/judges.md).
+3 disjoint families: `claude-haiku-4.5` (anthropic) + `gemini-2.5-flash` (google) + `z-ai/glm-4.7` (z-ai). tournament aggregation. AdaRubric for task-specific criteria. SBC replication for judge calibration. orchestration uses smarter reasoning models (`glm-5.1` selector + `deepseek-v4-pro` SBC/blame). see [`docs/judges.md`](docs/judges.md) and [`src/escalon/config.py`](src/escalon/config.py).
 
 ## reference agents
 
@@ -79,7 +94,7 @@ pipeline diagram + module map: [`docs/architecture.md`](docs/architecture.md).
 
 ## benchmarks
 
-v0.2.0 ships baseline + mock optimize loop only. a standardized public benchmark suite is the v1.0 milestone — see [`docs/benchmarks.md`](docs/benchmarks.md).
+v0.2.0 ships two real measured optimization runs (coder/HumanEval pass@1 + humor/NewYorker rubric — see [results](#results-v020)). a standardized full benchmark suite (n=164 HumanEval, multiple seeds, DSPy/OPRO direct A/B) is the v1.0 milestone — see [`docs/benchmarks.md`](docs/benchmarks.md).
 
 ## stack
 

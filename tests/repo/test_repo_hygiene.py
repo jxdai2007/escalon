@@ -9,8 +9,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_no_escalon_web_directory():
-    assert not (ROOT / "escalon-web").exists(), "escalon-web/ should be deleted"
+def _git_tracked(pattern: str) -> list[str]:
+    """Return git-tracked paths matching pattern; empty if none. Robust against
+    untracked files created by parallel tools (Impeccable, claude-flow etc.)."""
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", pattern],
+        capture_output=True, text=True,
+    ).stdout.strip()
+    return [line for line in out.splitlines() if line]
+
+
+def test_no_escalon_web_tracked():
+    """escalon-web/ must not be tracked by git. Local untracked recreation by
+    other tools (Impeccable etc.) is OK — those won't merge."""
+    tracked = _git_tracked("escalon-web/**")
+    assert tracked == [], f"escalon-web/ files tracked by git: {tracked[:5]}"
 
 
 def test_no_escalon_web_imports_in_src():
@@ -21,9 +34,10 @@ def test_no_escalon_web_imports_in_src():
     assert out == "", f"unexpected references:\n{out}"
 
 
-def test_no_demo_pngs_in_root():
-    pngs = list(ROOT.glob("*.png"))
-    assert pngs == [], f"unexpected PNGs in root: {pngs}"
+def test_no_demo_pngs_tracked():
+    """No PNG screenshots tracked at repo root (under-dir PNGs OK — e.g. qa-reports)."""
+    root_pngs = [p for p in _git_tracked("*.png") if "/" not in p]
+    assert root_pngs == [], f"PNGs tracked at root: {root_pngs}"
 
 
 def test_pyproject_has_escalon_script():
@@ -31,11 +45,13 @@ def test_pyproject_has_escalon_script():
     assert 'escalon = "escalon.cli:main"' in py
 
 
-def test_no_stray_dbs_in_root():
+def test_no_stray_dbs_tracked():
+    """No databases / Impeccable artifacts / lock files tracked at root."""
     bad = []
-    for pattern in ("*.db", "*.sqlite", "agentdb.rvf*", ".impeccable-live*.json", "skills-lock*.json"):
-        bad.extend(str(p.relative_to(ROOT)) for p in ROOT.glob(pattern))
-    assert bad == [], f"stray artifacts: {bad}"
+    for pattern in ("*.db", "*.sqlite", "agentdb.rvf", "agentdb.rvf.lock",
+                    ".impeccable-live*.json", "skills-lock*.json"):
+        bad.extend(_git_tracked(pattern))
+    assert bad == [], f"stray artifacts tracked: {bad}"
 
 
 def test_readme_has_no_fellowship_word():

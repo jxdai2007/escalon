@@ -8,9 +8,14 @@ Repositions escalon as a standalone Python library + CLI. Web frontend removed.
 - `escalon` CLI entry point with subcommands: `run`, `bench`, `matrix` *(v1.0 stub)*, `export` *(v1.0 stub)*, `serve`.
 - Stage-line output formatter (`src/escalon/cli_format.py`) with ANSI auto-stripping when piped.
 - Mock pipeline path (`src/escalon/loop/mock_pipeline.py`) reused by both the FastAPI background runner and the CLI default mode — no API keys required for `escalon run`.
+- **Real pass@1 scoring** for coder/rag agents in `src/escalon/loop/real_pipeline.py` — uses `trace.passed` from actual code execution / RAG exact-match instead of LLM-rubric proxy.
+- **Two real headline benchmark results** (see `docs/benchmarks.md`):
+  - `coder` + HumanEval n=20 pass@1: 0.850 → 0.950 (+11.8%); winner = `prompt-rewrite`
+  - `humor` + NewYorker n=20 rubric: 0.559 → 0.609 (+8.9%); winner = `composed:context-compress+critic-insert+self-refine`
+- Smart-orchestration model swap in `src/escalon/config.py`: `glm-5.1` for selector + discovery; `deepseek-v4-pro` for SBC + JudgeFlow; `qwen3-coder-30b` for coder agent blocks (weak baseline → real headroom).
 - 3 runnable single-file examples: `examples/run_humor.py`, `run_coder.py`, `run_rag.py`.
 - New tests: `tests/cli/`, `tests/repo/`, `tests/examples/` covering CLI dispatch, subprocess smoke, repo hygiene, example imports.
-- Documentation: `docs/architecture.md`, `docs/strategies.md`, `docs/judges.md`, `docs/benchmarks.md`, `docs/cli.md`.
+- Documentation: `docs/architecture.md`, `docs/strategies.md`, `docs/judges.md`, `docs/benchmarks.md`, `docs/cli.md`, plus per-run writeups under `docs/benchmarks/`.
 - `ROADMAP.md` outlining the v1.0 milestones.
 - `colorama` runtime dependency.
 - `[project.scripts] escalon = "escalon.cli:main"` in `pyproject.toml`.
