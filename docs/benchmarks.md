@@ -1,6 +1,14 @@
 # Benchmarks
 
-> **Status (v0.2.0):** baseline-only with mock pipeline. A standardized public benchmark suite is the v1.0 milestone (see `ROADMAP.md`).
+## Headline result (v0.2.0, 2026-05-09)
+
+| Agent | Dataset | n | Metric | Baseline | Optimized | Δ | Run |
+|---|---|---|---|---|---|---|---|
+| `coder` | HumanEval | 20 | pass@1 | 0.850 (17/20) | **0.950 (19/20)** | **+0.100 (+11.8%)** | [details](benchmarks/2026-05-09-coder-humaneval-n20.md) |
+
+Selector picked `prompt-rewrite` as a single-strategy variant in iteration 1; that variant solved 19/20 HumanEval problems vs the baseline's 17/20. Engine ran 4 optimize iterations (13 variants total); 3 improved baseline, 10 regressed; engine correctly held the iter-1 winner without chasing later regressions. SBC classifier surfaced "RF-09 Failure to update belief at reflection" as the dominant failure mode by iteration 2 — concrete, taxonomy-grounded, not generic.
+
+> **Status (v0.2.0):** one real headline result above; standardized benchmark suite (full HumanEval n=164 with seeds + DSPy/OPRO direct comparison) is the v1.0 milestone (see `ROADMAP.md`).
 
 ## What's here today
 
