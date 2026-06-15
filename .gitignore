@@ -101,3 +101,11 @@ agentdb.rvf
 agentdb.rvf.lock
 .escalon_cache/
 /*.png
+
+# agent-orchestration tooling (not part of the project)
+.swarm/
+.gstack/
+.agents/
+.claude-flow/
+.mcp.json
+CLAUDE.md
